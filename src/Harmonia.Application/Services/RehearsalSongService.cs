@@ -46,6 +46,12 @@ public class RehearsalSongService(
             return Result<List<RehearsalSongDto>>.Failure(scopeError);
         }
 
+        // Same rule as editing the rehearsal itself (RehearsalService.UpdateAsync).
+        if (rehearsal.EndTime < DateTime.UtcNow)
+        {
+            return Result<List<RehearsalSongDto>>.Failure(ErrorCodes.RehearsalAlreadyPassed);
+        }
+
         var songIds = request.Items.Select(i => i.SongId).ToList();
         var songs = await songRepository.ListAsync(x => songIds.Contains(x.Id), cancellationToken);
         if (songs.Count != songIds.Count) return Result<List<RehearsalSongDto>>.Failure(ErrorCodes.SongNotFound);

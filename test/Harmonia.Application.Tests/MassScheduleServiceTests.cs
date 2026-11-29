@@ -58,6 +58,8 @@ public class MassScheduleServiceTests
             .Returns(call => _dayRows.Where(d => d.Date >= call.ArgAt<DateOnly>(0) && d.Date <= call.ArgAt<DateOnly>(1)).ToList());
         _massTypes.GetByIdAsync(_massType.Id, _ct).Returns(_massType);
         _locations.GetByIdAsync(_location.Id, _ct).Returns(_location);
+        _locations.ListAsync(Arg.Any<Expression<Func<WorshipLocation, bool>>>(), _ct)
+            .Returns(call => new[] { _location }.Where(call.Arg<Expression<Func<WorshipLocation, bool>>>().Compile()).ToList());
     }
 
     private MassSchedule AddSchedule(DayOfWeek day, int hour)
@@ -185,7 +187,9 @@ public class MassScheduleServiceTests
         var result = await _sut.GenerateEventsAsync(
             new GenerateLiturgicalEventsRequest { FromDate = today, ToDate = today.AddDays(7) }, _ct);
 
-        Assert.Equal(today.AddDays(7), Assert.Single(result.Value!).EventDate);
+        var generated = Assert.Single(result.Value!);
+        Assert.Equal(today.AddDays(7), generated.EventDate);
+        Assert.Equal(_location.Name, generated.LocationName);
     }
 
     [Fact]

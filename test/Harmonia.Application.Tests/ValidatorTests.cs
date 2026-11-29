@@ -463,6 +463,18 @@ public class ValidatorTests
     }
 
     [Fact]
+    public void SongListItems_NoteOver500_IsInvalid_OnCreateAndUpdate()
+    {
+        var item = SongListItem();
+        item.Note = new string('a', 501);
+
+        Assert.False(new CreateSongListRequestValidator()
+            .Validate(new CreateSongListRequest { EventId = Guid.NewGuid(), Items = [item] }).IsValid);
+        Assert.False(new UpdateSongListItemsRequestValidator()
+            .Validate(new UpdateSongListItemsRequest { Items = [item] }).IsValid);
+    }
+
+    [Fact]
     public void CreateSongList_SeveralSongsInOneSlot_HasNoErrors()
     {
         var slotId = Guid.NewGuid();

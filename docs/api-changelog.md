@@ -11,6 +11,18 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-11-29
+
+### Không phá vỡ
+
+- `GET api/choirs/{id}/members` (`ChoirMemberDto`) thêm `status` (`MemberStatus`). Ca viên `Inactive` vẫn trong danh
+  sách; FE không chọn họ khi gửi lời mời (server trả 409 `MEMBER_NOT_ACTIVE`).
+- `POST api/song-lists`, `PUT api/song-lists/{id}/items`: `note` của mỗi bài quá 500 ký tự trả 400 `VALIDATION_FAILED`
+  (trước đây vỡ ở DB, trả 500 `INTERNAL_ERROR`).
+- `POST api/liturgical-events`, `PATCH api/liturgical-events/{id}/publish`, `POST api/liturgical-events/generation`:
+  `locationName` trả đúng tên nơi cử hành (trước đây `""`).
+- `PUT api/rehearsals/{id}/songs`: buổi tập đã kết thúc trả 409 `REHEARSAL_ALREADY_PASSED`, như khi sửa buổi tập.
+
 ## 2026-11-18
 
 ### Không phá vỡ

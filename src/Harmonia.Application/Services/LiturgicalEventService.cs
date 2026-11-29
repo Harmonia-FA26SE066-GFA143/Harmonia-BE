@@ -134,7 +134,9 @@ public class LiturgicalEventService(
             await NotifyPublishedAsync(liturgicalEvent, cancellationToken);
         }
 
-        return Result<LiturgicalEventDto>.Success(mapper.Map<LiturgicalEventDto>(liturgicalEvent));
+        // Reload so LocationName is filled; the new event carries LocationId only.
+        var created = await liturgicalEventRepository.GetWithLocationAsync(liturgicalEvent.Id, cancellationToken);
+        return Result<LiturgicalEventDto>.Success(mapper.Map<LiturgicalEventDto>(created!));
     }
 
     public async Task<Result<LiturgicalEventDto>> UpdateAsync(
@@ -241,7 +243,7 @@ public class LiturgicalEventService(
 
     public async Task<Result<LiturgicalEventDto>> PublishAsync(Guid id, CancellationToken cancellationToken)
     {
-        var liturgicalEvent = await liturgicalEventRepository.GetByIdAsync(id, cancellationToken);
+        var liturgicalEvent = await liturgicalEventRepository.GetWithLocationAsync(id, cancellationToken);
         if (liturgicalEvent is null)
         {
             return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventNotFound);

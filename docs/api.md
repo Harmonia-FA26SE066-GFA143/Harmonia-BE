@@ -980,7 +980,7 @@ Admin thấy và quản lý mọi ca đoàn.
 ```
 
 ```json
-{ "memberId": "guid", "userId": "guid", "fullName": "Nguyễn Văn A", "email": "a@b.com", "joinedDate": "2026-10-17" }
+{ "memberId": "guid", "userId": "guid", "fullName": "Nguyễn Văn A", "email": "a@b.com", "joinedDate": "2026-10-17", "status": "Active" }
 ```
 
 | Method | Route | Role | Body / Query | Thành công | Lỗi |
@@ -989,7 +989,7 @@ Admin thấy và quản lý mọi ca đoàn.
 | GET | `/api/choirs` | Mọi role | — | 200 `ChoirDto[]` (sắp theo tên, gồm cả ca đoàn đã tắt; ca trưởng chỉ nhận ca đoàn của mình, Admin và cha xứ nhận mọi ca đoàn, ca viên nhận các ca đoàn đang hoạt động) | — |
 | GET | `/api/choirs/public` | anonymous | — | 200 `ChoirSummaryDto[]` `{ "id", "name", "description" }` (ca đoàn đang hoạt động, sắp theo tên) | 429 `RATE_LIMIT_EXCEEDED` (30 lần / phút / IP) |
 | PUT | `/api/choirs/{id}` | `Admin` | `{ "name", "description?", "isActive", "directorId?" }` | 200 `ChoirDto` | 400 `VALIDATION_FAILED`, `CHOIR_DIRECTOR_INVALID` · 404 `CHOIR_NOT_FOUND` · 409 `CHOIR_NAME_ALREADY_EXISTS` |
-| GET | `/api/choirs/{id}/members` | `Admin`, `ChoirDirector` | — | 200 `ChoirMemberDto[]` (ca viên đang ở trong ca đoàn, sắp theo tên) | 404 `CHOIR_NOT_FOUND` |
+| GET | `/api/choirs/{id}/members` | `Admin`, `ChoirDirector` | — | 200 `ChoirMemberDto[]` (ca viên đang ở trong ca đoàn, sắp theo tên; `status` của hồ sơ — `Inactive` vẫn trong danh sách nhưng không mời / phân công được) | 404 `CHOIR_NOT_FOUND` |
 | POST | `/api/choirs/{id}/members` | `Admin`, `ChoirDirector` | `{ "memberIds": ["guid"] }` | 204 (Admin: thêm thẳng · ca trưởng: gửi lời mời) | 400 `VALIDATION_FAILED` (`CHOIR_MEMBER_INVALID`), `CHOIR_MEMBER_INVALID` · 404 `CHOIR_NOT_FOUND` · 409 `CHOIR_INACTIVE`, `MEMBER_ALREADY_IN_CHOIR`, `CHOIR_JOIN_REQUEST_ALREADY_PENDING` (ca trưởng) |
 | DELETE | `/api/choirs/{id}/members/{memberId}` | `Admin`, `ChoirDirector` | — | 204 | 404 `CHOIR_NOT_FOUND`, `CHOIR_MEMBERSHIP_NOT_FOUND` |
 | POST | `/api/choirs/{id}/leave` | `ChoirMember` | — | 204 | 404 `CHOIR_NOT_FOUND`, `CHOIR_MEMBERSHIP_NOT_FOUND` |
@@ -1772,7 +1772,7 @@ Sự kiện đã huỷ hoặc đã tới giờ lễ (giờ Việt Nam) thì danh
 
 **Vòng đời:** `Draft` → (`submit`) `Submitted` → (`review`) `Approved` | `Rejected` | `NeedsRevision`.
 
-`SongListDto.items` sắp theo `displayOrder`, `reviews` theo `reviewedAt` tăng dần (lần duyệt mới nhất ở cuối).
+`note` của mỗi bài tối đa 500 ký tự (quá thì 400 `VALIDATION_FAILED`). `SongListDto.items` sắp theo `displayOrder`, `reviews` theo `reviewedAt` tăng dần (lần duyệt mới nhất ở cuối).
 
 - **Mỗi phiên bản là một bản ghi riêng.** `POST` tạo `version = 1` ở trạng thái `Draft` khi sự kiện chưa có danh sách nào.
   Khi bản mới nhất đang `Rejected` hoặc `NeedsRevision`, `POST` tạo `version + 1` với `previousVersionId` trỏ về bản cũ.
@@ -2370,7 +2370,7 @@ phục vụ, không phụ trách sự kiện (sửa sẽ trả 403 `CHOIR_NOT_LE
 | Method | Route | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | GET | `/api/rehearsals/{id}/songs` · mọi role | — | 200 `RehearsalSongDto[]` | 404 `REHEARSAL_NOT_FOUND` |
-| PUT | `/api/rehearsals/{id}/songs` · `ChoirDirector` | `{ "items": [{ "songId", "note" }] }` | 200 `RehearsalSongDto[]` | 400 `VALIDATION_FAILED` (`REHEARSAL_SONG_DUPLICATE`) · 404 `REHEARSAL_NOT_FOUND`, `SONG_NOT_FOUND` · 409 `SONG_INACTIVE` |
+| PUT | `/api/rehearsals/{id}/songs` · `ChoirDirector` | `{ "items": [{ "songId", "note" }] }` | 200 `RehearsalSongDto[]` | 400 `VALIDATION_FAILED` (`REHEARSAL_SONG_DUPLICATE`) · 404 `REHEARSAL_NOT_FOUND`, `SONG_NOT_FOUND` · 409 `SONG_INACTIVE`, `REHEARSAL_ALREADY_PASSED` (buổi tập đã kết thúc) |
 
 - `PUT` **thay toàn bộ** danh sách. Thứ tự trong `items` là thứ tự hiển thị — server tự đánh `displayOrder` từ 1, client không gửi.
 - `items: []` → xoá hết bài của buổi tập. `note` tối đa 500 ký tự, có thể `null`.

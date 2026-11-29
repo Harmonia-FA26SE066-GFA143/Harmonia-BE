@@ -52,6 +52,11 @@ public class LiturgicalEventServiceTests
         _lookups.CheckEventCatalogsAsync(default, default, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Result.Success());
         _choirs.ListAsync(default!, default).ReturnsForAnyArgs([_choir]);
+        // A reload after CreateAsync returns the event just added, as the tracked context would.
+        _repository.GetWithLocationAsync(Arg.Any<Guid>(), _ct).Returns(call => _repository.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(ILiturgicalEventRepository.AddAsync))
+            .Select(c => (LiturgicalEvent)c.GetArguments()[0]!)
+            .LastOrDefault(x => x.Id == call.Arg<Guid>()));
         _repository.GetWithLocationAsync(_event.Id, _ct).Returns(_event);
         _participations.GetRespondedForUpdateAsync(Arg.Any<Guid>(), _ct).Returns([]);
         _rehearsals.ListAsync(default!, default).ReturnsForAnyArgs([]);
@@ -407,7 +412,6 @@ public class LiturgicalEventServiceTests
     {
         _event.Status = EventStatus.Draft;
         _event.LiturgicalSeasonId = Guid.NewGuid();
-        _repository.GetByIdAsync(_event.Id, _ct).Returns(_event);
         _scope.GetLeadChoirIdAsync(_event.Id, _ct).Returns(_choir.Id);
     }
 
@@ -430,6 +434,7 @@ public class LiturgicalEventServiceTests
         var result = await _sut.PublishAsync(_event.Id, _ct);
 
         Assert.Equal(EventStatus.Published, result.Value!.Status);
+        Assert.Equal("Main church", result.Value.LocationName);
         // current = null: a catalog switched off since the last save no longer passes.
         await _lookups.Received(1).CheckEventCatalogsAsync(
             _event.EventDate, _event.Time, _event.LiturgicalSeasonId, _event.MassTypeId, _event.CeremonyTypeId,

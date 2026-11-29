@@ -19,7 +19,7 @@ public class RehearsalSongServiceTests
     private readonly ISongListRepository _songLists = Substitute.For<ISongListRepository>();
     private readonly RehearsalSongService _sut;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
-    private readonly Rehearsal _rehearsal = new() { Id = Guid.NewGuid() };
+    private readonly Rehearsal _rehearsal = new() { Id = Guid.NewGuid(), EndTime = DateTime.UtcNow.AddDays(1) };
     private readonly Song _kyrie = new() { Id = Guid.NewGuid(), Title = "Kyrie" };
     private readonly Song _gloria = new() { Id = Guid.NewGuid(), Title = "Gloria" };
     private readonly Song _retired = new() { Id = Guid.NewGuid(), Title = "Retired", IsActive = false };
@@ -69,6 +69,17 @@ public class RehearsalSongServiceTests
 
         Assert.Equal(["Kyrie", "Gloria"], result.Value!.Select(s => s.SongTitle));
         Assert.Equal("slowly", result.Value![0].Note);
+    }
+
+    [Fact]
+    public async Task Update_RehearsalAlreadyPassed_ReturnsAlreadyPassed_AndSavesNothing_Async()
+    {
+        _rehearsal.EndTime = DateTime.UtcNow.AddMinutes(-1);
+
+        var result = await _sut.UpdateAsync(_rehearsal.Id, Request((_kyrie.Id, null)), _ct);
+
+        Assert.Equal(ErrorCodes.RehearsalAlreadyPassed, result.Code);
+        await _rehearsals.DidNotReceive().SaveChangesAsync(_ct);
     }
 
     [Fact]

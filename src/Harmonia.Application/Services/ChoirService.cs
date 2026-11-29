@@ -172,11 +172,11 @@ public class ChoirService(
             .Where(x => members.ContainsKey(x.MemberId))
             .Select(x =>
             {
-                var user = members[x.MemberId].User;
+                var member = members[x.MemberId];
                 return new ChoirMemberDto
                 {
-                    MemberId = x.MemberId, UserId = user.Id, FullName = user.FullName, Email = user.Email,
-                    JoinedDate = x.JoinedDate,
+                    MemberId = x.MemberId, UserId = member.User.Id, FullName = member.User.FullName,
+                    Email = member.User.Email, JoinedDate = x.JoinedDate, Status = member.Status,
                 };
             })
             .OrderBy(x => x.FullName)

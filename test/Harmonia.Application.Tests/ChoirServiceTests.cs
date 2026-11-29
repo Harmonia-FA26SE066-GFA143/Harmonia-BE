@@ -493,6 +493,7 @@ public class ChoirServiceTests
         var bao = NewMember(fullName: "Bao");
         var an = NewMember(fullName: "An");
         var left = NewMember(fullName: "Chi");
+        bao.Status = MemberStatus.Inactive;
         NewMembership(bao);
         NewMembership(an);
         NewMembership(left, isActive: false);
@@ -504,6 +505,8 @@ public class ChoirServiceTests
         Assert.Equal(["An", "Bao"], members.Select(x => x.FullName));
         Assert.Equal(an.Id, members[0].MemberId);
         Assert.Equal(an.UserId, members[0].UserId);
+        // An inactive profile stays listed, flagged, so the Web can leave it out of invitations.
+        Assert.Equal(MemberStatus.Inactive, members[1].Status);
     }
 
     [Fact]

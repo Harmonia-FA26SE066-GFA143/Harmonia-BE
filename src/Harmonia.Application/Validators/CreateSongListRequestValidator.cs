@@ -14,11 +14,7 @@ public class CreateSongListRequestValidator : AbstractValidator<CreateSongListRe
             .NotEmpty()
             .WithErrorCode(ErrorCodes.SongListEmpty);
 
-        RuleForEach(x => x.Items).ChildRules(item =>
-        {
-            item.RuleFor(i => i.SongId).NotEmpty();
-            item.RuleFor(i => i.SlotId).NotEmpty();
-        });
+        RuleForEach(x => x.Items).SetValidator(new UpdateSongListItemRequestValidator());
 
         RuleFor(x => x.Items)
             // A slot may hold several songs (e.g. two at Communion), but the same song only once.

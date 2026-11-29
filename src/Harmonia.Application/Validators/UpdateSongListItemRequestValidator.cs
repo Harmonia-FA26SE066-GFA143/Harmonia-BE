@@ -10,5 +10,6 @@ public class UpdateSongListItemRequestValidator : AbstractValidator<UpdateSongLi
     {
         RuleFor(x => x.SongId).NotEmpty();
         RuleFor(x => x.SlotId).NotEmpty();
+        RuleFor(x => x.Note).MaximumLength(500);
     }
 }

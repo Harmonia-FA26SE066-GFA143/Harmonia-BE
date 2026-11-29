@@ -141,7 +141,14 @@ public class MassScheduleService(
             await liturgicalEventRepository.SaveChangesAsync(cancellationToken);
         }
 
-        return Result<List<LiturgicalEventDto>>.Success(mapper.Map<List<LiturgicalEventDto>>(created));
+        // New events carry LocationId only, so the names are read here instead of mapping an empty LocationName.
+        var dtos = mapper.Map<List<LiturgicalEventDto>>(created);
+        var locationIds = created.Select(x => x.LocationId).Distinct().ToList();
+        var locationNames = (await locationRepository.ListAsync(x => locationIds.Contains(x.Id), cancellationToken))
+            .ToDictionary(x => x.Id, x => x.Name);
+        dtos.ForEach(x => x.LocationName = locationNames.GetValueOrDefault(x.LocationId, string.Empty));
+
+        return Result<List<LiturgicalEventDto>>.Success(dtos);
     }
 
     /// <summary>
