@@ -22,6 +22,17 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 - `POST api/liturgical-events`, `PATCH api/liturgical-events/{id}/publish`, `POST api/liturgical-events/generation`:
   `locationName` trả đúng tên nơi cử hành (trước đây `""`).
 - `PUT api/rehearsals/{id}/songs`: buổi tập đã kết thúc trả 409 `REHEARSAL_ALREADY_PASSED`, như khi sửa buổi tập.
+- `GET api/practice-submissions` và `GET api/practice-assignments/{id}/submissions`: `status=Overdue` giờ trả lần nộp mới
+  nhất chưa `Passed` của bài đã quá hạn (trước đây luôn rỗng); bỏ qua `allAttempts`.
+- `GET api/practice-assignments` thêm query `songId`.
+- `GET api/reports/exports` (`ReportExportDto`) thêm `choirId`.
+- `GET api/schedule/rehearsals/{id}` (`MemberRehearsalDetailDto`) thêm `canManage`.
+- `POST` / `PUT api/practice-assignments`: bài gắn sự kiện mà hạn nộp sau giờ bắt đầu lễ trả 400 mã mới
+  `PRACTICE_DUE_DATE_AFTER_EVENT` (`PUT` chỉ kiểm khi đổi `dueDate`).
+- `PATCH api/liturgical-events/{id}/publish`: có ca đoàn phục vụ đã ngừng hoạt động trả 409 `CHOIR_INACTIVE`.
+- `POST api/director-nominations`: `proposedChoirId` đã ngừng hoạt động trả 409 `CHOIR_INACTIVE`.
+- `POST api/director-nominations/{id}/appoint`: hồ sơ hoặc tài khoản ca viên không còn hoạt động trả 409 `MEMBER_NOT_ACTIVE`
+  trước khi đổi role (trước đây role đã đổi và thông báo đã gửi rồi mới hỏng ở bước gán ca đoàn).
 
 ## 2026-11-18
 

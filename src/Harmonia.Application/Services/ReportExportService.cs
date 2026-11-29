@@ -115,6 +115,7 @@ public class ReportExportService(
                 LiturgicalSeasonId = parameters.LiturgicalSeasonId,
                 FromDate = parameters.FromDate,
                 ToDate = parameters.ToDate,
+                ChoirId = parameters.ChoirId,
                 ExportedBy = export.ExportedBy,
                 ExportedByName = export.Exporter.FullName,
                 ExportedAt = export.ExportedAt,

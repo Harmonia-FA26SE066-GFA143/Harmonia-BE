@@ -2,6 +2,7 @@ using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
 using Harmonia.Application.Interfaces.IRepositories;
 using Harmonia.Domain.Entities;
+using Harmonia.Domain.Enums;
 using Harmonia.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -47,7 +48,9 @@ public class PracticeSubmissionRepository(HarmoniaDbContext dbContext)
             query = query.Where(x => x.PracticeAssignment.ChoirId == null
                 || choirIds.Contains(x.PracticeAssignment.ChoirId.Value));
 
-        if (!filter.AllAttempts)
+        // Overdue is a state of the member's newest attempt, so it never looks at older ones.
+        var isOverdueFilter = filter.Status == SubmissionStatus.Overdue;
+        if (!filter.AllAttempts || isOverdueFilter)
         {
             query = query.Where(x => !DbContext.PracticeSubmissions.Any(newer =>
                 newer.PracticeAssignmentId == x.PracticeAssignmentId
@@ -55,7 +58,16 @@ public class PracticeSubmissionRepository(HarmoniaDbContext dbContext)
                 && newer.AttemptNo > x.AttemptNo));
         }
 
-        if (filter.Status is { } status) query = query.Where(x => x.Status == status);
+        if (isOverdueFilter)
+        {
+            // SQL copy of PracticeAssignment.IsOverdue for a member who has submitted; no row is stored as Overdue.
+            var now = DateTime.UtcNow;
+            query = query.Where(x => x.PracticeAssignment.DueDate < now && x.Status != SubmissionStatus.Passed);
+        }
+        else if (filter.Status is { } status)
+        {
+            query = query.Where(x => x.Status == status);
+        }
 
         var totalCount = await query.CountAsync(cancellationToken);
 

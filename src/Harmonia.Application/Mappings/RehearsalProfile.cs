@@ -20,7 +20,8 @@ public class RehearsalProfile : Profile
             .IncludeBase<Rehearsal, RehearsalSummaryDto>()
             .ForMember(
                 dest => dest.MyAttendanceStatus,
-                opt => opt.MapFrom(src => src.Attendances.Select(a => (AttendanceStatus?)a.Status).FirstOrDefault()));
+                opt => opt.MapFrom(src => src.Attendances.Select(a => (AttendanceStatus?)a.Status).FirstOrDefault()))
+            .ForMember(dest => dest.CanManage, opt => opt.Ignore());
 
         CreateMap<Rehearsal, RehearsalDto>()
             .ForMember(

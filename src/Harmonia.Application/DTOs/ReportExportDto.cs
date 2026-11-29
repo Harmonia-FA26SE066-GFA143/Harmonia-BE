@@ -19,6 +19,9 @@ public class ReportExportDto
 
     public DateOnly? ToDate { get; set; }
 
+    /// <summary>The choir filter the export was made with (per-member reports only); null when none was chosen.</summary>
+    public Guid? ChoirId { get; set; }
+
     public Guid ExportedBy { get; set; }
 
     public string ExportedByName { get; set; } = string.Empty;

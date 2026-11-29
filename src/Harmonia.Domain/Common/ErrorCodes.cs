@@ -384,6 +384,7 @@ public static class ErrorCodes
     public const string PracticeAssignmentHasSubmissions = "PRACTICE_ASSIGNMENT_HAS_SUBMISSIONS";
 
     public const string PracticeDueDateInPast = "PRACTICE_DUE_DATE_IN_PAST";
+    public const string PracticeDueDateAfterEvent = "PRACTICE_DUE_DATE_AFTER_EVENT";
 
     public const string PracticeTargetRequired = "PRACTICE_TARGET_REQUIRED";
 

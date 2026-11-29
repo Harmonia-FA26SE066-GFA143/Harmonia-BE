@@ -63,10 +63,16 @@ public class UpcomingScheduleService(
         var memberId = await GetMemberIdAsync(userId, cancellationToken);
         var rehearsal = await rehearsalRepository.GetVisibleForMemberAsync(
             rehearsalId, memberId, await GetVisibleChoirIdsAsync(userId, cancellationToken), cancellationToken);
+        if (rehearsal is null)
+        {
+            return Result<MemberRehearsalDetailDto>.Failure(ErrorCodes.RehearsalNotFound);
+        }
 
-        return rehearsal is null
-            ? Result<MemberRehearsalDetailDto>.Failure(ErrorCodes.RehearsalNotFound)
-            : Result<MemberRehearsalDetailDto>.Success(mapper.Map<MemberRehearsalDetailDto>(rehearsal));
+        var dto = mapper.Map<MemberRehearsalDetailDto>(rehearsal);
+        // The scope service lets every other role pass, and only a Choir Director changes rehearsals.
+        dto.CanManage = await choirScope.GetDirectedChoirIdsAsync(cancellationToken) is not null
+            && await choirScope.CheckCanManageRehearsalAsync(rehearsal, cancellationToken) is null;
+        return Result<MemberRehearsalDetailDto>.Success(dto);
     }
 
     /// <summary>

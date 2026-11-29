@@ -17,6 +17,7 @@ public class UpcomingScheduleServiceTests
     private readonly ILiturgicalEventRepository _events = Substitute.For<ILiturgicalEventRepository>();
     private readonly IRehearsalRepository _rehearsals = Substitute.For<IRehearsalRepository>();
     private readonly IMemberProfileRepository _members = Substitute.For<IMemberProfileRepository>();
+    private readonly IChoirScopeService _scope = ChoirScopeFakes.Unrestricted();
     private readonly UpcomingScheduleService _sut;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
     private readonly WorshipLocation _church = new() { Id = Guid.NewGuid(), Name = "Main church" };
@@ -35,7 +36,7 @@ public class UpcomingScheduleServiceTests
                 NullLoggerFactory.Instance)
             .CreateMapper();
         _sut = new UpcomingScheduleService(
-            _events, _rehearsals, _members, ChoirScopeFakes.Unrestricted(), Substitute.For<ISystemSettingService>(), mapper);
+            _events, _rehearsals, _members, _scope, Substitute.For<ISystemSettingService>(), mapper);
     }
 
     [Fact]
@@ -290,6 +291,27 @@ public class UpcomingScheduleServiceTests
         Assert.Equal(
             ("Main church", "Bring folders", (AttendanceStatus?)AttendanceStatus.Excused),
             (result.Value!.LocationName, result.Value.Note, result.Value.MyAttendanceStatus));
+        // The fake scope lets everyone pass, but a caller who is not a Choir Director never manages a rehearsal.
+        Assert.False(result.Value.CanManage);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task GetRehearsalDetail_Director_CanManageOnlyWhenTheyLeadTheJointRehearsal_Async(bool leads, bool expected)
+    {
+        var choirId = Guid.NewGuid();
+        var eventId = Guid.NewGuid();
+        var rehearsal = new Rehearsal { Id = Guid.NewGuid(), IsJoint = true, EventId = eventId, EndTime = DateTime.UtcNow.AddDays(1) };
+        _scope.GetDirectedChoirIdsAsync(_ct).Returns([choirId]);
+        _scope.CheckCanLeadEventAsync(eventId, ErrorCodes.RehearsalNotFound, _ct)
+            .Returns(leads ? null : ErrorCodes.ChoirNotLead);
+        _rehearsals.GetVisibleForMemberAsync(rehearsal.Id, Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>?>(), _ct)
+            .Returns(rehearsal);
+
+        var result = await _sut.GetRehearsalDetailAsync(Guid.NewGuid(), rehearsal.Id, _ct);
+
+        Assert.Equal(expected, result.Value!.CanManage);
     }
 
     [Fact]

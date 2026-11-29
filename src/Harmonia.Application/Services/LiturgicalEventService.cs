@@ -370,6 +370,14 @@ public class LiturgicalEventService(
             return ErrorCodes.LiturgicalEventChoirRequired;
         }
 
+        // A choir switched off after it was picked would be notified and asked to serve.
+        var servingChoirs = await choirRepository.ListAsync(
+            x => x.EventChoirs.Any(e => e.EventId == liturgicalEvent.Id), cancellationToken);
+        if (servingChoirs.Any(x => !x.IsActive))
+        {
+            return ErrorCodes.ChoirInactive;
+        }
+
         var catalogs = await lookupService.CheckEventCatalogsAsync(
             liturgicalEvent.EventDate, liturgicalEvent.Time, liturgicalEvent.LiturgicalSeasonId, liturgicalEvent.MassTypeId,
             liturgicalEvent.CeremonyTypeId, liturgicalEvent.CategoryId, liturgicalEvent.LocationId, null,

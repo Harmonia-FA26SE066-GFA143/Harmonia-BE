@@ -45,10 +45,11 @@ public class DirectorNominationService(
             return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.DirectorNominationAlreadyOpen);
         }
 
-        if (request.ProposedChoirId is { } choirId
-            && await choirRepository.GetByIdAsync(choirId, cancellationToken) is null)
+        if (request.ProposedChoirId is { } choirId)
         {
-            return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.ChoirNotFound);
+            var proposedChoir = await choirRepository.GetByIdAsync(choirId, cancellationToken);
+            if (proposedChoir is null) return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.ChoirNotFound);
+            if (!proposedChoir.IsActive) return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.ChoirInactive);
         }
 
         var nomination = new DirectorNomination
@@ -223,11 +224,15 @@ public class DirectorNominationService(
             return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.ChoirInactive);
         }
 
-        var member = await memberRepository.GetByIdAsync(nomination!.MemberId, cancellationToken);
-        if (member is null)
+        // Checked before the transaction: the role change below pushes notifications a rollback cannot recall, and an
+        // inactive account would only be refused afterwards, by the choir update (CHOIR_DIRECTOR_INVALID).
+        var (member, memberError) = await GetNominatableMemberAsync(nomination!.MemberId, cancellationToken);
+        if (memberError is not null)
         {
-            return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.MemberNotFound);
+            return Result<DirectorNominationDetailDto>.Failure(memberError);
         }
+
+        var appointee = member!;
 
         // Reuse the two existing Admin actions so their rules (token revocation, leaving choirs, director checks)
         // apply exactly as when the Admin does them by hand. Each saves on its own, so one transaction keeps a
@@ -235,7 +240,7 @@ public class DirectorNominationService(
         var appointed = await nominationRepository.ExecuteInTransactionAsync(async () =>
         {
             var roleResult = await userService.AssignRoleAsync(
-                member.UserId, new AssignRoleRequest { RoleName = RoleNames.ChoirDirector }, cancellationToken);
+                appointee.UserId, new AssignRoleRequest { RoleName = RoleNames.ChoirDirector }, cancellationToken);
             if (!roleResult.IsSuccess)
             {
                 return Result.Failure(roleResult.Code!, roleResult.Message);
@@ -246,7 +251,7 @@ public class DirectorNominationService(
                 new UpdateChoirRequest
                 {
                     Name = choir.Name, Description = choir.Description, IsActive = choir.IsActive,
-                    DirectorId = member.UserId,
+                    DirectorId = appointee.UserId,
                 },
                 cancellationToken);
             if (!choirResult.IsSuccess)

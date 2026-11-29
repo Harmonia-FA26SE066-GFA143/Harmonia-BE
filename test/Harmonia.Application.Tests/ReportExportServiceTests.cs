@@ -149,11 +149,12 @@ public class ReportExportServiceTests
     {
         var paging = new PagingRequest();
         var seasonId = Guid.NewGuid();
+        var choirId = Guid.NewGuid();
         var export = new ReportExport
         {
             Id = Guid.NewGuid(), ReportType = ReportType.SongUsage, FileUrl = StoredId, ExportedBy = _adminId,
             ExportedAt = DateTime.UtcNow, Exporter = new User { FullName = "Admin" },
-            Parameters = $$"""{"Format":"Pdf","EventId":null,"LiturgicalSeasonId":"{{seasonId}}","FromDate":"2026-10-01","ToDate":null}""",
+            Parameters = $$"""{"Format":"Pdf","EventId":null,"LiturgicalSeasonId":"{{seasonId}}","FromDate":"2026-10-01","ToDate":null,"ChoirId":"{{choirId}}"}""",
         };
         _exports.GetPageAsync(paging, _ct).Returns(new PagedList<ReportExport>([export], 1, 20, 1));
         _storage.GetSignedUrl(StoredId).Returns("https://files.test/signed");
@@ -165,5 +166,6 @@ public class ReportExportServiceTests
             (row.Id, row.ReportType, row.Format, row.LiturgicalSeasonId!.Value, row.FromDate!.Value));
         Assert.Equal((_adminId, "Admin", "https://files.test/signed"), (row.ExportedBy, row.ExportedByName, row.DownloadUrl));
         Assert.Null(row.EventId);
+        Assert.Equal(choirId, row.ChoirId);
     }
 }

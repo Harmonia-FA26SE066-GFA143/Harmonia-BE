@@ -304,6 +304,7 @@ một quyết định; đã quyết thì `Status` không còn `Submitted`).
 | `PRACTICE_ASSIGNMENT_NO_RECIPIENTS` | 422 | Không có ca viên nào nhận bài tập này |
 | `PRACTICE_ASSIGNMENT_HAS_SUBMISSIONS` | 409 | Bài tập đã có bài nộp, không thể huỷ |
 | `PRACTICE_DUE_DATE_IN_PAST` | 400 | Hạn nộp không được ở quá khứ |
+| `PRACTICE_DUE_DATE_AFTER_EVENT` | 400 | Hạn nộp phải trước giờ bắt đầu sự kiện của bài tập |
 | `PRACTICE_TARGET_REQUIRED` | 400 | Vui lòng chọn ca viên hoặc nhóm kỹ năng nhận bài tập |
 | `PRACTICE_NOT_ASSIGNED_TO_MEMBER` | 409 | Bài tập này không dành cho bạn |
 | `PRACTICE_SUBMISSION_NOT_FOUND` | 404 | Không tìm thấy bản thu |

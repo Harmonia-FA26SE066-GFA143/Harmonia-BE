@@ -159,6 +159,14 @@ public class PracticeAssignmentService(
             return Result<PracticeAssignmentDto>.Failure(ErrorCodes.PracticeAssignmentNotFound);
         }
 
+        // Checked only when the date moves, so an older assignment due after its event can still be retitled.
+        if (request.DueDate != assignment.DueDate && assignment.EventId is { } eventId
+            && await liturgicalEventRepository.GetByIdAsync(eventId, cancellationToken) is { } liturgicalEvent
+            && IsDueAfterEvent(request.DueDate, liturgicalEvent))
+        {
+            return Result<PracticeAssignmentDto>.Failure(ErrorCodes.PracticeDueDateAfterEvent);
+        }
+
         assignment.Title = request.Title;
         assignment.Instruction = request.Instruction;
         assignment.DueDate = request.DueDate;
@@ -348,6 +356,10 @@ public class PracticeAssignmentService(
         return file.Length > MaxAudioSizeBytes ? ErrorCodes.PracticeAudioTooLarge : null;
     }
 
+    /// <summary>True when a UTC due date falls after the event starts (its date and time are Vietnam wall clock).</summary>
+    private static bool IsDueAfterEvent(DateTime dueDateUtc, LiturgicalEvent liturgicalEvent) =>
+        dueDateUtc > VietnamTime.ToUtc(liturgicalEvent.EventDate.ToDateTime(liturgicalEvent.Time));
+
     /// <summary>Returns the error code of the first optional reference that is missing or unusable, or null.</summary>
     private async Task<string?> CheckReferencesAsync(
         CreatePracticeAssignmentRequest request, CancellationToken cancellationToken)
@@ -357,6 +369,7 @@ public class PracticeAssignmentService(
             var liturgicalEvent = await liturgicalEventRepository.GetByIdAsync(eventId, cancellationToken);
             if (liturgicalEvent is null) return ErrorCodes.LiturgicalEventNotFound;
             if (liturgicalEvent.Status == EventStatus.Cancelled) return ErrorCodes.LiturgicalEventCancelled;
+            if (IsDueAfterEvent(request.DueDate, liturgicalEvent)) return ErrorCodes.PracticeDueDateAfterEvent;
         }
 
         if (request.SongId is { } songId)

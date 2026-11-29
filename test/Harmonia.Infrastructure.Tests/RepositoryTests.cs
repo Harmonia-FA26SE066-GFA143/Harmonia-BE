@@ -1528,6 +1528,47 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task PracticeSubmission_OverdueFilter_NewestUnpassedAttemptsPastDue_EvenWithAllAttempts_Async()
+    {
+        var seed = await SeedSubmissionsAsync();
+        await using (var setup = _db.NewContext())
+        {
+            await setup.PracticeAssignments.Where(x => x.Id == seed.AssignmentId)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.DueDate, DateTime.UtcNow.AddDays(-1)), _ct);
+        }
+
+        await using var context = _db.NewContext();
+
+        // A is past due: An passed, Binh's attempt 1 is superseded; B is not due yet.
+        var page = await new PracticeSubmissionRepository(context).SearchAsync(
+            null, new SearchPracticeSubmissionsRequest { Status = SubmissionStatus.Overdue, AllAttempts = true }, null, _ct);
+
+        Assert.Equal([seed.BinhNewest], page.Items.Select(x => x.Id));
+    }
+
+    [Fact]
+    public async Task PracticeAssignment_Search_FiltersBySong_Async()
+    {
+        var song = new Song { Id = Guid.NewGuid(), Title = "Kyrie" };
+        PracticeAssignment Assignment(Guid? songId) => new()
+        {
+            Id = Guid.NewGuid(), Title = "t", Scope = AssignmentScope.All, DueDate = DateTime.UtcNow.AddDays(1), SongId = songId,
+        };
+        var withSong = Assignment(song.Id);
+        await using (var setup = _db.NewContext())
+        {
+            setup.AddRange(song, withSong, Assignment(null));
+            await setup.SaveChangesAsync(_ct);
+        }
+
+        await using var context = _db.NewContext();
+        var page = await new PracticeAssignmentRepository(context)
+            .SearchAsync(new SearchPracticeAssignmentsRequest { SongId = song.Id }, null, _ct);
+
+        Assert.Equal([withSong.Id], page.Items.Select(x => x.Id));
+    }
+
+    [Fact]
     public async Task PracticeSubmission_GetWithMember_LoadsMemberAndAssignment_Async()
     {
         var seed = await SeedSubmissionsAsync();

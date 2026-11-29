@@ -303,6 +303,36 @@ public class DirectorNominationServiceTests
     }
 
     [Fact]
+    public async Task Create_ProposedChoirInactive_ReturnsChoirInactive_AndStoresNothing_Async()
+    {
+        ActAs(RoleNames.ParishPriest, _priestId);
+        _scope.GetDirectedChoirIdsAsync(_ct).Returns((IReadOnlyCollection<Guid>?)null);
+        _choirs.GetByIdAsync(_choirId, _ct).Returns(new Choir { Id = _choirId, Name = "Cecilia", IsActive = false });
+        var request = NewRequest();
+        request.ProposedChoirId = _choirId;
+
+        var result = await _sut.CreateAsync(request, _ct);
+
+        Assert.Equal(ErrorCodes.ChoirInactive, result.Code);
+        Assert.Empty(_stored);
+    }
+
+    [Fact]
+    public async Task Appoint_AccountDeactivated_ReturnsMemberNotActive_BeforeTheRoleChange_Async()
+    {
+        ActAs(RoleNames.Admin, Guid.NewGuid());
+        var nomination = Store(DirectorNominationStatus.Trained);
+        _choirs.GetByIdAsync(_choirId, _ct).Returns(new Choir { Id = _choirId, Name = "Cecilia", IsActive = true });
+        _member.User.IsActive = false;
+
+        var result = await _sut.AppointAsync(nomination.Id, new AppointDirectorNominationRequest { ChoirId = _choirId }, _ct);
+
+        Assert.Equal(ErrorCodes.MemberNotActive, result.Code);
+        Assert.Equal(DirectorNominationStatus.Trained, nomination.Status);
+        await _userService.DidNotReceive().AssignRoleAsync(Arg.Any<Guid>(), Arg.Any<AssignRoleRequest>(), _ct);
+    }
+
+    [Fact]
     public async Task Appoint_NotTrained_ReturnsInvalidStatus_Async()
     {
         ActAs(RoleNames.Admin, Guid.NewGuid());

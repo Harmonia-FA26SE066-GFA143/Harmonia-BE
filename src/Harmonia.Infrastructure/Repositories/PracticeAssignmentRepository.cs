@@ -64,6 +64,9 @@ public class PracticeAssignmentRepository(HarmoniaDbContext dbContext)
         if (filter.EventId is { } eventId)
             query = query.Where(x => x.EventId == eventId);
 
+        if (filter.SongId is { } songId)
+            query = query.Where(x => x.SongId == songId);
+
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query

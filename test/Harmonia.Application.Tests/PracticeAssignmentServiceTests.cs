@@ -207,6 +207,62 @@ public class PracticeAssignmentServiceTests
         await _assignments.Received(1).SaveChangesAsync(_ct);
     }
 
+    /// <summary>A published event two days ahead at 18:00 Vietnam time (11:00 UTC).</summary>
+    private LiturgicalEvent EventInTwoDays()
+    {
+        var liturgicalEvent = new LiturgicalEvent
+        {
+            Id = Guid.NewGuid(), EventDate = VietnamTime.Today.AddDays(2), Time = new TimeOnly(18, 0),
+            Status = EventStatus.Published,
+        };
+        _events.GetByIdAsync(liturgicalEvent.Id, _ct).Returns(liturgicalEvent);
+        return liturgicalEvent;
+    }
+
+    private static DateTime StartUtc(LiturgicalEvent e) => VietnamTime.ToUtc(e.EventDate.ToDateTime(e.Time));
+
+    [Fact]
+    public async Task Create_DueAfterTheEventStarts_ReturnsDueDateAfterEvent_DueAtTheStartPasses_Async()
+    {
+        var liturgicalEvent = EventInTwoDays();
+        var request = Request(AssignmentScope.All);
+        request.EventId = liturgicalEvent.Id;
+        request.DueDate = StartUtc(liturgicalEvent).AddMinutes(1);
+
+        Assert.Equal(ErrorCodes.PracticeDueDateAfterEvent, (await _sut.CreateAsync(request, _ct)).Code);
+        await AssertNothingSavedAsync();
+
+        request.DueDate = StartUtc(liturgicalEvent);
+        Assert.NotEqual(ErrorCodes.PracticeDueDateAfterEvent, (await _sut.CreateAsync(request, _ct)).Code);
+    }
+
+    [Fact]
+    public async Task Update_MovesDueDatePastTheEvent_ReturnsDueDateAfterEvent_Async()
+    {
+        var assignment = Existing();
+        assignment.EventId = EventInTwoDays().Id;
+
+        var result = await _sut.UpdateAsync(
+            assignment.Id, new UpdatePracticeAssignmentRequest { Title = "New", DueDate = DateTime.UtcNow.AddDays(5) }, _ct);
+
+        Assert.Equal(ErrorCodes.PracticeDueDateAfterEvent, result.Code);
+        await _assignments.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Update_KeepsAnOlderDueDateAfterTheEvent_StillSaves_Async()
+    {
+        var assignment = Existing();
+        assignment.EventId = EventInTwoDays().Id;
+        assignment.DueDate = DateTime.UtcNow.AddDays(5);
+
+        var result = await _sut.UpdateAsync(
+            assignment.Id, new UpdatePracticeAssignmentRequest { Title = "Renamed", DueDate = assignment.DueDate }, _ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Renamed", assignment.Title);
+    }
+
     [Fact]
     public async Task Update_AssignmentOfAnotherDirectorsChoir_ReturnsNotFound_Async()
     {

@@ -199,6 +199,7 @@ public static class ErrorStatusMap
         [ErrorCodes.PracticeAssignmentNoRecipients] = StatusCodes.Status422UnprocessableEntity,
         [ErrorCodes.PracticeAssignmentHasSubmissions] = StatusCodes.Status409Conflict,
         [ErrorCodes.PracticeDueDateInPast] = StatusCodes.Status400BadRequest,
+        [ErrorCodes.PracticeDueDateAfterEvent] = StatusCodes.Status400BadRequest,
         [ErrorCodes.PracticeTargetRequired] = StatusCodes.Status400BadRequest,
         [ErrorCodes.PracticeNotAssignedToMember] = StatusCodes.Status409Conflict,
         [ErrorCodes.PracticeSubmissionNotFound] = StatusCodes.Status404NotFound,

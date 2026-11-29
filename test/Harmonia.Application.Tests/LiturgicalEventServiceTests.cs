@@ -443,6 +443,18 @@ public class LiturgicalEventServiceTests
     }
 
     [Fact]
+    public async Task Publish_ServingChoirSwitchedOff_ReturnsChoirInactive_AndStaysDraft_Async()
+    {
+        DraftReadyToPublish();
+        var serving = new Choir { Id = Guid.NewGuid(), Name = "Gioan", IsActive = false };
+        _choirs.ListAsync(default!, default).ReturnsForAnyArgs([_choir, serving]);
+
+        Assert.Equal(ErrorCodes.ChoirInactive, (await _sut.PublishAsync(_event.Id, _ct)).Code);
+        Assert.Equal(EventStatus.Draft, _event.Status);
+        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
     public async Task Publish_NotifiesEachChoirDirectorOfTheirRole_Async()
     {
         DraftReadyToPublish();
