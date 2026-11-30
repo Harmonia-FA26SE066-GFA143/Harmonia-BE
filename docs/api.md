@@ -57,6 +57,9 @@ Lỗi validate (`400`) có thêm `errors` — key là tên field, value là mả
 FE hiển thị theo `code`, **không** hiển thị `message`. Bản dịch và HTTP status của từng mã:
 [error-codes.md](error-codes.md).
 
+Một số lỗi có thêm `details` — object chuỗi → chuỗi, chứa dữ kiện máy đọc được (vd `details.assignmentId` khi chốt phân công
+thất bại vì một dòng không còn hợp lệ). Không có thì trường này vắng mặt.
+
 | Trường hợp | HTTP | `code` |
 |---|---|---|
 | Thiếu / sai access token | 401 | `AUTH_TOKEN_INVALID` |
@@ -641,11 +644,12 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
   mùa nhập đúng lịch (Mùa Vọng đến 24/12, Giáng Sinh từ 25/12), lễ sáng 24/12 chọn Mùa Vọng, lễ vọng tối 24/12 chọn Giáng Sinh. Kiểm ở mọi lần lưu, nên sự kiện cũ đang lệch mùa phải chọn lại mùa (hoặc bỏ trống) mới sửa được.
 - Sửa (`PUT`) được khi sự kiện `Draft` hoặc `Published`; gửi đủ mọi trường như `POST`. Sửa không đổi trạng thái,
   không gửi thông báo. Trùng ngày + giờ + địa điểm với sự kiện **khác** → 409 `LITURGICAL_EVENT_SLOT_TAKEN`.
-- Huỷ (`cancel`) chuyển sang `Cancelled`, không hoàn tác được; sự kiện đã qua (trước hôm nay theo giờ Việt Nam)
-  → 409 `LITURGICAL_EVENT_ALREADY_PASSED`. Nếu sự kiện đang `Published`, gửi notification `type = EventCancelled` cho mọi ca
-  trưởng và ca viên đang hoạt động (`referenceType = "LiturgicalEvent"`); huỷ `Draft` thì không gửi.
-- Hiện tại `locationName` trong response của `POST`, `generation` và `publish` là `null` (server chưa nạp địa điểm);
-  lấy tên địa điểm từ `GET /api/lookups/worship-locations` theo `locationId`.
+- Huỷ (`cancel`) chuyển sang `Cancelled`, không hoàn tác được; sự kiện đã bắt đầu (ngày + giờ, giờ Việt Nam)
+  → 409 `LITURGICAL_EVENT_ALREADY_PASSED`. Buổi tập chưa bắt đầu và bài tập chưa ai nộp của sự kiện bị xoá. `reason`
+  (tuỳ chọn) lưu ở `cancelReason`, kèm `cancelledAt`. Nếu sự kiện đang `Published`, gửi notification `type = EventCancelled`
+  cho mọi ca trưởng và ca viên đang hoạt động (`referenceType = "LiturgicalEvent"`), có lý do thì ghi thêm "Lý do: …";
+  huỷ `Draft` thì không gửi.
+- `locationName` trong response của `POST`, `generation` và `publish` là tên nơi cử hành (trước 2026-11-29 trả `""`).
 
 **Danh sách sự kiện — `LiturgicalEventListItemDto`**
 
@@ -1207,7 +1211,7 @@ endpoint khoá học ở cuối mục này đổi.
 | POST | `/api/director-nominations/{id}/reject` | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | 400 `DIRECTOR_NOMINATION_NOTE_REQUIRED` · 404 `DIRECTOR_NOMINATION_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS` |
 | POST | `/api/director-nominations/{id}/cancel` | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | như `reject` |
 | POST | `/api/director-nominations/{id}/waive-training` | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | như `reject` |
-| POST | `/api/director-nominations/{id}/appoint` | `Admin` | `{ "choirId" }` | 200 `DirectorNominationDetailDto` | 404 `DIRECTOR_NOMINATION_NOT_FOUND`, `CHOIR_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS`, `CHOIR_INACTIVE`, `MEMBER_NOT_ACTIVE` (hồ sơ hoặc tài khoản ca viên không còn hoạt động — kiểm trước khi đổi role) + lỗi của `PUT /api/users/{id}/role` |
+| POST | `/api/director-nominations/{id}/appoint` | `Admin` | `{ "choirId" }` | 200 `DirectorNominationDetailDto` | 400 `VALIDATION_FAILED` · 404 `DIRECTOR_NOMINATION_NOT_FOUND`, `CHOIR_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS`, `CHOIR_INACTIVE`, `MEMBER_NOT_ACTIVE` (hồ sơ hoặc tài khoản ca viên không còn hoạt động — kiểm trước khi đổi role) + lỗi của `PUT /api/users/{id}/role` |
 
 - **Ai thấy gì**: `Admin`, `ParishPriest` thấy mọi đề cử; `ChoirDirector` chỉ đề cử mình tạo; `ChoirMember` chỉ đề
   cử của chính mình **đã từng được cha xứ duyệt** (không thấy khi đang chờ, bị từ chối hoặc bị rút trước khi duyệt).
@@ -1387,7 +1391,7 @@ Thư viện bài hát và phân loại bài hát (UC-21 / FE-27, FE-29).
 | PUT | `/api/songs/{id}` | như POST | 200 `SongDto` | 400 `VALIDATION_FAILED` · 404 `SONG_NOT_FOUND` · 409 `SONG_TITLE_DUPLICATE` |
 | DELETE | `/api/songs/{id}` | — | 204 | 404 `SONG_NOT_FOUND` · 409 `SONG_IN_USE` |
 | GET | `/api/songs/{id}/classification` | — | 200 `SongClassificationDto` | 404 `SONG_NOT_FOUND` |
-| PUT | `/api/songs/{id}/classification` | `UpdateSongClassificationRequest` | 200 `SongClassificationDto` | 400 `VALIDATION_FAILED`, `SONG_CLASSIFICATION_DUPLICATE`, `SONG_SKILL_REQUIREMENT_DUPLICATE`, `SONG_CLASSIFICATION_TARGET_INVALID`, `SONG_SKILL_REQUIREMENT_CATEGORY_INVALID` · 404 `SONG_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE` |
+| PUT | `/api/songs/{id}/classification` | `UpdateSongClassificationRequest` | 200 `SongClassificationDto` | 400 `VALIDATION_FAILED`, `SONG_CLASSIFICATION_DUPLICATE`, `SONG_SKILL_REQUIREMENT_DUPLICATE`, `SONG_CLASSIFICATION_TARGET_INVALID`, `SONG_SKILL_REQUIREMENT_CATEGORY_INVALID`, `PERSONNEL_REQUIRED_COUNT_INVALID` · 404 `SONG_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE` |
 
 - `songThemeId` lấy cả bài gắn chủ đề con cháu (lọc "Đức Maria" ra cả bài gắn "Mân Côi"). `liturgicalSlotId`
   lọc theo vị trí trong lễ (id từ `GET /api/lookups/liturgical-slots`).
@@ -1818,7 +1822,7 @@ Sự kiện đã huỷ hoặc đã tới giờ lễ (giờ Việt Nam) thì danh
 | Method | Route | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | GET | `/api/song-list-items/{id}/personnel-requirements` | — | 200 `SongPersonnelRequirementDto[]` | 404 `SONG_LIST_ITEM_NOT_FOUND` |
-| PUT | `/api/song-list-items/{id}/personnel-requirements` | `UpdateSongPersonnelRequirementsRequest` | 200 `SongPersonnelRequirementDto[]` | 400 `VALIDATION_FAILED` · 403 `CHOIR_NOT_LEAD` · 404 `SONG_LIST_ITEM_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE`, `SONG_LIST_NOT_LATEST_VERSION`, `ROSTER_ALREADY_FINALIZED`, `PERSONNEL_REQUIREMENT_IN_USE` |
+| PUT | `/api/song-list-items/{id}/personnel-requirements` | `UpdateSongPersonnelRequirementsRequest` | 200 `SongPersonnelRequirementDto[]` | 400 `VALIDATION_FAILED` (`PERSONNEL_REQUIRED_COUNT_INVALID`, `PERSONNEL_REQUIREMENT_DUPLICATE`) · 403 `CHOIR_NOT_LEAD` · 404 `SONG_LIST_ITEM_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE`, `SONG_LIST_NOT_LATEST_VERSION`, `ROSTER_ALREADY_FINALIZED`, `PERSONNEL_REQUIREMENT_IN_USE` |
 
 **Điền sẵn yêu cầu nhân sự** khi tạo danh sách (`POST /api/song-lists`) hoặc sửa bài (`PUT .../items`):
 1. Cùng bài hát ở cùng vị trí trong phiên bản trước / bản nháp trước khi sửa → giữ nguyên yêu cầu ca trưởng đã để lại
