@@ -88,7 +88,7 @@ Written once here instead of repeated 47 times:
 `kind` LiturgicalNameKind · `englishName` string(200) · `vietnameseName` string(200) · unique `(kind, englishName)` · no FK — matched by text against `LiturgicalDay`. Weekdays and numbered Sundays are worded by code (`LiturgicalNamePatterns`) and need no row.
 
 **9. `LiturgicalEvent`** — one Mass / ceremony / special event of a day (FE-16, D6) ***auditable***
-`eventDate` DateOnly · `liturgicalSeasonId` Guid? → LiturgicalSeason (pre-filled from `LiturgicalDay.seasonName`) · `time` TimeOnly · `massTypeId` Guid? → MassType · `ceremonyTypeId` Guid? → CeremonyType · `categoryId` Guid? → EventCategory · `locationId` Guid → WorshipLocation · `title` string(200)? · `specialRequirements` string(1000)? · `status` EventStatus · `publishedAt` DateTime? · unique `(eventDate, time, locationId)` (D3)
+`eventDate` DateOnly · `liturgicalSeasonId` Guid? → LiturgicalSeason (pre-filled from `LiturgicalDay.seasonName`) · `time` TimeOnly · `massTypeId` Guid? → MassType · `ceremonyTypeId` Guid? → CeremonyType · `categoryId` Guid? → EventCategory · `locationId` Guid → WorshipLocation · `title` string(200)? · `specialRequirements` string(1000)? · `status` EventStatus · `publishedAt` DateTime? · `cancelledAt` DateTime? · `cancelReason` string(500)? (B65, 2026-11-29) · unique `(eventDate, time, locationId)` (D3)
 
 **47. `LiturgicalEventChoir`** — a choir serving an event (D7)
 `eventId` Guid → LiturgicalEvent · `choirId` Guid → Choir · `isLead` bool (D8, at most one per event) · `substituteDirectorId` Guid? → User (Choir Director standing in for this choir's director at this event only, chosen by the Parish Priest) · `reason` string(500)? · unique `(eventId, choirId)`

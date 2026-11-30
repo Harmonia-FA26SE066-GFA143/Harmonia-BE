@@ -33,6 +33,12 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 - `POST api/director-nominations`: `proposedChoirId` đã ngừng hoạt động trả 409 `CHOIR_INACTIVE`.
 - `POST api/director-nominations/{id}/appoint`: hồ sơ hoặc tài khoản ca viên không còn hoạt động trả 409 `MEMBER_NOT_ACTIVE`
   trước khi đổi role (trước đây role đã đổi và thông báo đã gửi rồi mới hỏng ở bước gán ca đoàn).
+- `GET api/liturgical-events/{id}` mở cho `ChoirDirector`: đọc sự kiện `Published` / `Cancelled` của ca đoàn mình (nháp
+  hoặc ngoài phạm vi → 404).
+- `PATCH api/liturgical-events/{id}/cancel` nhận body tuỳ chọn `{ "reason?" }` (tối đa 500 ký tự). `LiturgicalEventDto`
+  (và `LiturgicalEventListItemDto`) thêm `cancelledAt`, `cancelReason`. Gọi không body vẫn chạy như cũ.
+- Thêm `POST api/service-rosters/{id}/reopen` (ca trưởng ca đoàn phụ trách): đưa bảng đã chốt về `Draft`, báo ca viên đã được
+  phân công.
 
 ## 2026-11-18
 

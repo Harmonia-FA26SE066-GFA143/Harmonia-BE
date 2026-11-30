@@ -961,6 +961,71 @@ public class RosterServiceTests
         Assert.Equal(ErrorCodes.LiturgicalEventAlreadyPassed, (await NotifyAsync(roster, _an)).Code);
     }
 
+    // --- Reopen a finalized roster (B58) ---
+
+    [Fact]
+    public async Task Reopen_Finalized_GoesBackToDraft_ClearsBothLocks_AndTellsOnlyNotifiedMembers_Async()
+    {
+        var an = NotifiableLine(_an, notifiedAt: DateTime.UtcNow.AddDays(-1));
+        var binh = NotifiableLine(_binh);
+        var roster = NotifiableRoster(RosterStatus.Finalized, an, binh);
+        roster.FinalizedAt = roster.WholeServiceFinalizedAt = DateTime.UtcNow.AddDays(-1);
+        roster.FinalizedBy = Guid.NewGuid();
+
+        var result = await _sut.ReopenAsync(roster.Id, _ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(
+            (RosterStatus.Draft, (DateTime?)null, (Guid?)null, (DateTime?)null),
+            (roster.Status, roster.FinalizedAt, roster.FinalizedBy, roster.WholeServiceFinalizedAt));
+        Assert.NotNull(an.NotifiedAt);
+        await _repository.Received(1).SaveChangesAsync(_ct);
+        await _notifications.Received(1).SendAsync(
+            Arg.Is<SendNotificationRequest>(x => x.Type == NotificationType.AssignmentNotice
+                && x.RecipientUserIds.Single() == an.Member.UserId && x.ReferenceId == _event.Id),
+            _ct);
+    }
+
+    [Fact]
+    public async Task Reopen_OnlyWholeServiceLocked_ClearsThatLock_Async()
+    {
+        var roster = NotifiableRoster(RosterStatus.Draft, NotifiableLine(_an));
+        roster.WholeServiceFinalizedAt = DateTime.UtcNow;
+
+        Assert.True((await _sut.ReopenAsync(roster.Id, _ct)).IsSuccess);
+        Assert.Null(roster.WholeServiceFinalizedAt);
+        await _notifications.DidNotReceive().SendAsync(Arg.Any<SendNotificationRequest>(), _ct);
+    }
+
+    [Fact]
+    public async Task Reopen_NotFinalized_ReturnsRosterNotFinalized_Async()
+    {
+        var roster = NotifiableRoster(RosterStatus.Suggested, NotifiableLine(_an));
+
+        Assert.Equal(ErrorCodes.RosterNotFinalized, (await _sut.ReopenAsync(roster.Id, _ct)).Code);
+        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Reopen_NotTheLeadChoir_ReturnsScopeError_Async()
+    {
+        var roster = NotifiableRoster(RosterStatus.Finalized, NotifiableLine(_an));
+        _scope.CheckCanLeadEventAsync(_event.Id, ErrorCodes.RosterNotFound, _ct).Returns(ErrorCodes.ChoirNotLead);
+
+        Assert.Equal(ErrorCodes.ChoirNotLead, (await _sut.ReopenAsync(roster.Id, _ct)).Code);
+        Assert.Equal(RosterStatus.Finalized, roster.Status);
+    }
+
+    [Fact]
+    public async Task Reopen_CancelledEvent_ReturnsEventCancelled_Async()
+    {
+        var roster = NotifiableRoster(RosterStatus.Finalized, NotifiableLine(_an));
+        _event.Status = EventStatus.Cancelled;
+
+        Assert.Equal(ErrorCodes.LiturgicalEventCancelled, (await _sut.ReopenAsync(roster.Id, _ct)).Code);
+        Assert.Equal(RosterStatus.Finalized, roster.Status);
+    }
+
     // ---- Whole-service requirements (organist, conductor...) ----
 
     private void EventNeedsGuitar() =>

@@ -67,6 +67,12 @@ public interface IRosterService
     Task<Result<ServiceRosterDto>> FinalizeAsync(Guid rosterId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Takes a finalized roster back to Draft on the lead director's request (B58), clearing both the full and the
+    /// whole-service lock, and tells the members already notified of a line that it may change.
+    /// </summary>
+    Task<Result> ReopenAsync(Guid rosterId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Whether a member with an active line on this event's roster serves another event near the given date and time;
     /// used before an event is moved.
     /// </summary>

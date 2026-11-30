@@ -70,6 +70,12 @@ public class ServiceRostersController(IRosterService rosterService) : ApiControl
     public async Task<IActionResult> FinalizeAsync(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await rosterService.FinalizeAsync(id, cancellationToken));
 
+    /// <summary>Takes a finalized roster back to Draft so the lead director can change it (B58).</summary>
+    [HttpPost("{id:guid}/reopen")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ReopenAsync(Guid id, CancellationToken cancellationToken) =>
+        ToActionResult(await rosterService.ReopenAsync(id, cancellationToken));
+
     /// <summary>Notifies the selected members, or every member not notified yet, of their assignment (UC-27 / FE-40).</summary>
     [HttpPost("{id:guid}/notifications")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

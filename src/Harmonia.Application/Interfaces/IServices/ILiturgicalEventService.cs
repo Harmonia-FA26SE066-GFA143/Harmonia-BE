@@ -30,5 +30,6 @@ public interface ILiturgicalEventService
     /// Cancels an event that has not passed. When it was published, every active Choir Director and member
     /// is notified (S-05).
     /// </summary>
-    Task<Result<LiturgicalEventDto>> CancelAsync(Guid id, CancellationToken cancellationToken);
+    Task<Result<LiturgicalEventDto>> CancelAsync(
+        Guid id, CancelLiturgicalEventRequest request, CancellationToken cancellationToken);
 }

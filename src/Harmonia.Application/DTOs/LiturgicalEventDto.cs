@@ -30,4 +30,8 @@ public class LiturgicalEventDto
     public EventStatus Status { get; set; }
 
     public DateTime? PublishedAt { get; set; }
+
+    public DateTime? CancelledAt { get; set; }
+
+    public string? CancelReason { get; set; }
 }

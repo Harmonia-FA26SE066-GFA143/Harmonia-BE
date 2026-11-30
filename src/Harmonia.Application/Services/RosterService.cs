@@ -246,6 +246,48 @@ public class RosterService(
         return null;
     }
 
+    public async Task<Result> ReopenAsync(Guid rosterId, CancellationToken cancellationToken)
+    {
+        var roster = await rosterRepository.GetRosterForNotificationAsync(rosterId, cancellationToken);
+        if (roster is null) return Result.Failure(ErrorCodes.RosterNotFound);
+        if (await choirScope.CheckCanLeadEventAsync(roster.EventId, ErrorCodes.RosterNotFound, cancellationToken)
+            is { } scopeError)
+            return Result.Failure(scopeError);
+        if (EventNotEditableCode(roster.LiturgicalEvent) is { } eventError) return Result.Failure(eventError);
+        if (roster.Status != RosterStatus.Finalized && roster.WholeServiceFinalizedAt is null)
+            return Result.Failure(ErrorCodes.RosterNotFinalized);
+
+        roster.Status = RosterStatus.Draft;
+        roster.FinalizedAt = null;
+        roster.FinalizedBy = null;
+        roster.WholeServiceFinalizedAt = null;
+        await rosterRepository.SaveChangesAsync(cancellationToken);
+
+        // Only members already told of a line know they serve; NotifiedAt stays, so re-finalizing tells just newcomers.
+        var notifiedUserIds = roster.Assignments
+            .Where(x => x.NotifiedAt is not null)
+            .Select(x => x.Member.UserId)
+            .Distinct()
+            .ToList();
+        if (notifiedUserIds.Count > 0)
+        {
+            var liturgicalEvent = roster.LiturgicalEvent;
+            await notificationService.SendAsync(
+                new SendNotificationRequest(
+                    NotificationType.AssignmentNotice,
+                    "Phân công phục vụ đang được điều chỉnh",
+                    $"Ca trưởng đang điều chỉnh phân công phục vụ tại {liturgicalEvent.Title ?? "sự kiện"} ngày "
+                        + $"{liturgicalEvent.EventDate:dd/MM/yyyy} lúc {liturgicalEvent.Time:HH:mm}. "
+                        + "Bạn sẽ nhận thông báo nếu phần việc của mình thay đổi.",
+                    notifiedUserIds,
+                    nameof(LiturgicalEvent),
+                    roster.EventId),
+                cancellationToken);
+        }
+
+        return Result.Success();
+    }
+
     public async Task<Result> SendNotificationsAsync(
         Guid rosterId, SendRosterNotificationsRequest request, CancellationToken cancellationToken)
     {

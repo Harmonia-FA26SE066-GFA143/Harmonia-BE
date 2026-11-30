@@ -28,6 +28,11 @@ public class LiturgicalEvent : BaseAuditableEntity
 
     public DateTime? PublishedAt { get; set; }
 
+    /// <summary>Set when the event is cancelled; the reason is optional.</summary>
+    public DateTime? CancelledAt { get; set; }
+
+    public string? CancelReason { get; set; }
+
     public LiturgicalSeason? LiturgicalSeason { get; set; }
 
     public MassType? MassType { get; set; }

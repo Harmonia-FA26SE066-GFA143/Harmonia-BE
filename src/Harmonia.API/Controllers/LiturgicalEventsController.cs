@@ -4,6 +4,7 @@ using Harmonia.Application.Interfaces.IServices;
 using Harmonia.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,8 +30,9 @@ public class LiturgicalEventsController(
         ToActionResult(await liturgicalEventService.SearchAsync(
             request, User.IsInRole(RoleNames.ParishPriest), cancellationToken));
 
+    /// <summary>Any status for the priest; a director reads published and cancelled events of their choirs (B65).</summary>
     [HttpGet("{id:guid}")]
-    [Authorize(Roles = RoleNames.ParishPriest)]
+    [Authorize(Roles = $"{RoleNames.ParishPriest},{RoleNames.ChoirDirector}")]
     [ProducesResponseType<LiturgicalEventDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await liturgicalEventService.GetByIdAsync(id, cancellationToken));
@@ -66,8 +68,11 @@ public class LiturgicalEventsController(
     [HttpPatch("{id:guid}/cancel")]
     [Authorize(Roles = RoleNames.ParishPriest)]
     [ProducesResponseType<LiturgicalEventDto>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> CancelAsync(Guid id, CancellationToken cancellationToken) =>
-        ToActionResult(await liturgicalEventService.CancelAsync(id, cancellationToken));
+    public async Task<IActionResult> CancelAsync(
+        Guid id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] CancelLiturgicalEventRequest? request,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await liturgicalEventService.CancelAsync(id, request ?? new(), cancellationToken));
 
     [HttpGet("{id:guid}/preparation-progress")]
     [Authorize(Roles = RoleNames.ChoirDirector)]

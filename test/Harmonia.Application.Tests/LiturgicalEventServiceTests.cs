@@ -330,7 +330,7 @@ public class LiturgicalEventServiceTests
         var recipients = new List<Guid> { Guid.NewGuid() };
         _users.GetActiveUserIdsByRolesAsync(Arg.Any<IReadOnlyCollection<string>>(), _ct).Returns(recipients);
 
-        var result = await _sut.CancelAsync(_event.Id, _ct);
+        var result = await _sut.CancelAsync(_event.Id, new CancelLiturgicalEventRequest(), _ct);
 
         Assert.Equal(EventStatus.Cancelled, result.Value!.Status);
         await _repository.Received(1).SaveChangesAsync(_ct);
@@ -341,12 +341,47 @@ public class LiturgicalEventServiceTests
     }
 
     [Fact]
+    public async Task Cancel_WithReason_StoresItAndPutsItInTheNotice_Async()
+    {
+        var result = await _sut.CancelAsync(_event.Id, new CancelLiturgicalEventRequest { Reason = "  Mưa bão  " }, _ct);
+
+        Assert.Equal("Mưa bão", result.Value!.CancelReason);
+        Assert.NotNull(result.Value.CancelledAt);
+        await _notifications.Received(1).SendAsync(
+            Arg.Is<SendNotificationRequest>(x => x.Content.EndsWith(" Lý do: Mưa bão")), _ct);
+    }
+
+    [Fact]
+    public async Task GetById_DirectorOfAServingChoir_ReadsACancelledEvent_Async()
+    {
+        _event.Status = EventStatus.Cancelled;
+        _scope.GetDirectedChoirIdsAsync(_ct).Returns([_choir.Id]);
+        _scope.CanViewEventAsync(_event.Id, _ct).Returns(true);
+
+        var result = await _sut.GetByIdAsync(_event.Id, _ct);
+
+        Assert.Equal(EventStatus.Cancelled, result.Value!.Status);
+    }
+
+    [Theory]
+    [InlineData(EventStatus.Draft, true)]
+    [InlineData(EventStatus.Published, false)]
+    public async Task GetById_DirectorOnADraftOrAnotherChoirsEvent_ReturnsNotFound_Async(EventStatus status, bool canView)
+    {
+        _event.Status = status;
+        _scope.GetDirectedChoirIdsAsync(_ct).Returns([_choir.Id]);
+        _scope.CanViewEventAsync(_event.Id, _ct).Returns(canView);
+
+        Assert.Equal(ErrorCodes.LiturgicalEventNotFound, (await _sut.GetByIdAsync(_event.Id, _ct)).Code);
+    }
+
+    [Fact]
     public async Task Cancel_EventWithChoirs_NotifiesOnlyTheirPeople_Async()
     {
         var choirPeople = new List<Guid> { Guid.NewGuid() };
         _users.GetActiveUserIdsOfEventChoirsAsync(_event.Id, _ct).Returns(choirPeople);
 
-        await _sut.CancelAsync(_event.Id, _ct);
+        await _sut.CancelAsync(_event.Id, new CancelLiturgicalEventRequest(), _ct);
 
         await _notifications.Received(1).SendAsync(
             Arg.Is<SendNotificationRequest>(x => x.RecipientUserIds == choirPeople), _ct);
@@ -358,7 +393,7 @@ public class LiturgicalEventServiceTests
     {
         _event.Status = EventStatus.Draft;
 
-        var result = await _sut.CancelAsync(_event.Id, _ct);
+        var result = await _sut.CancelAsync(_event.Id, new CancelLiturgicalEventRequest(), _ct);
 
         Assert.Equal(EventStatus.Cancelled, result.Value!.Status);
         await _notifications.DidNotReceiveWithAnyArgs().SendAsync(default!, default);
@@ -369,7 +404,7 @@ public class LiturgicalEventServiceTests
     {
         _event.Status = EventStatus.Cancelled;
 
-        Assert.Equal(ErrorCodes.LiturgicalEventCancelled, (await _sut.CancelAsync(_event.Id, _ct)).Code);
+        Assert.Equal(ErrorCodes.LiturgicalEventCancelled, (await _sut.CancelAsync(_event.Id, new CancelLiturgicalEventRequest(), _ct)).Code);
     }
 
     [Fact]
@@ -377,7 +412,7 @@ public class LiturgicalEventServiceTests
     {
         _event.EventDate = VietnamTime.Today.AddDays(-1);
 
-        Assert.Equal(ErrorCodes.LiturgicalEventAlreadyPassed, (await _sut.CancelAsync(_event.Id, _ct)).Code);
+        Assert.Equal(ErrorCodes.LiturgicalEventAlreadyPassed, (await _sut.CancelAsync(_event.Id, new CancelLiturgicalEventRequest(), _ct)).Code);
         await _repository.DidNotReceive().SaveChangesAsync(_ct);
     }
 
@@ -388,7 +423,7 @@ public class LiturgicalEventServiceTests
         _event.EventDate = DateOnly.FromDateTime(started);
         _event.Time = TimeOnly.FromDateTime(started);
 
-        Assert.Equal(ErrorCodes.LiturgicalEventAlreadyPassed, (await _sut.CancelAsync(_event.Id, _ct)).Code);
+        Assert.Equal(ErrorCodes.LiturgicalEventAlreadyPassed, (await _sut.CancelAsync(_event.Id, new CancelLiturgicalEventRequest(), _ct)).Code);
         await _repository.DidNotReceive().SaveChangesAsync(_ct);
     }
 
@@ -400,7 +435,7 @@ public class LiturgicalEventServiceTests
         _rehearsals.ListAsync(default!, default).ReturnsForAnyArgs([rehearsal]);
         _assignments.ListAsync(default!, default).ReturnsForAnyArgs([assignment]);
 
-        var result = await _sut.CancelAsync(_event.Id, _ct);
+        var result = await _sut.CancelAsync(_event.Id, new CancelLiturgicalEventRequest(), _ct);
 
         Assert.True(result.IsSuccess);
         _rehearsals.Received(1).Remove(rehearsal);

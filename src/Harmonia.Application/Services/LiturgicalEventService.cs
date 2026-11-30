@@ -54,10 +54,19 @@ public class LiturgicalEventService(
     public async Task<Result<LiturgicalEventDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         var liturgicalEvent = await liturgicalEventRepository.GetWithLocationAsync(id, cancellationToken);
+        if (liturgicalEvent is null)
+        {
+            return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventNotFound);
+        }
 
-        return liturgicalEvent is null
-            ? Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventNotFound)
-            : Result<LiturgicalEventDto>.Success(mapper.Map<LiturgicalEventDto>(liturgicalEvent));
+        // Same visibility as the event list: drafts are the priest's, and a director sees only their choirs' events.
+        if (await choirScope.GetDirectedChoirIdsAsync(cancellationToken) is not null
+            && (liturgicalEvent.Status == EventStatus.Draft || !await choirScope.CanViewEventAsync(id, cancellationToken)))
+        {
+            return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventNotFound);
+        }
+
+        return Result<LiturgicalEventDto>.Success(mapper.Map<LiturgicalEventDto>(liturgicalEvent));
     }
 
     public async Task<Result<LiturgicalEventDto>> CreateAsync(
@@ -288,7 +297,8 @@ public class LiturgicalEventService(
         await NotifyAssignedDirectorsAsync(liturgicalEvent, cancellationToken);
     }
 
-    public async Task<Result<LiturgicalEventDto>> CancelAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<Result<LiturgicalEventDto>> CancelAsync(
+        Guid id, CancelLiturgicalEventRequest request, CancellationToken cancellationToken)
     {
         var liturgicalEvent = await liturgicalEventRepository.GetWithLocationAsync(id, cancellationToken);
         if (liturgicalEvent is null)
@@ -308,6 +318,8 @@ public class LiturgicalEventService(
 
         var wasPublished = liturgicalEvent.Status == EventStatus.Published;
         liturgicalEvent.Status = EventStatus.Cancelled;
+        liturgicalEvent.CancelledAt = DateTime.UtcNow;
+        liturgicalEvent.CancelReason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
 
         // Rehearsals not yet started and assignments nobody answered would be stuck on a locked event; the event's
         // cancel notice covers them. Started rehearsals and answered assignments stay as history.
@@ -333,7 +345,8 @@ public class LiturgicalEventService(
                 liturgicalEvent,
                 NotificationType.EventCancelled,
                 "Sự kiện đã bị huỷ",
-                $"Sự kiện ngày {liturgicalEvent.EventDate:dd/MM/yyyy} lúc {liturgicalEvent.Time:HH:mm} đã bị huỷ.",
+                $"Sự kiện ngày {liturgicalEvent.EventDate:dd/MM/yyyy} lúc {liturgicalEvent.Time:HH:mm} đã bị huỷ."
+                + (liturgicalEvent.CancelReason is { } reason ? $" Lý do: {reason}" : string.Empty),
                 cancellationToken);
         }
 
