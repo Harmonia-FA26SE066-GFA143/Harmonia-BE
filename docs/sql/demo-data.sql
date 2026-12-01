@@ -7,13 +7,15 @@
         role, Admin đầu tiên, loại lễ, nghi thức, vị trí trong lễ, mùa phụng vụ, system settings. File có lệnh GO:
         chạy bằng SSMS, Azure Data Studio hoặc sqlcmd.
      2. Kho nhạc (86 bài, 16 tư liệu) chép từ HarmoniaDb; file nằm trên Cloudinary nên DB mới
-        phải dùng cùng tài khoản Cloudinary. Bảng Songs đã có dữ liệu thì bỏ qua phần chép, tra bài theo TÊN
-        trong bảng @Song; thiếu bài nào script dừng và in tên bài thiếu.
+        phải dùng cùng tài khoản Cloudinary. Mỗi lần chạy, kho nhạc cũng bị xoá và chép lại từ file này.
      3. SỬA @DefenseDate rồi chạy file này lần 2. Mọi ngày giờ được tính theo ngày bảo vệ:
           @Sun0 = Chúa nhật đầu tiên SAU ngày bảo vệ (lễ 8:00 ở Demo 4)
           @Xmas = 25/12 sắp tới (sau 24/12 thì sang năm sau)
      4. Đồng bộ lịch phụng vụ trên web (cha xứ) một lần trước giờ demo.
-   * Chỉ INSERT. Chạy lần 2 tự dừng. Id demo dạng de<TT>0000-0000-4000-8000-<n>; khối CLEANUP ở cuối.
+   * CHẠY LẠI ĐỂ RESET: mỗi lần chạy xoá sạch dữ liệu nghiệp vụ (người dùng trừ Admin, ca đoàn, sự kiện, kho nhạc,
+     thông báo...) rồi nạp lại từ đầu. Giữ: role, tài khoản Admin, danh mục DataSeeder tạo (loại lễ, nghi thức, vị trí
+     trong lễ, mùa, chủ đề bài hát, cấu hình hệ thống, lịch phụng vụ đã đồng bộ). Chỉ chạy trên DB có tên chứa "Demo".
+     File đã upload lúc demo (ghi âm, bài nộp, minh chứng) vẫn nằm trên Cloudinary, chỉ mất dòng trong DB.
    * Mật khẩu mọi tài khoản demo: Harmonia@2026  (không bắt đổi). Admin dùng tài khoản Seed__AdminEmail có sẵn.
    * Cột datetime2 lưu UTC; LiturgicalEvents.EventDate/Time là giờ Việt Nam.
 
@@ -3462,11 +3464,8 @@ DECLARE @Sun0 date = DATEADD(day, 7 - DATEDIFF(day, '19000107', @DefenseDate) % 
 DECLARE @Xmas date = DATEFROMPARTS(YEAR(@DefenseDate) + IIF(@DefenseDate > DATEFROMPARTS(YEAR(@DefenseDate), 12, 24), 1, 0), 12, 25);
 PRINT CONCAT('Defense ', @DefenseDate, ' | Demo 4 Sunday ', @Sun0, ' | Christmas ', @Xmas);
 
-IF EXISTS (SELECT 1 FROM Users WHERE Id = 'de010000-0000-4000-8000-000000000001')
-BEGIN
-    PRINT 'Demo data already present - nothing inserted.';
-    RETURN;
-END;
+IF DB_NAME() NOT LIKE '%Demo%'
+    THROW 50002, 'This script deletes all business data: run it only on a database whose name contains "Demo".', 1;
 
 -- Rows DataSeeder creates with random ids: resolve them by name
 DECLARE @RoleAdmin uniqueidentifier = (SELECT Id FROM Roles WHERE Name = 'Admin');
@@ -3500,11 +3499,57 @@ DECLARE @missing nvarchar(2000) = CONCAT_WS(', ',
     IIF(@SeasonChristmas IS NULL, 'LiturgicalSeasons Christmas', NULL),
     IIF((SELECT COUNT(*) FROM SkillCategories WHERE Id IN (@CatVocal, @CatInstrument, @CatSolo, @CatPsalm, @CatConducting)) <> 5, 'SkillCategories', NULL));
 IF @missing <> '' BEGIN SET @missing = CONCAT('Run the API once on this database first (DataSeeder). Missing: ', @missing); THROW 50001, @missing, 1; END;
-IF EXISTS (SELECT 1 FROM Skills WHERE IsActive = 1) OR EXISTS (SELECT 1 FROM Choirs) OR EXISTS (SELECT 1 FROM LiturgicalEvents)
-    THROW 50002, 'This script expects an empty database (skills, choirs and events already exist).', 1;
 
 BEGIN TRY
 BEGIN TRANSACTION;
+
+-- Reset: drop what earlier runs and demo rehearsals created; keep what migrations and DataSeeder seed.
+-- Children before parents; users last (choirs, notes, reviews... point at them).
+DELETE FROM NotificationRecipients;
+DELETE FROM Notifications;
+DELETE FROM AuditLogs;
+DELETE FROM ReportExports;
+DELETE FROM PracticeFeedbacks;
+DELETE FROM PracticeSubmissions;
+DELETE FROM PracticeAssignmentTargets;
+DELETE FROM PracticeAssignmentMaterials;
+DELETE FROM PracticeAssignments;
+DELETE FROM MaterialLearningProgresses;
+DELETE FROM RehearsalRecordings;
+DELETE FROM RehearsalAttendances;
+DELETE FROM RehearsalSongs;
+DELETE FROM Rehearsals;
+DELETE FROM RosterAssignments;
+DELETE FROM ServiceRosters;
+DELETE FROM SongPersonnelRequirements;
+DELETE FROM SongListReviews;
+DELETE FROM SongListItems;
+DELETE FROM SongLists;
+DELETE FROM EventParticipations;
+DELETE FROM EventPersonnelRequirements;
+DELETE FROM DirectorNotes;
+DELETE FROM LiturgicalEventChoirs;
+DELETE FROM LiturgicalEvents;
+DELETE FROM DirectorTrainings;
+DELETE FROM DirectorNominations;
+DELETE FROM ChoirJoinRequests;
+DELETE FROM MemberRegistrations;
+DELETE FROM ChoirMemberships;
+DELETE FROM Choirs;
+DELETE FROM MemberSkills;
+DELETE FROM MemberProfiles;
+DELETE FROM MassSchedules;
+DELETE FROM LiturgicalSlotRequirements;
+-- Slots a choir director added during a demo; the seeded ones come from SongCatalogs.json
+DELETE FROM LiturgicalSlots WHERE Name NOT IN (N'Nhập lễ', N'Kinh Thương xót', N'Kinh Vinh danh', N'Đáp ca', N'Tung hô Tin Mừng',
+    N'Dâng lễ', N'Kinh Thánh Thánh', N'Lạy Chiên Thiên Chúa', N'Hiệp lễ', N'Ca nguyện', N'Kết lễ');
+DELETE FROM TimedLyrics;
+DELETE FROM LyricsExtractionJobs;
+DELETE FROM Songs;   -- cascades to materials, classifications and song requirements
+DELETE FROM Skills;
+DELETE FROM WorshipLocations;
+DELETE FROM EventCategories;
+DELETE FROM Users WHERE RoleId <> @RoleAdmin;   -- cascades to their tokens
 
 -- Skills: 10 rows
 INSERT INTO [Skills] ([Id], [CategoryId], [Name], [Description], [IsActive], [Gender]) VALUES
@@ -5583,35 +5628,3 @@ BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
     THROW;
 END CATCH;
-
-/* ===================== CLEANUP (bỏ comment để xoá toàn bộ dữ liệu demo) =====================
-   Rows the app created during a demo run (notifications, new participations, new song lists...) that point at
-   demo rows may block a delete; restoring a fresh database is the simpler reset.
-BEGIN TRANSACTION;
-DELETE FROM LiturgicalSlotRequirements WHERE CAST(Id AS varchar(36)) LIKE 'de240000-0000-4000-8000-%';
-DELETE FROM [PracticeAssignments] WHERE CAST(Id AS varchar(36)) LIKE 'de160000-0000-4000-8000-%';
-DELETE FROM [RehearsalAttendances] WHERE CAST(Id AS varchar(36)) LIKE 'de150000-0000-4000-8000-%';
-DELETE FROM [RehearsalSongs] WHERE CAST(Id AS varchar(36)) LIKE 'de140000-0000-4000-8000-%';
-DELETE FROM [Rehearsals] WHERE CAST(Id AS varchar(36)) LIKE 'de130000-0000-4000-8000-%';
-DELETE FROM [RosterAssignments] WHERE CAST(Id AS varchar(36)) LIKE 'de110000-0000-4000-8000-%';
-DELETE FROM [ServiceRosters] WHERE CAST(Id AS varchar(36)) LIKE 'de100000-0000-4000-8000-%';
-DELETE FROM [EventParticipations] WHERE CAST(Id AS varchar(36)) LIKE 'de120000-0000-4000-8000-%';
-DELETE FROM [SongListReviews] WHERE CAST(Id AS varchar(36)) LIKE 'de0e0000-0000-4000-8000-%';
-DELETE FROM [SongListItems] WHERE CAST(Id AS varchar(36)) LIKE 'de0d0000-0000-4000-8000-%';
-DELETE FROM [SongLists] WHERE CAST(Id AS varchar(36)) LIKE 'de0c0000-0000-4000-8000-%';
-DELETE FROM [EventPersonnelRequirements] WHERE CAST(Id AS varchar(36)) LIKE 'de0b0000-0000-4000-8000-%';
-DELETE FROM [LiturgicalEventChoirs] WHERE CAST(Id AS varchar(36)) LIKE 'de0a0000-0000-4000-8000-%';
-DELETE FROM [LiturgicalEvents] WHERE CAST(Id AS varchar(36)) LIKE 'de090000-0000-4000-8000-%';
-DELETE FROM [MassSchedules] WHERE CAST(Id AS varchar(36)) LIKE 'de080000-0000-4000-8000-%';
-DELETE FROM [MemberRegistrations] WHERE CAST(Id AS varchar(36)) LIKE 'de070000-0000-4000-8000-%';
-DELETE FROM [ChoirJoinRequests] WHERE CAST(Id AS varchar(36)) LIKE 'de060000-0000-4000-8000-%';
-DELETE FROM [MemberSkills] WHERE CAST(Id AS varchar(36)) LIKE 'de050000-0000-4000-8000-%';
-DELETE FROM [ChoirMemberships] WHERE CAST(Id AS varchar(36)) LIKE 'de040000-0000-4000-8000-%';
-DELETE FROM [MemberProfiles] WHERE CAST(Id AS varchar(36)) LIKE 'de020000-0000-4000-8000-%';
-DELETE FROM [Choirs] WHERE CAST(Id AS varchar(36)) LIKE 'de030000-0000-4000-8000-%';
-DELETE FROM [Users] WHERE CAST(Id AS varchar(36)) LIKE 'de010000-0000-4000-8000-%';
-DELETE FROM [EventCategories] WHERE CAST(Id AS varchar(36)) LIKE 'de230000-0000-4000-8000-%';
-DELETE FROM [WorshipLocations] WHERE CAST(Id AS varchar(36)) LIKE 'de220000-0000-4000-8000-%';
-DELETE FROM [Skills] WHERE CAST(Id AS varchar(36)) LIKE 'de210000-0000-4000-8000-%';
-COMMIT TRANSACTION;
-   ============================================================================================ */

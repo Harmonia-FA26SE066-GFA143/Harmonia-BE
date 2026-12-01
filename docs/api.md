@@ -2131,7 +2131,7 @@ luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản 
 - Ca viên thấy bài tập khi: scope `All`; có tên trong target; hoặc **hiện đang** được duyệt một skill của target.
   Skill được duyệt sau vẫn thấy bài giao trước đó; ca viên vào đoàn sau thấy cả bài `All` cũ.
 - Bài không dành cho ca viên → 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` (không trả 403).
-- Bộ lọc (kết hợp kiểu AND, bỏ trống = không lọc). Sắp theo `dueDate` tăng dần.
+- Bộ lọc (kết hợp kiểu AND, bỏ trống = không lọc). Sắp theo thời điểm giao (`createdAt`) giảm dần — bài mới giao nằm đầu trang 1.
   - `isOpen`: `true` = chưa tới hạn, `false` = đã qua hạn.
   - `status`: `Submitted` / `Passed` / `NeedsRevision` = lần nộp **mới nhất** của ca viên có trạng thái đó;
     `Overdue` = bài đang quá hạn (cùng luật với `isOverdue`).

@@ -44,7 +44,7 @@ public class PracticeAssignmentRepository(HarmoniaDbContext dbContext)
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await WithDetails(query, memberId)
-            .OrderBy(x => x.DueDate)
+            .OrderByDescending(x => x.CreatedAt)
             .ThenBy(x => x.Id)
             .Skip((filter.PageNumber - 1) * filter.PageSize)
             .Take(filter.PageSize)

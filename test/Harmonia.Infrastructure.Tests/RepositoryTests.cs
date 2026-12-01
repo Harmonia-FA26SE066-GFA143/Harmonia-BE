@@ -1263,7 +1263,7 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task PracticeAssignment_GetForMember_ReturnsReceivedAssignmentsByDueDate_Async()
+    public async Task PracticeAssignment_GetForMember_ReturnsReceivedAssignments_Async()
     {
         var seed = await SeedPracticeAsync();
         await using var context = _db.NewContext();
@@ -1271,8 +1271,47 @@ public sealed class RepositoryTests : IDisposable
         var page = await new PracticeAssignmentRepository(context)
             .GetForMemberAsync(seed.MemberId, new SearchMyPracticeAssignmentsRequest(), _ct);
 
-        Assert.Equal([seed.Overdue, seed.ForMember, seed.ForApprovedSkill, seed.ForAll], page.Items.Select(x => x.Id));
+        Assert.Equal(
+            new[] { seed.Overdue, seed.ForMember, seed.ForApprovedSkill, seed.ForAll }.Order(),
+            page.Items.Select(x => x.Id).Order());
         Assert.Equal(4, page.TotalCount);
+    }
+
+    [Fact]
+    public async Task PracticeAssignment_GetForMember_NewestAssignedFirstBeforePaging_Async()
+    {
+        var user = await _db.AddUserAsync("newest@test.com", cancellationToken: _ct);
+        var member = new MemberProfile { Id = Guid.NewGuid(), UserId = user.Id };
+        // The older one is due sooner, so ordering by due date would put it first.
+        var older = new PracticeAssignment
+        {
+            Id = Guid.NewGuid(), Title = "older", Scope = AssignmentScope.All, DueDate = DateTime.UtcNow.AddDays(1),
+        };
+        var newer = new PracticeAssignment
+        {
+            Id = Guid.NewGuid(), Title = "newer", Scope = AssignmentScope.All, DueDate = DateTime.UtcNow.AddDays(5),
+        };
+        await using (var seedContext = _db.NewContext())
+        {
+            seedContext.AddRange(member, older, newer);
+            await seedContext.SaveChangesAsync(_ct);
+            // The audit interceptor stamps CreatedAt on insert, so set the assigned times afterwards.
+            await seedContext.PracticeAssignments.Where(x => x.Id == older.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedAt, DateTime.UtcNow.AddDays(-2)), _ct);
+            await seedContext.PracticeAssignments.Where(x => x.Id == newer.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedAt, DateTime.UtcNow.AddDays(-1)), _ct);
+        }
+
+        await using var context = _db.NewContext();
+        var repository = new PracticeAssignmentRepository(context);
+        var firstPage = await repository.GetForMemberAsync(
+            member.Id, new SearchMyPracticeAssignmentsRequest { IsOpen = true, PageNumber = 1, PageSize = 1 }, _ct);
+        var secondPage = await repository.GetForMemberAsync(
+            member.Id, new SearchMyPracticeAssignmentsRequest { IsOpen = true, PageNumber = 2, PageSize = 1 }, _ct);
+
+        Assert.Equal(newer.Id, Assert.Single(firstPage.Items).Id);
+        Assert.Equal(older.Id, Assert.Single(secondPage.Items).Id);
+        Assert.Equal(2, firstPage.TotalCount);
     }
 
     [Fact]
