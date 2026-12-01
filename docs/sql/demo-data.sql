@@ -3456,7 +3456,7 @@ GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
-DECLARE @DefenseDate date = NULL;   -- <<< SỬA: ngày bảo vệ, ví dụ '2027-03-15'
+DECLARE @DefenseDate date = '2026-12-01';   -- <<< SỬA: ngày bảo vệ, ví dụ '2027-03-15'
 IF @DefenseDate IS NULL THROW 50000, 'Set @DefenseDate at the top of the file first.', 1;
 DECLARE @Sun0 date = DATEADD(day, 7 - DATEDIFF(day, '19000107', @DefenseDate) % 7, @DefenseDate);
 DECLARE @Xmas date = DATEFROMPARTS(YEAR(@DefenseDate) + IIF(@DefenseDate > DATEFROMPARTS(YEAR(@DefenseDate), 12, 24), 1, 0), 12, 25);
@@ -3505,6 +3505,19 @@ IF EXISTS (SELECT 1 FROM Skills WHERE IsActive = 1) OR EXISTS (SELECT 1 FROM Cho
 
 BEGIN TRY
 BEGIN TRANSACTION;
+
+-- Skills: 10 rows
+INSERT INTO [Skills] ([Id], [CategoryId], [Name], [Description], [IsActive], [Gender]) VALUES
+  (N'de210000-0000-4000-8000-000000000001', @CatVocal, N'Giọng nữ cao', NULL, 1, 2),
+  (N'de210000-0000-4000-8000-000000000002', @CatVocal, N'Giọng nữ trầm', NULL, 1, 2),
+  (N'de210000-0000-4000-8000-000000000003', @CatVocal, N'Giọng nam cao', NULL, 1, 1),
+  (N'de210000-0000-4000-8000-000000000004', @CatVocal, N'Giọng nam trầm', NULL, 1, 1),
+  (N'de210000-0000-4000-8000-000000000005', @CatInstrument, N'Đàn organ', NULL, 1, NULL),
+  (N'de210000-0000-4000-8000-000000000006', @CatInstrument, N'Đàn piano', NULL, 1, NULL),
+  (N'de210000-0000-4000-8000-000000000007', @CatInstrument, N'Đàn guitar', NULL, 1, NULL),
+  (N'de210000-0000-4000-8000-000000000008', @CatSolo, N'Hát đơn ca', NULL, 1, NULL),
+  (N'de210000-0000-4000-8000-000000000009', @CatPsalm, N'Xướng đáp ca', NULL, 1, NULL),
+  (N'de210000-0000-4000-8000-00000000000a', @CatConducting, N'Bắt nhịp', NULL, 1, NULL);
 
 IF NOT EXISTS (SELECT 1 FROM Songs)
 BEGIN
@@ -3825,19 +3838,6 @@ BEGIN
     SET @missing = (SELECT CONCAT('Songs missing from the library (edit @Song titles): ', STRING_AGG(Title, ' | ')) FROM @Song WHERE Id IS NULL);
     THROW 50003, @missing, 1;
 END;
-
--- Skills: 10 rows
-INSERT INTO [Skills] ([Id], [CategoryId], [Name], [Description], [IsActive], [Gender]) VALUES
-  (N'de210000-0000-4000-8000-000000000001', @CatVocal, N'Giọng nữ cao', NULL, 1, 2),
-  (N'de210000-0000-4000-8000-000000000002', @CatVocal, N'Giọng nữ trầm', NULL, 1, 2),
-  (N'de210000-0000-4000-8000-000000000003', @CatVocal, N'Giọng nam cao', NULL, 1, 1),
-  (N'de210000-0000-4000-8000-000000000004', @CatVocal, N'Giọng nam trầm', NULL, 1, 1),
-  (N'de210000-0000-4000-8000-000000000005', @CatInstrument, N'Đàn organ', NULL, 1, NULL),
-  (N'de210000-0000-4000-8000-000000000006', @CatInstrument, N'Đàn piano', NULL, 1, NULL),
-  (N'de210000-0000-4000-8000-000000000007', @CatInstrument, N'Đàn guitar', NULL, 1, NULL),
-  (N'de210000-0000-4000-8000-000000000008', @CatSolo, N'Hát đơn ca', NULL, 1, NULL),
-  (N'de210000-0000-4000-8000-000000000009', @CatPsalm, N'Xướng đáp ca', NULL, 1, NULL),
-  (N'de210000-0000-4000-8000-00000000000a', @CatConducting, N'Bắt nhịp', NULL, 1, NULL);
 
 -- WorshipLocations: 3 rows
 INSERT INTO [WorshipLocations] ([Id], [Name], [Address], [IsActive]) VALUES
