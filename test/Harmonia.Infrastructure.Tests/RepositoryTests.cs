@@ -1824,9 +1824,32 @@ public sealed class RepositoryTests : IDisposable
         await using var context = _db.NewContext();
 
         var member = await new ServiceRosterRepository(context).GetMemberForAssignmentAsync(
-            memberId, seed.SopranoId, seed.EventId, _ct);
+            memberId, seed.EventId, _ct);
 
         Assert.Equal(eligible, member!.EventParticipations.Count == 1);
+    }
+
+    [Fact]
+    public async Task GetAssignments_LoadsOnlyApprovedSkillsOfEachMember_Async()
+    {
+        var seed = await SeedRosterAsync();
+        await using var context = _db.NewContext();
+        var roster = new ServiceRoster
+        {
+            Id = Guid.NewGuid(), EventId = seed.EventId,
+            Assignments =
+            [
+                new() { Id = Guid.NewGuid(), MemberId = seed.ConfirmedId, SkillId = seed.SopranoId },
+                new() { Id = Guid.NewGuid(), MemberId = seed.PendingId, SkillId = seed.SopranoId },
+            ],
+        };
+        context.Add(roster);
+        await context.SaveChangesAsync(_ct);
+
+        var lines = await new ServiceRosterRepository(context).GetAssignmentsAsync(roster.Id, _ct);
+
+        Assert.Single(lines.Single(x => x.MemberId == seed.ConfirmedId).Member.MemberSkills);
+        Assert.Empty(lines.Single(x => x.MemberId == seed.PendingId).Member.MemberSkills);
     }
 
     [Fact]

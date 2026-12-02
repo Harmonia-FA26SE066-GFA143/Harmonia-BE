@@ -21,6 +21,13 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 - **[Phá vỡ]** Đổi role (`PUT api/users/{id}/role`, bổ nhiệm ca trưởng): access token cũ bị từ chối ngay với 401
   `AUTH_TOKEN_INVALID` (trước đây chạy tới khi hết hạn). Web và Mobile gặp mã này thì xoá phiên, về màn đăng nhập.
 
+### Không phá vỡ
+
+- `POST api/service-rosters/assignments` và `.../replacement`: ca trưởng xếp được ca viên **chưa được duyệt** skill đó, không
+  còn trả `ROSTER_ASSIGNMENT_MEMBER_SKILL_NOT_APPROVED`. Chốt phân công chỉ kiểm skill ở dòng `source = Suggested`.
+  Web bỏ lọc theo kỹ năng ở ô chọn người nếu muốn hiện mọi ca viên.
+- `RosterAssignmentDto` thêm `hasApprovedSkill`: `false` thì Web nên cảnh báo "chưa có kỹ năng này".
+
 ## 2026-11-29
 
 ### Không phá vỡ

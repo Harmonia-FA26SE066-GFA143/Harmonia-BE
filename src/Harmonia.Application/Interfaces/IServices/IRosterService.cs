@@ -32,7 +32,8 @@ public interface IRosterService
 
     /// <summary>
     /// Manually assigns a member to a song / skill requirement of the event's approved song list (UC-25b / FE-38).
-    /// The member needs the approved skill and a confirmed participation; the requirement's count may be exceeded.
+    /// The member needs a Confirmed or Unsure participation but not the approved skill (the line is then flagged through
+    /// HasApprovedSkill); the requirement's count may be exceeded.
     /// Creates a Draft roster when the event has none yet.
     /// </summary>
     Task<Result<RosterAssignmentDto>> AddAssignmentAsync(CreateRosterAssignmentRequest request, CancellationToken cancellationToken);

@@ -63,7 +63,9 @@ public class ServiceRosterRepository(HarmoniaDbContext dbContext)
     public Task<List<RosterAssignment>> GetAssignmentsAsync(Guid rosterId, CancellationToken cancellationToken) =>
         DbContext.RosterAssignments
             .AsNoTracking()
+            .AsSplitQuery()
             .Include(x => x.Member.User)
+            .Include(x => x.Member.MemberSkills.Where(s => s.Status == ApprovalStatus.Approved))
             .Include(x => x.Skill)
             .Include(x => x.SongListItem!.Song)
             .Where(x => x.RosterId == rosterId && x.Status == RosterAssignmentStatus.Active)
@@ -71,11 +73,9 @@ public class ServiceRosterRepository(HarmoniaDbContext dbContext)
             .ToListAsync(cancellationToken);
 
     public Task<MemberProfile?> GetMemberForAssignmentAsync(
-        Guid memberId, Guid skillId, Guid eventId, CancellationToken cancellationToken) =>
+        Guid memberId, Guid eventId, CancellationToken cancellationToken) =>
         DbContext.MemberProfiles
             .AsNoTracking()
-            .AsSplitQuery()
-            .Include(x => x.MemberSkills.Where(s => s.SkillId == skillId && s.Status == ApprovalStatus.Approved))
             // The director may hand-pick an Unsure member; only the suggestion is limited to Confirmed.
             .Include(x => x.EventParticipations.Where(p => p.EventId == eventId
                 && (p.Status == ParticipationStatus.Confirmed || p.Status == ParticipationStatus.Unsure)))

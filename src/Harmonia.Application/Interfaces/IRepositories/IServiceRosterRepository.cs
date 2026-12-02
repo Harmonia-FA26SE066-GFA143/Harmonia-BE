@@ -40,15 +40,16 @@ public interface IServiceRosterRepository : IGenericRepository<ServiceRoster>
         IReadOnlyCollection<Guid> memberIds, Guid excludeEventId, DateOnly date, TimeOnly from, TimeOnly to,
         Guid locationId, TimeOnly farFrom, TimeOnly farTo, CancellationToken cancellationToken);
 
-    /// <summary>Read-only Active assignments of the roster, with Member.User, Skill and SongListItem.Song loaded.</summary>
+    /// <summary>
+    /// Read-only Active assignments of the roster, with Member.User, Skill and SongListItem.Song loaded and, on each
+    /// Member, only their approved skill declarations.
+    /// </summary>
     Task<List<RosterAssignment>> GetAssignmentsAsync(Guid rosterId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Read-only member with only their approved declaration of <paramref name="skillId"/> and their
-    /// Confirmed or Unsure participation in <paramref name="eventId"/> loaded (either collection may be empty).
+    /// Read-only member with only their Confirmed or Unsure participation in <paramref name="eventId"/> loaded (may be empty).
     /// </summary>
-    Task<MemberProfile?> GetMemberForAssignmentAsync(
-        Guid memberId, Guid skillId, Guid eventId, CancellationToken cancellationToken);
+    Task<MemberProfile?> GetMemberForAssignmentAsync(Guid memberId, Guid eventId, CancellationToken cancellationToken);
 
     /// <summary>Tracked roster owning the assignment, with its LiturgicalEvent and all its assignments loaded.</summary>
     Task<ServiceRoster?> GetRosterByAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken);
@@ -61,7 +62,7 @@ public interface IServiceRosterRepository : IGenericRepository<ServiceRoster>
 
     /// <summary>
     /// Read-only Active assignments of the roster, loaded like <see cref="GetAssignmentsAsync"/> plus, on each Member,
-    /// only their approved skill declarations and their Confirmed or Unsure participation in <paramref name="eventId"/>.
+    /// only their Confirmed or Unsure participation in <paramref name="eventId"/>.
     /// </summary>
     Task<List<RosterAssignment>> GetAssignmentsWithEligibilityAsync(
         Guid rosterId, Guid eventId, CancellationToken cancellationToken);

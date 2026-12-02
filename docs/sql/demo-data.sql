@@ -26,9 +26,9 @@
      Ca trưởng B      catruong.b@demo.harmonia.vn    Trần Văn Bình (Giuse)
      Minh             minh.tq@demo.harmonia.vn       Cecilia, đủ ngưỡng đề cử (bắt nhịp 23 lễ, chuyên cần ~96 %, 6 năm)
      Hùng             hung.bv@demo.harmonia.vn       Cecilia, CHƯA đủ ngưỡng (10 tháng, 3 lễ, ~60 %)
-     Hà               ha.nn@demo.harmonia.vn         Cecilia, bè Alto — Demo 2 luyện tập (Lễ Ban ngày Giáng Sinh)
+     Hà               ha.nn@demo.harmonia.vn         Cecilia, giọng nữ trầm — Demo 2 luyện tập (Lễ Ban ngày Giáng Sinh)
      Tuấn             tuan.la@demo.harmonia.vn       Giuse, có phân công organ lễ vọng thứ Bảy @Sun0+6 18:00 — Demo 3 xin chuyển sang Cecilia
-     Lan              lan.nt@demo.harmonia.vn        chưa có ca đoàn (bè Alto)
+     Lan              lan.nt@demo.harmonia.vn        chưa có ca đoàn (giọng nữ trầm)
      Phát             phat.dv@demo.harmonia.vn       chưa có ca đoàn, xin vào Phaolô 21 ngày chưa ai nhận
      Ca viên khác: SELECT Email, FullName FROM Users WHERE Email LIKE '%@demo.harmonia.vn'
    ===================================================================== */
@@ -3555,10 +3555,10 @@ DELETE FROM Users WHERE RoleId <> @RoleAdmin;   -- cascades to their tokens
 
 -- Skills: 10 rows
 MERGE [Skills] AS t USING (VALUES
-  (N'de210000-0000-4000-8000-000000000001', @CatVocal, N'Soprano', NULL, 1, 2),
-  (N'de210000-0000-4000-8000-000000000002', @CatVocal, N'Alto', NULL, 1, 2),
-  (N'de210000-0000-4000-8000-000000000003', @CatVocal, N'Tenor', NULL, 1, 1),
-  (N'de210000-0000-4000-8000-000000000004', @CatVocal, N'Bass', NULL, 1, 1),
+  (N'de210000-0000-4000-8000-000000000001', @CatVocal, N'Giọng nữ cao', NULL, 1, 2),
+  (N'de210000-0000-4000-8000-000000000002', @CatVocal, N'Giọng nữ trầm', NULL, 1, 2),
+  (N'de210000-0000-4000-8000-000000000003', @CatVocal, N'Giọng nam cao', NULL, 1, 1),
+  (N'de210000-0000-4000-8000-000000000004', @CatVocal, N'Giọng nam trầm', NULL, 1, 1),
   (N'de210000-0000-4000-8000-000000000005', @CatInstrument, N'Đàn organ', NULL, 1, NULL),
   (N'de210000-0000-4000-8000-000000000006', @CatInstrument, N'Đàn piano', NULL, 1, NULL),
   (N'de210000-0000-4000-8000-000000000007', @CatInstrument, N'Đàn guitar', NULL, 1, NULL),
@@ -3853,9 +3853,7 @@ END;
 DECLARE @Song TABLE (K nvarchar(20) PRIMARY KEY, Title nvarchar(200), Id uniqueidentifier NULL);
 INSERT INTO @Song (K, Title) VALUES
   (N'NHAP0', N'Khúc Ca Lên Đền'),
-  (N'NHAP1', N'Toàn thể địa cầu (Tv. 99)'),
   (N'NHAP2', N'Anh Hùng Việt Nam'),
-  (N'NHAP3', N'Bài Ca Ngàn Trùng'),
   (N'DAP0', N'Thánh Vịnh 120'),
   (N'DAP1', N'Thánh Vịnh 127'),
   (N'DAP2', N'Thánh Vịnh 17 (CN31TNB)'),
@@ -3867,22 +3865,12 @@ INSERT INTO @Song (K, Title) VALUES
   (N'DANG3', N'Tựa Làn Trầm Hương'),
   (N'DANG4', N'Con Chỉ Là Tạo Vật'),
   (N'HIEP0', N'Chúa Là Con Đường'),
-  (N'HIEP1', N'Đồng Cỏ Tươi'),
-  (N'HIEP2', N'Luật Yêu Thương'),
-  (N'HIEP3', N'Kinh Hòa Bình'),
-  (N'HIEP4', N'Bao La Tình Chúa'),
   (N'KET0', N'Lễ Hết'),
-  (N'KET1', N'Trong An Bình'),
-  (N'KET2', N'Thắp Sáng Trong Con'),
-  (N'KET3', N'Bài Ca Phục Vụ'),
-  (N'KET4', N'Khúc Hát Tạ Ơn'),
-  (N'KET5', N'Tán Tụng Hồng Ân'),
   (N'XMAS0', N'Mừng Ngôi Hai Hạ Sinh'),
   (N'XMAS1', N'Máng Rơm Lòng Con'),
-  (N'XMAS2', N'Đêm Thánh Vô Cùng'),
   (N'XMAS3', N'Đấng Lạ Lùng – Đấng Mưu Luận'),
   (N'XMAS4', N'Vui lên nào');
-UPDATE x SET Id = (SELECT TOP 1 s.Id FROM Songs s WHERE s.Title = x.Title AND s.IsActive = 1 ORDER BY s.CreatedAt) FROM @Song x;
+UPDATE x SET Id = (SELECT TOP 1 s.Id FROM Songs s WHERE s.Title = x.Title ORDER BY s.IsActive DESC, s.CreatedAt) FROM @Song x;   -- a hidden song still works
 IF EXISTS (SELECT 1 FROM @Song WHERE Id IS NULL)
 BEGIN
     SET @missing = (SELECT CONCAT('Songs missing from the library (edit @Song titles): ', STRING_AGG(Title, ' | ')) FROM @Song WHERE Id IS NULL);

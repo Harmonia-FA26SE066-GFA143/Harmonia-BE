@@ -223,8 +223,9 @@ public class RosterService(
     }
 
     /// <summary>
-    /// First line whose member has since left the parish or the serving choirs, lost the skill or withdrawn from the
-    /// event, with the code to report; null when every line is still valid. Lines must come from
+    /// First line whose member has since left the parish or the serving choirs, lost the skill (suggested lines only:
+    /// the director may hand-pick someone without it) or withdrawn from the event, with the code to report; null when
+    /// every line is still valid. Lines must come from
     /// GetAssignmentsWithEligibilityAsync; eventMemberIds is null for an event with no choirs.
     /// </summary>
     private static (string Code, Guid AssignmentId)? FirstIneligible(
@@ -236,7 +237,8 @@ public class RosterService(
             {
                 _ when eventMemberIds is not null && !eventMemberIds.Contains(assignment.MemberId) => ErrorCodes.MemberNotFound,
                 { Member.Status: not MemberStatus.Active } => ErrorCodes.MemberNotActive,
-                _ when !assignment.Member.MemberSkills.Any(s => s.SkillId == assignment.SkillId) => ErrorCodes.RosterAssignmentMemberSkillNotApproved,
+                { Source: AssignmentSource.Suggested } when !assignment.Member.MemberSkills.Any(s => s.SkillId == assignment.SkillId) =>
+                    ErrorCodes.RosterAssignmentMemberSkillNotApproved,
                 { Member.EventParticipations.Count: 0 } => ErrorCodes.RosterAssignmentMemberNotConfirmed,
                 _ => null,
             };
@@ -511,8 +513,8 @@ public class RosterService(
     /// <summary>
     /// Error code when the member cannot take the song / skill: already holds it on the roster (also when one line is
     /// whole-service and the other a song line of the same skill), missing, not Active,
-    /// skill not approved, participation neither Confirmed nor Unsure, or serving another event near the same time.
-    /// Null when they can.
+    /// participation neither Confirmed nor Unsure, or serving another event near the same time.
+    /// Null when they can; an approved skill is not required, the director decides.
     /// </summary>
     private async Task<string?> MemberNotAssignableCodeAsync(
         ServiceRoster? roster, LiturgicalEvent liturgicalEvent, Guid? songListItemId, Guid skillId, Guid memberId,
@@ -524,7 +526,7 @@ public class RosterService(
                 && (a.SongListItemId == songListItemId || a.SongListItemId is null || songListItemId is null)) == true)
             return ErrorCodes.RosterAssignmentDuplicate;
 
-        var member = await rosterRepository.GetMemberForAssignmentAsync(memberId, skillId, eventId, cancellationToken);
+        var member = await rosterRepository.GetMemberForAssignmentAsync(memberId, eventId, cancellationToken);
         if (member is null) return ErrorCodes.MemberNotFound;
 
         // Only members of the choirs serving the event can serve it (D8); others read as not found.
@@ -532,7 +534,6 @@ public class RosterService(
             && !eventMemberIds.Contains(memberId))
             return ErrorCodes.MemberNotFound;
         if (member.Status != MemberStatus.Active) return ErrorCodes.MemberNotActive;
-        if (member.MemberSkills.Count == 0) return ErrorCodes.RosterAssignmentMemberSkillNotApproved;
         if (member.EventParticipations.Count == 0) return ErrorCodes.RosterAssignmentMemberNotConfirmed;
 
         var busy = await FindMembersServingNearAsync([memberId], liturgicalEvent, cancellationToken);

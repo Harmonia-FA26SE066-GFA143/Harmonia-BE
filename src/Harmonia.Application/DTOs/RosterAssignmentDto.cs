@@ -24,4 +24,7 @@ public class RosterAssignmentDto
 
     /// <summary>The member's choir rehearses at a time that clashes with this event; a warning only.</summary>
     public bool HasRehearsalConflict { get; set; }
+
+    /// <summary>False when the director hand-picked a member without this skill approved; a warning only.</summary>
+    public bool HasApprovedSkill { get; set; }
 }

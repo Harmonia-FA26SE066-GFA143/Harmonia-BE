@@ -449,12 +449,11 @@ public class RosterServiceTests
 
     // --- Manual adjustment (UC-25b) ---
 
-    private void MemberIs(Guid memberId, bool skillApproved = true, bool confirmed = true, MemberStatus status = MemberStatus.Active)
+    private void MemberIs(Guid memberId, bool confirmed = true, MemberStatus status = MemberStatus.Active)
     {
         var member = new MemberProfile { Id = memberId, Status = status };
-        if (skillApproved) member.MemberSkills.Add(new MemberSkill { MemberId = memberId, SkillId = _soprano.Id });
         if (confirmed) member.EventParticipations.Add(new EventParticipation { MemberId = memberId, EventId = _event.Id });
-        _repository.GetMemberForAssignmentAsync(memberId, Arg.Any<Guid>(), _event.Id, _ct).Returns(member);
+        _repository.GetMemberForAssignmentAsync(memberId, _event.Id, _ct).Returns(member);
     }
 
     /// <summary>Existing roster, reachable by assignment id like the repository does, returning its Active lines as DTO source.</summary>
@@ -576,11 +575,16 @@ public class RosterServiceTests
     }
 
     [Fact]
-    public async Task AddAssignment_SkillNotApproved_ReturnsSkillNotApproved_Async()
+    public async Task AddAssignment_MemberWithoutTheSkill_IsAddedButFlagged_Async()
     {
-        MemberIs(_an, skillApproved: false);
+        var roster = RosterWith(RosterStatus.Draft);
+        MemberIs(_an);
 
-        Assert.Equal(ErrorCodes.RosterAssignmentMemberSkillNotApproved, (await AddAsync(_an)).Code);
+        var result = await AddAsync(_an);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(result.Value!.HasApprovedSkill);
+        Assert.Equal(_an, Assert.Single(roster.Assignments).MemberId);
     }
 
     [Fact]
@@ -849,6 +853,19 @@ public class RosterServiceTests
         Assert.Equal(invalid.Id.ToString(), result.Details!["assignmentId"]);
         Assert.Equal(RosterStatus.Suggested, roster.Status);
         await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Finalize_ManualLineWithoutTheSkill_LocksRosterAndFlagsTheLine_Async()
+    {
+        var handPicked = SopranoLineFor(_binh, skillApproved: false);
+        handPicked.Source = AssignmentSource.Manual;
+        var roster = FinalizableRoster(RosterStatus.Suggested, SopranoLineFor(_an), handPicked);
+
+        var result = await _sut.FinalizeAsync(roster.Id, _ct);
+
+        Assert.Equal(RosterStatus.Finalized, roster.Status);
+        Assert.Equal([true, false], result.Value!.Assignments.Select(x => x.HasApprovedSkill));
     }
 
     [Fact]
