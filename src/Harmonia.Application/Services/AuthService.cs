@@ -171,10 +171,14 @@ public class AuthService(
         // and the sender already logs it.
         await emailSender.SendAsync(
             user.Email,
-            "Harmonia - Đặt lại mật khẩu",
-            "<p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu Harmonia của bạn.</p>"
+            "Harmonia - Yêu cầu đặt lại mật khẩu",
+            $"<p>Kính gửi Anh/Chị {WebUtility.HtmlEncode(user.FullName)},</p>"
+                + "<p>Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu cho tài khoản Harmonia của Anh/Chị. "
+                + "Để tiếp tục, xin vui lòng nhấn vào nút bên dưới:</p>"
                 + $"<p><a class=\"btn\" href=\"{WebUtility.HtmlEncode(link)}\">Đặt lại mật khẩu</a></p>"
-                + "<p>Liên kết hết hạn sau 1 giờ và chỉ dùng được một lần. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>",
+                + "<p>Liên kết có hiệu lực trong vòng 1 giờ và chỉ sử dụng được một lần.</p>"
+                + "<p>Nếu Anh/Chị không thực hiện yêu cầu này, xin vui lòng bỏ qua email. "
+                + "Mật khẩu hiện tại của Anh/Chị vẫn được giữ nguyên.</p>",
             cancellationToken);
 
         return Result.Success();

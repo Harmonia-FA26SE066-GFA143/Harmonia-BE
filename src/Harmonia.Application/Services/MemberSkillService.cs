@@ -325,9 +325,12 @@ public class MemberSkillService(
                 [memberSkill.Member.UserId], nameof(MemberSkill), memberSkill.Id),
             cancellationToken);
         await EmailMemberAsync(
-            memberSkill.Member.User, "Harmonia - Kỹ năng bị thu hồi",
-            $"Kỹ năng {WebUtility.HtmlEncode(skillName)} của bạn đã bị ca trưởng thu hồi.</p>"
-                + $"<p>Lý do: {WebUtility.HtmlEncode(reason)}",
+            memberSkill.Member.User, "Harmonia - Thông báo thu hồi kỹ năng",
+            $"<p>Ca trưởng đã thu hồi xác nhận kỹ năng <b>{WebUtility.HtmlEncode(skillName)}</b> của Anh/Chị.</p>"
+                + $"<p>Lý do: {WebUtility.HtmlEncode(reason)}</p>"
+                + "<p>Kể từ nay, kỹ năng này không còn được ghi nhận khi phân công phục vụ, và Anh/Chị đã được gỡ khỏi "
+                + "các phân công sắp tới có dùng kỹ năng này.</p>"
+                + "<p>Nếu có thắc mắc, xin Anh/Chị vui lòng trao đổi trực tiếp với ca trưởng.</p>",
             cancellationToken);
         await NotifyLeadDirectorsAsync(affectedEvents, directorUserId, skillName, cancellationToken);
 
@@ -424,11 +427,14 @@ public class MemberSkillService(
                 memberSkill.Id),
             cancellationToken);
         await EmailMemberAsync(
-            memberSkill.Member.User, "Harmonia - Kết quả duyệt kỹ năng",
+            memberSkill.Member.User, "Harmonia - Kết quả xét duyệt kỹ năng",
             decision == ApprovalStatus.Approved
-                ? $"Kỹ năng {WebUtility.HtmlEncode(skillName)} bạn khai báo đã được ca trưởng duyệt."
-                : $"Kỹ năng {WebUtility.HtmlEncode(skillName)} bạn khai báo chưa được ca trưởng duyệt.</p>"
-                    + $"<p>Lý do: {WebUtility.HtmlEncode(rejectReason)}",
+                ? $"<p>Kỹ năng <b>{WebUtility.HtmlEncode(skillName)}</b> mà Anh/Chị khai báo đã được ca trưởng xem xét và xác nhận.</p>"
+                    + "<p>Kỹ năng này sẽ được sử dụng khi phân công phục vụ trong các thánh lễ và sự kiện của ca đoàn.</p>"
+                    + "<p>Xin chân thành cảm ơn Anh/Chị đã đóng góp tài năng cho ca đoàn.</p>"
+                : $"<p>Kỹ năng <b>{WebUtility.HtmlEncode(skillName)}</b> mà Anh/Chị khai báo chưa được ca trưởng chấp thuận.</p>"
+                    + $"<p>Lý do: {WebUtility.HtmlEncode(rejectReason)}</p>"
+                    + "<p>Anh/Chị có thể bổ sung minh chứng và khai báo lại, hoặc trao đổi trực tiếp với ca trưởng.</p>",
             cancellationToken);
 
         return Result<MemberSkillDetailDto>.Success(ToDto<MemberSkillDetailDto>(memberSkill));
@@ -441,7 +447,7 @@ public class MemberSkillService(
     private Task EmailMemberAsync(User user, string subject, string htmlMessage, CancellationToken cancellationToken) =>
         emailSender.SendAsync(
             user.Email, subject,
-            $"<p>Chào {WebUtility.HtmlEncode(user.FullName)},</p><p>{htmlMessage}</p>",
+            $"<p>Kính gửi Anh/Chị {WebUtility.HtmlEncode(user.FullName)},</p>{htmlMessage}",
             cancellationToken);
 
     /// <summary>Extension and size come from the server-side upload; the client's Content-Type is never trusted.</summary>

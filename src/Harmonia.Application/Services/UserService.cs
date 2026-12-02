@@ -103,10 +103,14 @@ public class UserService(
 		// through forgot-password; the sender already logs the failure. The password is never logged or returned.
 		await emailSender.SendAsync(
 			user.Email,
-			"Harmonia - Tài khoản của bạn",
-			"<p>Tài khoản Harmonia của bạn đã được tạo.</p>"
-				+ $"<p>Email: <b>{WebUtility.HtmlEncode(user.Email)}</b><br/>Mật khẩu: <b>{WebUtility.HtmlEncode(initialPassword)}</b></p>"
-				+ "<p>Bạn sẽ được yêu cầu đổi mật khẩu ở lần đăng nhập đầu tiên.</p>",
+			"Harmonia - Thông báo cấp tài khoản",
+			$"<p>Kính gửi Anh/Chị {WebUtility.HtmlEncode(user.FullName)},</p>"
+				+ "<p>Ban quản trị Harmonia trân trọng thông báo tài khoản của Anh/Chị trên hệ thống quản lý ca đoàn "
+				+ "đã được khởi tạo thành công. Thông tin đăng nhập như sau:</p>"
+				+ $"<p>Email: <b>{WebUtility.HtmlEncode(user.Email)}</b><br/>Mật khẩu tạm thời: <b>{WebUtility.HtmlEncode(initialPassword)}</b></p>"
+				+ "<p>Vì lý do bảo mật, hệ thống sẽ yêu cầu Anh/Chị đổi mật khẩu ngay ở lần đăng nhập đầu tiên. "
+				+ "Xin vui lòng không chia sẻ thông tin này với bất kỳ ai.</p>"
+				+ "<p>Nếu cần hỗ trợ, xin Anh/Chị vui lòng liên hệ với giáo xứ.</p>",
 			ct);
 
 		if (joinRequest is not null && preferredChoir!.DirectorId is { } directorId)

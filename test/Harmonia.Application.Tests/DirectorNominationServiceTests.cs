@@ -25,6 +25,7 @@ public class DirectorNominationServiceTests
     private readonly ISystemSettingService _settings = Substitute.For<ISystemSettingService>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
+    private readonly IEmailSender _emailSender = Substitute.For<IEmailSender>();
     private readonly DirectorNominationService _sut;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
@@ -40,9 +41,13 @@ public class DirectorNominationServiceTests
                 cfg => cfg.AddProfile<DirectorNominationProfile>(), NullLoggerFactory.Instance)
             .CreateMapper();
         _sut = new DirectorNominationService(_nominations, _members, _choirs, _users, _scope, _userService,
-            _choirService, _settings, _notifications, _currentUser, mapper);
+            _choirService, _settings, _notifications, _emailSender, _currentUser, mapper);
 
-        var memberUser = new User { Id = Guid.NewGuid(), FullName = "Member A", IsActive = true };
+        var memberUser = new User
+        {
+            Id = Guid.NewGuid(), FullName = "Member A", Email = "member.a@example.com", IsActive = true,
+        };
+        _users.GetByIdAsync(memberUser.Id, _ct).Returns(memberUser);
         _member = new MemberProfile { Id = Guid.NewGuid(), UserId = memberUser.Id, User = memberUser, Status = MemberStatus.Active };
         _members.GetWithUserAsync(_member.Id, _ct).Returns(_member);
         _members.GetByIdAsync(_member.Id, _ct).Returns(_member);
@@ -184,6 +189,8 @@ public class DirectorNominationServiceTests
         Assert.Equal(_priestId, nomination.ReviewedById);
         Assert.NotNull(nomination.ReviewedAt);
         await _notifications.Received(2).SendAsync(Arg.Any<SendNotificationRequest>(), _ct);
+        await _emailSender.Received(1).SendAsync(
+            "member.a@example.com", Arg.Is<string>(s => s.Contains("đề cử")), Arg.Any<string>(), _ct);
     }
 
     [Fact]
@@ -265,6 +272,9 @@ public class DirectorNominationServiceTests
             Arg.Is<UpdateChoirRequest>(r => r.DirectorId == _member.UserId && r.Name == "Cecilia"
                 && r.Description == "Main" && r.IsActive),
             _ct);
+        await _emailSender.Received(1).SendAsync(
+            "member.a@example.com", Arg.Is<string>(s => s.Contains("bổ nhiệm")),
+            Arg.Is<string>(body => body.Contains("Cecilia")), _ct);
     }
 
     [Fact]

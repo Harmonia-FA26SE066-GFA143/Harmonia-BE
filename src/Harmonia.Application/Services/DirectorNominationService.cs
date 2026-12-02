@@ -1,3 +1,4 @@
+using System.Net;
 using AutoMapper;
 using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
@@ -19,6 +20,7 @@ public class DirectorNominationService(
     IChoirService choirService,
     ISystemSettingService systemSettingService,
     INotificationService notificationService,
+    IEmailSender emailSender,
     ICurrentUserService currentUser,
     IMapper mapper) : IDirectorNominationService
 {
@@ -140,6 +142,16 @@ public class DirectorNominationService(
         await NotifyAsync(detail, "Bạn được đề cử làm ca trưởng",
             "Cha xứ đã duyệt đề cử bạn làm ca trưởng. Bước tiếp theo là đào tạo hoặc được miễn đào tạo.",
             [detail.MemberUserId], cancellationToken);
+        if (await userRepository.GetByIdAsync(detail.MemberUserId, cancellationToken) is { } memberUser)
+        {
+            await EmailMemberAsync(memberUser, "Harmonia - Thông báo đề cử ca trưởng",
+                "<p>Ban quản trị Harmonia trân trọng thông báo Cha xứ đã chấp thuận đề cử Anh/Chị làm ca trưởng.</p>"
+                    + "<p>Đây là sự ghi nhận cho tinh thần phục vụ và những đóng góp của Anh/Chị dành cho ca đoàn "
+                    + "trong thời gian qua.</p>"
+                    + "<p>Ở bước tiếp theo, Anh/Chị sẽ tham gia khoá đào tạo ca trưởng hoặc được xét miễn đào tạo. "
+                    + "Anh/Chị có thể theo dõi tiến trình đề cử trong ứng dụng Harmonia.</p>",
+                cancellationToken);
+        }
 
         return Result<DirectorNominationDetailDto>.Success(detail);
     }
@@ -279,9 +291,28 @@ public class DirectorNominationService(
         await NotifyAsync(detail, "Ca trưởng mới đã được bổ nhiệm",
             $"{detail.MemberFullName} đã được bổ nhiệm làm ca trưởng ca đoàn {choir.Name}.",
             [detail.NominatedById], cancellationToken);
+        await EmailMemberAsync(appointee.User, "Harmonia - Quyết định bổ nhiệm ca trưởng",
+            "<p>Ban quản trị Harmonia trân trọng thông báo Anh/Chị đã chính thức được bổ nhiệm làm ca trưởng "
+                + $"ca đoàn <b>{WebUtility.HtmlEncode(choir.Name)}</b>.</p>"
+                + "<p>Kể từ nay, Anh/Chị sẽ phụ trách quản lý thành viên, lên lịch tập, đề xuất danh sách bài hát "
+                + "và phân công phục vụ của ca đoàn.</p>"
+                + "<p>Để sử dụng các chức năng dành cho ca trưởng, xin Anh/Chị vui lòng đăng xuất và đăng nhập lại "
+                + "trên trang web Harmonia.</p>"
+                + "<p>Kính chúc Anh/Chị hoàn thành tốt sứ mạng phục vụ trong ca đoàn.</p>",
+            cancellationToken);
 
         return Result<DirectorNominationDetailDto>.Success(detail);
     }
+
+    /// <summary>
+    /// The result is ignored on purpose: the change is already saved, the in-app notification went out,
+    /// and the sender logs the failure. <paramref name="htmlMessage"/> must already be HTML-encoded.
+    /// </summary>
+    private Task EmailMemberAsync(User user, string subject, string htmlMessage, CancellationToken cancellationToken) =>
+        emailSender.SendAsync(
+            user.Email, subject,
+            $"<p>Kính gửi Anh/Chị {WebUtility.HtmlEncode(user.FullName)},</p>{htmlMessage}",
+            cancellationToken);
 
     /// <summary>
     /// The member must exist, be in the calling director's choirs (others look missing, D8) and still be an active

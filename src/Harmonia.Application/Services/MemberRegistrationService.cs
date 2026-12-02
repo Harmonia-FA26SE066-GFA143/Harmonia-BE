@@ -198,11 +198,14 @@ public class MemberRegistrationService(
         // The result is ignored on purpose: the request is already gone, and the sender logs the failure.
         await emailSender.SendAsync(
             registration.Email,
-            "Harmonia - Kết quả đăng ký gia nhập ca đoàn",
-            $"<p>Chào {WebUtility.HtmlEncode(registration.FullName)},</p>"
-                + "<p>Rất tiếc, đơn đăng ký gia nhập ca đoàn của bạn chưa được chấp nhận.</p>"
+            "Harmonia - Kết quả xét duyệt đơn đăng ký gia nhập ca đoàn",
+            $"<p>Kính gửi Anh/Chị {WebUtility.HtmlEncode(registration.FullName)},</p>"
+                + "<p>Trước hết, giáo xứ chân thành cảm ơn Anh/Chị đã quan tâm và gửi đơn đăng ký gia nhập ca đoàn.</p>"
+                + "<p>Sau khi xem xét, chúng tôi rất tiếc phải thông báo đơn đăng ký của Anh/Chị "
+                + "chưa được chấp thuận vào thời điểm này.</p>"
                 + $"<p>Lý do: {WebUtility.HtmlEncode(request.Reason.Trim())}</p>"
-                + "<p>Nếu cần trao đổi thêm, vui lòng liên hệ giáo xứ.</p>",
+                + "<p>Anh/Chị có thể gửi lại đơn khi thấy phù hợp, hoặc liên hệ trực tiếp với giáo xứ nếu cần trao đổi thêm.</p>"
+                + "<p>Kính chúc Anh/Chị luôn bình an trong ân sủng của Chúa.</p>",
             cancellationToken);
 
         return Result.Success();
