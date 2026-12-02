@@ -62,7 +62,7 @@ thất bại vì một dòng không còn hợp lệ). Không có thì trường 
 
 | Trường hợp | HTTP | `code` |
 |---|---|---|
-| Thiếu / sai access token | 401 | `AUTH_TOKEN_INVALID` |
+| Thiếu / sai access token, hoặc role đã bị đổi sau khi phát token | 401 | `AUTH_TOKEN_INVALID` → về màn đăng nhập |
 | Access token hết hạn | 401 | `AUTH_TOKEN_EXPIRED` → gọi refresh |
 | Sai role | 403 | *(body rỗng)* |
 | Chưa đổi mật khẩu lần đầu (tài khoản Admin vừa tạo) | 403 | `AUTH_PASSWORD_CHANGE_REQUIRED` → màn đổi mật khẩu |
@@ -168,7 +168,8 @@ Chỉ đăng nhập được nếu email Google đã có tài khoản — không
 
 Admin vô hiệu hoá tài khoản hoặc đổi role → mọi refresh token của user đó bị thu hồi. Lần refresh
 kế tiếp nhận `401 AUTH_REFRESH_TOKEN_REVOKED` (hoặc `403 AUTH_ACCOUNT_INACTIVE`), user phải đăng
-nhập lại. Access token đang cầm vẫn chạy tới khi hết hạn (tối đa `Jwt__ExpiryMinutes`).
+nhập lại. Đổi role (kể cả bổ nhiệm ca trưởng): access token đang cầm bị từ chối ngay với `401 AUTH_TOKEN_INVALID`.
+Vô hiệu hoá tài khoản: access token đang cầm vẫn chạy tới khi hết hạn (tối đa `Jwt__ExpiryMinutes`).
 
 ### `POST /api/auth/logout` — đã đăng nhập
 
@@ -1211,7 +1212,7 @@ endpoint khoá học ở cuối mục này đổi.
 | POST | `/api/director-nominations/{id}/reject` | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | 400 `DIRECTOR_NOMINATION_NOTE_REQUIRED` · 404 `DIRECTOR_NOMINATION_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS` |
 | POST | `/api/director-nominations/{id}/cancel` | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | như `reject` |
 | POST | `/api/director-nominations/{id}/waive-training` | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | như `reject` |
-| POST | `/api/director-nominations/{id}/appoint` | `Admin` | `{ "choirId" }` | 200 `DirectorNominationDetailDto` | 400 `VALIDATION_FAILED` · 404 `DIRECTOR_NOMINATION_NOT_FOUND`, `CHOIR_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS`, `CHOIR_INACTIVE`, `MEMBER_NOT_ACTIVE` (hồ sơ hoặc tài khoản ca viên không còn hoạt động — kiểm trước khi đổi role) + lỗi của `PUT /api/users/{id}/role` |
+| POST | `/api/director-nominations/{id}/appoint` | `Admin` | — | 200 `DirectorNominationDetailDto` | 404 `DIRECTOR_NOMINATION_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS`, `MEMBER_NOT_ACTIVE` (hồ sơ hoặc tài khoản ca viên không còn hoạt động — kiểm trước khi đổi role) + lỗi của `PUT /api/users/{id}/role` |
 
 - **Ai thấy gì**: `Admin`, `ParishPriest` thấy mọi đề cử; `ChoirDirector` chỉ đề cử mình tạo; `ChoirMember` chỉ đề
   cử của chính mình **đã từng được cha xứ duyệt** (không thấy khi đang chờ, bị từ chối hoặc bị rút trước khi duyệt).
@@ -1227,10 +1228,10 @@ endpoint khoá học ở cuối mục này đổi.
 - **withdraw**: chỉ người tạo, chỉ khi `Pending` → `Cancelled`. Cha xứ bấm rút đề cử của ca trưởng → 403 (dùng `reject`).
 - **approve** / **reject** (`Pending`): báo người tạo; duyệt còn báo ca viên. **cancel** (`Approved` → `Cancelled`): báo
   người tạo và ca viên. **waive-training** (`Approved` → `Trained`): lưu lý do vào `trainingWaiverReason`. `note` ≤ 500.
-- **appoint** (`Trained` → `Appointed`): đổi role ca viên sang `ChoirDirector` (như `PUT /api/users/{id}/role`: thu hồi
-  phiên đăng nhập, rời mọi ca đoàn với tư cách ca viên) rồi gán làm ca trưởng `choirId` (thay ca trưởng hiện tại nếu có).
-  Ca đoàn phải đang hoạt động. Hai bước lưu riêng: nếu bước gán ca đoàn lỗi, tài khoản đã là ca trưởng nhưng chưa có
-  ca đoàn — Admin gán ở `PUT /api/choirs/{id}`. Báo ca viên và người tạo.
+- **appoint** (`Trained` → `Appointed`): chỉ đổi role ca viên sang `ChoirDirector` (như `PUT /api/users/{id}/role`: đăng
+  xuất mọi thiết bị ngay lập tức, rời mọi ca đoàn với tư cách ca viên), **không** gán ca đoàn. Admin gán sau ở
+  `PUT /api/choirs/{id}` (`directorId`). `appointedChoirId` / `appointedChoirName` chỉ còn giá trị ở đề cử bổ nhiệm trước
+  2026-12-02. Đổi role và đổi trạng thái đề cử nằm trong một transaction. Báo ca viên và người tạo.
 
 ### Khoá học ca trưởng — `api/director-nominations/{id}/trainings` · ghi: `ParishPriest` · xem: ai xem được đề cử
 

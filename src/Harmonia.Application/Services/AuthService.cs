@@ -119,6 +119,9 @@ public class AuthService(
         return Result.Success();
     }
 
+    public async Task<bool> HasRoleAsync(Guid userId, string roleName, CancellationToken cancellationToken) =>
+        (await userRepository.ListAsync(x => x.Id == userId && x.Role.Name == roleName, cancellationToken)).Count > 0;
+
     public async Task<Result> ChangePasswordAsync(
         Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken)
     {

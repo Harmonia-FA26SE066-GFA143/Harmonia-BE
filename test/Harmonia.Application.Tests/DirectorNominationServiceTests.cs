@@ -21,7 +21,6 @@ public class DirectorNominationServiceTests
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IChoirScopeService _scope = Substitute.For<IChoirScopeService>();
     private readonly IUserService _userService = Substitute.For<IUserService>();
-    private readonly IChoirService _choirService = Substitute.For<IChoirService>();
     private readonly ISystemSettingService _settings = Substitute.For<ISystemSettingService>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
@@ -41,7 +40,7 @@ public class DirectorNominationServiceTests
                 cfg => cfg.AddProfile<DirectorNominationProfile>(), NullLoggerFactory.Instance)
             .CreateMapper();
         _sut = new DirectorNominationService(_nominations, _members, _choirs, _users, _scope, _userService,
-            _choirService, _settings, _notifications, _emailSender, _currentUser, mapper);
+            _settings, _notifications, _emailSender, _currentUser, mapper);
 
         var memberUser = new User
         {
@@ -249,66 +248,38 @@ public class DirectorNominationServiceTests
     }
 
     [Fact]
-    public async Task Appoint_Trained_ChangesRole_ThenAssignsChoir_Async()
+    public async Task Appoint_Trained_ChangesRole_WithoutAssigningAChoir_Async()
     {
         ActAs(RoleNames.Admin, Guid.NewGuid());
         var nomination = Store(DirectorNominationStatus.Trained);
-        var choir = new Choir { Id = _choirId, Name = "Cecilia", Description = "Main", IsActive = true };
-        _choirs.GetByIdAsync(_choirId, _ct).Returns(choir);
         _userService.AssignRoleAsync(_member.UserId, Arg.Any<AssignRoleRequest>(), _ct)
             .Returns(Result<UserDto>.Success(new UserDto()));
-        _choirService.UpdateAsync(_choirId, Arg.Any<UpdateChoirRequest>(), _ct)
-            .Returns(Result<ChoirDto>.Success(new ChoirDto()));
 
-        var result = await _sut.AppointAsync(nomination.Id, new AppointDirectorNominationRequest { ChoirId = _choirId }, _ct);
+        var result = await _sut.AppointAsync(nomination.Id, _ct);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(DirectorNominationStatus.Appointed, nomination.Status);
-        Assert.Equal(_choirId, nomination.AppointedChoirId);
+        Assert.Null(nomination.AppointedChoirId);
+        Assert.NotNull(nomination.AppointedAt);
         await _userService.Received(1).AssignRoleAsync(
             _member.UserId, Arg.Is<AssignRoleRequest>(r => r.RoleName == RoleNames.ChoirDirector), _ct);
-        await _choirService.Received(1).UpdateAsync(
-            _choirId,
-            Arg.Is<UpdateChoirRequest>(r => r.DirectorId == _member.UserId && r.Name == "Cecilia"
-                && r.Description == "Main" && r.IsActive),
-            _ct);
         await _emailSender.Received(1).SendAsync(
             "member.a@example.com", Arg.Is<string>(s => s.Contains("bổ nhiệm")),
-            Arg.Is<string>(body => body.Contains("Cecilia")), _ct);
+            Arg.Is<string>(body => body.Contains("đăng xuất khỏi mọi thiết bị")), _ct);
     }
 
     [Fact]
-    public async Task Appoint_RoleChangeFails_LeavesChoirAndNominationUntouched_Async()
+    public async Task Appoint_RoleChangeFails_LeavesNominationUntouched_Async()
     {
         ActAs(RoleNames.Admin, Guid.NewGuid());
         var nomination = Store(DirectorNominationStatus.Trained);
-        _choirs.GetByIdAsync(_choirId, _ct).Returns(new Choir { Id = _choirId, Name = "Cecilia", IsActive = true });
         _userService.AssignRoleAsync(_member.UserId, Arg.Any<AssignRoleRequest>(), _ct)
             .Returns(Result<UserDto>.Failure(ErrorCodes.UserNotFound));
 
-        var result = await _sut.AppointAsync(nomination.Id, new AppointDirectorNominationRequest { ChoirId = _choirId }, _ct);
+        var result = await _sut.AppointAsync(nomination.Id, _ct);
 
         Assert.Equal(ErrorCodes.UserNotFound, result.Code);
         Assert.Equal(DirectorNominationStatus.Trained, nomination.Status);
-        await _choirService.DidNotReceive().UpdateAsync(Arg.Any<Guid>(), Arg.Any<UpdateChoirRequest>(), _ct);
-    }
-
-    [Fact]
-    public async Task Appoint_ChoirUpdateFails_ReturnsFailureFromTheTransaction_SoTheRoleChangeRollsBack_Async()
-    {
-        ActAs(RoleNames.Admin, Guid.NewGuid());
-        var nomination = Store(DirectorNominationStatus.Trained);
-        _choirs.GetByIdAsync(_choirId, _ct).Returns(new Choir { Id = _choirId, Name = "Cecilia", IsActive = true });
-        _userService.AssignRoleAsync(_member.UserId, Arg.Any<AssignRoleRequest>(), _ct)
-            .Returns(Result<UserDto>.Success(new UserDto()));
-        _choirService.UpdateAsync(_choirId, Arg.Any<UpdateChoirRequest>(), _ct)
-            .Returns(Result<ChoirDto>.Failure(ErrorCodes.ChoirDirectorInvalid));
-
-        var result = await _sut.AppointAsync(nomination.Id, new AppointDirectorNominationRequest { ChoirId = _choirId }, _ct);
-
-        Assert.Equal(ErrorCodes.ChoirDirectorInvalid, result.Code);
-        Assert.Equal(DirectorNominationStatus.Trained, nomination.Status);
-        await _nominations.Received(1).ExecuteInTransactionAsync(Arg.Any<Func<Task<Result>>>(), _ct);
         await _notifications.DidNotReceiveWithAnyArgs().SendAsync(default!, default);
     }
 
@@ -332,10 +303,9 @@ public class DirectorNominationServiceTests
     {
         ActAs(RoleNames.Admin, Guid.NewGuid());
         var nomination = Store(DirectorNominationStatus.Trained);
-        _choirs.GetByIdAsync(_choirId, _ct).Returns(new Choir { Id = _choirId, Name = "Cecilia", IsActive = true });
         _member.User.IsActive = false;
 
-        var result = await _sut.AppointAsync(nomination.Id, new AppointDirectorNominationRequest { ChoirId = _choirId }, _ct);
+        var result = await _sut.AppointAsync(nomination.Id, _ct);
 
         Assert.Equal(ErrorCodes.MemberNotActive, result.Code);
         Assert.Equal(DirectorNominationStatus.Trained, nomination.Status);
@@ -348,7 +318,7 @@ public class DirectorNominationServiceTests
         ActAs(RoleNames.Admin, Guid.NewGuid());
         var nomination = Store(DirectorNominationStatus.Approved);
 
-        var result = await _sut.AppointAsync(nomination.Id, new AppointDirectorNominationRequest { ChoirId = _choirId }, _ct);
+        var result = await _sut.AppointAsync(nomination.Id, _ct);
 
         Assert.Equal(ErrorCodes.DirectorNominationInvalidStatus, result.Code);
         await _userService.DidNotReceive().AssignRoleAsync(Arg.Any<Guid>(), Arg.Any<AssignRoleRequest>(), _ct);

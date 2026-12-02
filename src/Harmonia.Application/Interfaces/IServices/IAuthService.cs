@@ -16,6 +16,9 @@ public interface IAuthService
 
     Task<Result> LogoutAllAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>False once the user's role is no longer <paramref name="roleName"/>, the one their access token carries.</summary>
+    Task<bool> HasRoleAsync(Guid userId, string roleName, CancellationToken cancellationToken);
+
     /// <summary>Verifies the current password, sets the new one and signs out every device.</summary>
     Task<Result> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken);
 

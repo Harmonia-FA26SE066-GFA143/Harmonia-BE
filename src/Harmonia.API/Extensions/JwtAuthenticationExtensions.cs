@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using System.Text;
 using Harmonia.Application.DTOs;
+using Harmonia.Application.Interfaces.IServices;
 using Harmonia.Domain.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -49,6 +51,20 @@ public static class JwtAuthenticationExtensions
                         }
 
                         return Task.CompletedTask;
+                    },
+
+                    // A role change signs out every device at once: a token carrying the old role stops working
+                    // here instead of living on until it expires.
+                    OnTokenValidated = async context =>
+                    {
+                        var authService = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
+                        if (!await authService.HasRoleAsync(
+                                context.Principal!.GetUserId(),
+                                context.Principal!.FindFirstValue(ClaimTypes.Role)!,
+                                context.HttpContext.RequestAborted))
+                        {
+                            context.Fail("The user's role has changed since this token was issued.");
+                        }
                     },
 
                     // Default JwtBearer challenge doesn't match docs/error-codes.md's {code,message} contract.

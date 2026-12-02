@@ -81,6 +81,27 @@ public class UsersEndpointsTests(HarmoniaApiFactory factory) : IClassFixture<Har
     }
 
     [Fact]
+    public async Task AssignRole_OldAccessTokenStopsWorkingAtOnce_NewSignInWorks_Async()
+    {
+        var user = await factory.AddUserAsync("users-rolechange@test.com", cancellationToken: _ct);
+        var oldSession = await factory.CreateClientAsAsync("users-rolechange@test.com", _ct);
+        var before = await oldSession.GetAsync("api/auth/me", _ct);
+        var admin = await factory.CreateClientAsAsync("admin@test.com", _ct);
+
+        var changed = await admin.PutAsJsonAsync(
+            $"api/users/{user.Id}/role", new { roleName = RoleNames.ChoirDirector }, _ct);
+        var after = await oldSession.GetAsync("api/auth/me", _ct);
+        var newSession = await factory.CreateClientAsAsync("users-rolechange@test.com", _ct);
+        var signedInAgain = await newSession.GetAsync("api/auth/me", _ct);
+
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+        Assert.Contains(ErrorCodes.AuthTokenInvalid, await after.Content.ReadAsStringAsync(_ct));
+        Assert.Equal(HttpStatusCode.OK, signedInAgain.StatusCode);
+    }
+
+    [Fact]
     public async Task Create_WithoutGender_ReturnsValidationFailed_Async()
     {
         var admin = await factory.CreateClientAsAsync("admin@test.com", _ct);

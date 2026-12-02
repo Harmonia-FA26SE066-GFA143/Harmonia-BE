@@ -11,6 +11,16 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-12-02
+
+### Phá vỡ
+
+- **[Phá vỡ]** `POST api/director-nominations/{id}/appoint`: bỏ body `{ "choirId" }`, chỉ đổi role sang `ChoirDirector`,
+  không gán ca đoàn. Admin gán sau ở `PUT api/choirs/{id}`. FE còn gửi `choirId` thì server **bỏ qua**, không báo lỗi.
+  `appointedChoirId`, `appointedChoirName` là `null` ở đề cử bổ nhiệm từ nay.
+- **[Phá vỡ]** Đổi role (`PUT api/users/{id}/role`, bổ nhiệm ca trưởng): access token cũ bị từ chối ngay với 401
+  `AUTH_TOKEN_INVALID` (trước đây chạy tới khi hết hạn). Web và Mobile gặp mã này thì xoá phiên, về màn đăng nhập.
+
 ## 2026-11-29
 
 ### Không phá vỡ

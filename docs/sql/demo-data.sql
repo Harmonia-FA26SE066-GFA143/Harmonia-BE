@@ -1,5 +1,5 @@
 ﻿/* =====================================================================
-   Harmonia — dữ liệu demo theo "Kịch bản thuyết trình & demo" bản 2026-12-01 (sinh bởi gen_demo2.py)
+   Harmonia — dữ liệu demo theo "Kịch bản thuyết trình & demo" bản 2026-12-02
    ---------------------------------------------------------------------
    CHẠY TRÊN DB TRỐNG MỚI, theo thứ tự:
      1. Chạy file này lần 1: phần SCHEMA tạo toàn bộ bảng (idempotent — migration nào đã có thì bỏ qua), rồi phần
@@ -7,14 +7,15 @@
         role, Admin đầu tiên, loại lễ, nghi thức, vị trí trong lễ, mùa phụng vụ, system settings. File có lệnh GO:
         chạy bằng SSMS, Azure Data Studio hoặc sqlcmd.
      2. Kho nhạc (86 bài, 16 tư liệu) chép từ HarmoniaDb; file nằm trên Cloudinary nên DB mới
-        phải dùng cùng tài khoản Cloudinary. Mỗi lần chạy, kho nhạc cũng bị xoá và chép lại từ file này.
+        phải dùng cùng tài khoản Cloudinary. Chỉ chép khi bảng Songs trống; reset GIỮ kho nhạc, kể cả file nhóm thêm tay.
      3. SỬA @DefenseDate rồi chạy file này lần 2. Mọi ngày giờ được tính theo ngày bảo vệ:
           @Sun0 = Chúa nhật đầu tiên SAU ngày bảo vệ (lễ 8:00 ở Demo 4)
           @Xmas = 25/12 sắp tới (sau 24/12 thì sang năm sau)
      4. Đồng bộ lịch phụng vụ trên web (cha xứ) một lần trước giờ demo.
-   * CHẠY LẠI ĐỂ RESET: mỗi lần chạy xoá sạch dữ liệu nghiệp vụ (người dùng trừ Admin, ca đoàn, sự kiện, kho nhạc,
-     thông báo...) rồi nạp lại từ đầu. Giữ: role, tài khoản Admin, danh mục DataSeeder tạo (loại lễ, nghi thức, vị trí
+   * CHẠY LẠI ĐỂ RESET: mỗi lần chạy xoá sạch dữ liệu nghiệp vụ (người dùng trừ Admin, ca đoàn, sự kiện,
+     thông báo...) rồi nạp lại từ đầu. Giữ: kho nhạc, role, tài khoản Admin, danh mục DataSeeder tạo (loại lễ, nghi thức, vị trí
      trong lễ, mùa, chủ đề bài hát, cấu hình hệ thống, lịch phụng vụ đã đồng bộ). Chỉ chạy trên DB có tên chứa "Demo".
+     Riêng Rehearsal.AttendanceStartCheckEnabled bị đặt false để điểm danh được buổi tập vừa tạo.
      File đã upload lúc demo (ghi âm, bài nộp, minh chứng) vẫn nằm trên Cloudinary, chỉ mất dòng trong DB.
    * Mật khẩu mọi tài khoản demo: Harmonia@2026  (không bắt đổi). Admin dùng tài khoản Seed__AdminEmail có sẵn.
    * Cột datetime2 lưu UTC; LiturgicalEvents.EventDate/Time là giờ Việt Nam.
@@ -26,7 +27,7 @@
      Minh             minh.tq@demo.harmonia.vn       Cecilia, đủ ngưỡng đề cử (bắt nhịp 23 lễ, chuyên cần ~96 %, 6 năm)
      Hùng             hung.bv@demo.harmonia.vn       Cecilia, CHƯA đủ ngưỡng (10 tháng, 3 lễ, ~60 %)
      Hà               ha.nn@demo.harmonia.vn         Cecilia, bè Alto — Demo 2 luyện tập (Lễ Ban ngày Giáng Sinh)
-     Tuấn             tuan.la@demo.harmonia.vn       Cecilia, có phân công organ lễ @Sun0+7 08:00 — Demo 3 xin chuyển sang Giuse
+     Tuấn             tuan.la@demo.harmonia.vn       Giuse, có phân công organ lễ vọng thứ Bảy @Sun0+6 18:00 — Demo 3 xin chuyển sang Cecilia
      Lan              lan.nt@demo.harmonia.vn        chưa có ca đoàn (bè Alto)
      Phát             phat.dv@demo.harmonia.vn       chưa có ca đoàn, xin vào Phaolô 21 ngày chưa ai nhận
      Ca viên khác: SELECT Email, FullName FROM Users WHERE Email LIKE '%@demo.harmonia.vn'
@@ -3458,7 +3459,7 @@ GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
-DECLARE @DefenseDate date = '2026-12-01';   -- <<< SỬA: ngày bảo vệ, ví dụ '2027-03-15'
+DECLARE @DefenseDate date = '2026-12-02';   -- <<< SỬA: ngày bảo vệ, ví dụ '2027-03-15'
 IF @DefenseDate IS NULL THROW 50000, 'Set @DefenseDate at the top of the file first.', 1;
 DECLARE @Sun0 date = DATEADD(day, 7 - DATEDIFF(day, '19000107', @DefenseDate) % 7, @DefenseDate);
 DECLARE @Xmas date = DATEFROMPARTS(YEAR(@DefenseDate) + IIF(@DefenseDate > DATEFROMPARTS(YEAR(@DefenseDate), 12, 24), 1, 0), 12, 25);
@@ -3543,26 +3544,30 @@ DELETE FROM LiturgicalSlotRequirements;
 -- Slots a choir director added during a demo; the seeded ones come from SongCatalogs.json
 DELETE FROM LiturgicalSlots WHERE Name NOT IN (N'Nhập lễ', N'Kinh Thương xót', N'Kinh Vinh danh', N'Đáp ca', N'Tung hô Tin Mừng',
     N'Dâng lễ', N'Kinh Thánh Thánh', N'Lạy Chiên Thiên Chúa', N'Hiệp lễ', N'Ca nguyện', N'Kết lễ');
-DELETE FROM TimedLyrics;
-DELETE FROM LyricsExtractionJobs;
-DELETE FROM Songs;   -- cascades to materials, classifications and song requirements
-DELETE FROM Skills;
+DELETE FROM SongClassifications WHERE TargetType = 4 AND TargetId NOT IN (SELECT Id FROM LiturgicalSlots);
+-- The song library stays (files uploaded by hand would be lost), and so do the skills it points at
+DELETE FROM Skills WHERE Id NOT IN (SELECT SkillId FROM SongInstrumentRequirements)
+    AND Id NOT IN (SELECT SkillId FROM SongVocalRequirements)
+    AND Id NOT IN (SELECT TargetSkillId FROM MusicMaterials WHERE TargetSkillId IS NOT NULL);
 DELETE FROM WorshipLocations;
 DELETE FROM EventCategories;
 DELETE FROM Users WHERE RoleId <> @RoleAdmin;   -- cascades to their tokens
 
 -- Skills: 10 rows
-INSERT INTO [Skills] ([Id], [CategoryId], [Name], [Description], [IsActive], [Gender]) VALUES
-  (N'de210000-0000-4000-8000-000000000001', @CatVocal, N'Giọng nữ cao', NULL, 1, 2),
-  (N'de210000-0000-4000-8000-000000000002', @CatVocal, N'Giọng nữ trầm', NULL, 1, 2),
-  (N'de210000-0000-4000-8000-000000000003', @CatVocal, N'Giọng nam cao', NULL, 1, 1),
-  (N'de210000-0000-4000-8000-000000000004', @CatVocal, N'Giọng nam trầm', NULL, 1, 1),
+MERGE [Skills] AS t USING (VALUES
+  (N'de210000-0000-4000-8000-000000000001', @CatVocal, N'Soprano', NULL, 1, 2),
+  (N'de210000-0000-4000-8000-000000000002', @CatVocal, N'Alto', NULL, 1, 2),
+  (N'de210000-0000-4000-8000-000000000003', @CatVocal, N'Tenor', NULL, 1, 1),
+  (N'de210000-0000-4000-8000-000000000004', @CatVocal, N'Bass', NULL, 1, 1),
   (N'de210000-0000-4000-8000-000000000005', @CatInstrument, N'Đàn organ', NULL, 1, NULL),
   (N'de210000-0000-4000-8000-000000000006', @CatInstrument, N'Đàn piano', NULL, 1, NULL),
   (N'de210000-0000-4000-8000-000000000007', @CatInstrument, N'Đàn guitar', NULL, 1, NULL),
   (N'de210000-0000-4000-8000-000000000008', @CatSolo, N'Hát đơn ca', NULL, 1, NULL),
   (N'de210000-0000-4000-8000-000000000009', @CatPsalm, N'Xướng đáp ca', NULL, 1, NULL),
-  (N'de210000-0000-4000-8000-00000000000a', @CatConducting, N'Bắt nhịp', NULL, 1, NULL);
+  (N'de210000-0000-4000-8000-00000000000a', @CatConducting, N'Bắt nhịp', NULL, 1, NULL)) AS s ([Id], [CategoryId], [Name], [Description], [IsActive], [Gender]) ON t.[Id] = s.[Id]
+WHEN MATCHED THEN UPDATE SET [CategoryId] = s.[CategoryId], [Name] = s.[Name], [Description] = s.[Description], [IsActive] = s.[IsActive], [Gender] = s.[Gender]
+WHEN NOT MATCHED THEN INSERT ([Id], [CategoryId], [Name], [Description], [IsActive], [Gender])
+    VALUES (s.[Id], s.[CategoryId], s.[Name], s.[Description], s.[IsActive], s.[Gender]);
 
 IF NOT EXISTS (SELECT 1 FROM Songs)
 BEGIN
@@ -3886,8 +3891,8 @@ END;
 
 -- WorshipLocations: 3 rows
 INSERT INTO [WorshipLocations] ([Id], [Name], [Address], [IsActive]) VALUES
-  (N'de220000-0000-4000-8000-000000000001', N'Thánh đường Giáo xứ', NULL, 1),
-  (N'de220000-0000-4000-8000-000000000002', N'Phòng sinh hoạt cộng đồng', N'Tầng 1 nhà giáo lý', 1),
+  (N'de220000-0000-4000-8000-000000000001', N'Nhà thờ chính', NULL, 1),
+  (N'de220000-0000-4000-8000-000000000002', N'Phòng tập lầu 2', N'Lầu 2 nhà giáo lý', 1),
   (N'de220000-0000-4000-8000-000000000003', N'Nhà nguyện Thánh Thể', NULL, 1);
 
 -- EventCategories: 2 rows
@@ -3901,7 +3906,7 @@ INSERT INTO [Users] ([Id], [Email], [PasswordHash], [RoleId], [IsActive], [LastL
   (N'de010000-0000-4000-8000-000000000002', N'catruong.a@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleDirector, 1, NULL, DATEADD(minute, 120, CAST(DATEADD(day, -234, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Phạm Đức An', 0, N'0900002082', N'Phêrô', 1),
   (N'de010000-0000-4000-8000-000000000003', N'catruong.b@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleDirector, 1, NULL, DATEADD(minute, 150, CAST(DATEADD(day, -234, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Trần Văn Bình', 0, N'0900002123', N'Giuse', 1),
   (N'de010000-0000-4000-8000-000000000004', N'minh.tq@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 120, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Trần Quang Minh', 0, N'0900002164', N'Giuse', 1),
-  (N'de010000-0000-4000-8000-000000000005', N'tuan.la@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 121, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Lê Anh Tuấn', 0, N'0900002205', N'Phêrô', 1),
+  (N'de010000-0000-4000-8000-000000000005', N'loi.pv@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 121, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Phan Văn Lợi', 0, N'0900002205', N'Gioan', 1),
   (N'de010000-0000-4000-8000-000000000006', N'thu.pt@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 122, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Phạm Thị Thu', 0, N'0900002246', N'Maria', 2),
   (N'de010000-0000-4000-8000-000000000007', N'ha.nn@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 123, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Nguyễn Ngọc Hà', 0, N'0900002287', N'Anna', 2),
   (N'de010000-0000-4000-8000-000000000008', N'mai.vt@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 124, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Vũ Thị Mai', 0, N'0900002328', N'Têrêsa', 2),
@@ -3912,7 +3917,7 @@ INSERT INTO [Users] ([Id], [Email], [PasswordHash], [RoleId], [IsActive], [LastL
   (N'de010000-0000-4000-8000-00000000000d', N'khai.dv@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 129, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Đặng Văn Khải', 0, N'0900002533', N'Antôn', 1),
   (N'de010000-0000-4000-8000-00000000000e', N'hoa.tt@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 130, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Trịnh Thị Hoa', 0, N'0900002574', N'Maria', 2),
   (N'de010000-0000-4000-8000-00000000000f', N'hong.lt@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 131, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Lý Thị Hồng', 0, N'0900002615', N'Anna', 2),
-  (N'de010000-0000-4000-8000-000000000010', N'loi.pv@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 132, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Phan Văn Lợi', 0, N'0900002656', N'Gioan', 1),
+  (N'de010000-0000-4000-8000-000000000010', N'tuan.la@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 132, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Lê Anh Tuấn', 0, N'0900002656', N'Phêrô', 1),
   (N'de010000-0000-4000-8000-000000000011', N'thao.mt@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 133, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Mai Thị Thảo', 0, N'0900002697', N'Têrêsa', 2),
   (N'de010000-0000-4000-8000-000000000012', N'tam.cm@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 134, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Châu Minh Tâm', 0, N'0900002738', N'Đaminh', 1),
   (N'de010000-0000-4000-8000-000000000013', N'dieu.tt@demo.harmonia.vn', N'AQAAAAIAAYagAAAAEMdLYh4/H2B0vA1ypqKmIYchfrfN5/kwR3mKcywv+FZtAG9WKzTjhzn6uA/LaxVwgA==', @RoleMember, 1, NULL, DATEADD(minute, 135, CAST(DATEADD(day, -230, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, NULL, NULL, N'Tạ Thị Diệu', 0, N'0900002779', N'Catarina', 2),
@@ -3927,7 +3932,7 @@ INSERT INTO [Users] ([Id], [Email], [PasswordHash], [RoleId], [IsActive], [LastL
 
 -- Choirs: 3 rows
 INSERT INTO [Choirs] ([Id], [Name], [Description], [IsActive], [CreatedAt], [CreatedBy], [UpdatedAt], [UpdatedBy], [DirectorId]) VALUES
-  (N'de030000-0000-4000-8000-000000000001', N'Ca đoàn Cecilia', N'Phục vụ lễ sáng Chúa nhật 8:00. Tập tối thứ Năm 19:30 tại Phòng sinh hoạt cộng đồng.', 1, DATEADD(minute, 180, CAST(DATEADD(day, -233, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, N'de010000-0000-4000-8000-000000000002'),
+  (N'de030000-0000-4000-8000-000000000001', N'Ca đoàn Cecilia', N'Phục vụ lễ sáng Chúa nhật 8:00. Tập tối thứ Năm 19:30 tại Phòng tập lầu 2.', 1, DATEADD(minute, 180, CAST(DATEADD(day, -233, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, N'de010000-0000-4000-8000-000000000002'),
   (N'de030000-0000-4000-8000-000000000002', N'Ca đoàn Phaolô', N'Ca đoàn giới trẻ, phục vụ lễ chiều Chúa nhật. Tập tối thứ Năm tại Nhà nguyện Thánh Thể.', 1, DATEADD(minute, 180, CAST(DATEADD(day, -233, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, N'de010000-0000-4000-8000-000000000002'),
   (N'de030000-0000-4000-8000-000000000003', N'Ca đoàn Giuse', N'Phục vụ lễ chiều Chúa nhật 17:30 và các lễ trọng.', 1, DATEADD(minute, 180, CAST(DATEADD(day, -233, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL, N'de010000-0000-4000-8000-000000000003');
 
@@ -4040,7 +4045,7 @@ INSERT INTO [MassSchedules] ([Id], [DayOfWeek], [Time], [MassTypeId], [LocationI
   (N'de080000-0000-4000-8000-000000000003', 6, '18:00:00', @MtVigil, N'de220000-0000-4000-8000-000000000001', N'Lễ vọng Chúa nhật', 1, DATEADD(minute, 180, CAST(DATEADD(day, -232, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL),
   (N'de080000-0000-4000-8000-000000000004', 3, '18:00:00', @MtWeekday, N'de220000-0000-4000-8000-000000000001', N'Lễ chiều thứ Tư', 1, DATEADD(minute, 180, CAST(DATEADD(day, -232, @DefenseDate) AS datetime2)), @AdminId, NULL, NULL);
 
--- LiturgicalEvents: 44 rows
+-- LiturgicalEvents: 43 rows
 INSERT INTO [LiturgicalEvents] ([Id], [EventDate], [Time], [MassTypeId], [CeremonyTypeId], [CategoryId], [LocationId], [Title], [SpecialRequirements], [Status], [CreatedAt], [CreatedBy], [UpdatedAt], [UpdatedBy], [LiturgicalSeasonId], [PublishedAt]) VALUES
   (N'de090000-0000-4000-8000-000000000001', DATEADD(day, -7, @Sun0), '08:00:00', @MtSunday, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 1, DATEADD(minute, 120, CAST(DATEADD(day, -27, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -21, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, DATEADD(minute, 120, CAST(DATEADD(day, -21, @Sun0) AS datetime2))),
   (N'de090000-0000-4000-8000-000000000002', DATEADD(day, -14, @Sun0), '08:00:00', @MtSunday, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 1, DATEADD(minute, 120, CAST(DATEADD(day, -34, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -28, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, DATEADD(minute, 120, CAST(DATEADD(day, -28, @Sun0) AS datetime2))),
@@ -4080,14 +4085,13 @@ INSERT INTO [LiturgicalEvents] ([Id], [EventDate], [Time], [MassTypeId], [Ceremo
   (N'de090000-0000-4000-8000-000000000024', DATEADD(day, -70, @Sun0), '17:30:00', @MtSunday, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 1, DATEADD(minute, 120, CAST(DATEADD(day, -90, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -84, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, DATEADD(minute, 120, CAST(DATEADD(day, -84, @Sun0) AS datetime2))),
   (N'de090000-0000-4000-8000-000000000025', DATEADD(day, -29, @Sun0), '19:00:00', @MtSolemnity, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Lễ Bổn mạng Giáo xứ', N'Rước kiệu Thánh Bổn mạng trước lễ; hai ca đoàn hợp xướng.', 1, DATEADD(minute, 120, CAST(DATEADD(day, -54, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -49, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, DATEADD(minute, 120, CAST(DATEADD(day, -49, @Sun0) AS datetime2))),
   (N'de090000-0000-4000-8000-000000000026', DATEADD(day, 0, @Sun0), '08:00:00', @MtSunday, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 0, DATEADD(minute, 120, CAST(DATEADD(day, -9, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, NULL, NULL, NULL),
-  (N'de090000-0000-4000-8000-000000000027', DATEADD(day, 7, @Sun0), '08:00:00', @MtSunday, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 1, DATEADD(minute, 120, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2))),
+  (N'de090000-0000-4000-8000-000000000027', DATEADD(day, 6, @Sun0), '18:00:00', @MtVigil, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 1, DATEADD(minute, 120, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2))),
   (N'de090000-0000-4000-8000-000000000028', DATEADD(day, 7, @Sun0), '17:30:00', @MtSunday, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 1, DATEADD(minute, 120, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2))),
-  (N'de090000-0000-4000-8000-000000000029', DATEADD(day, -1, @Xmas), '22:00:00', @MtSolemnity, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Thánh lễ Đêm Giáng Sinh', N'Canh thức 21:30, hoạt cảnh Giáng Sinh; hai ca đoàn hợp xướng.', 1, DATEADD(minute, 120, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', @SeasonChristmas, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2))),
   (N'de090000-0000-4000-8000-00000000002a', DATEADD(day, 0, @Xmas), '05:30:00', @MtSolemnity, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Thánh lễ Rạng đông Giáng Sinh', NULL, 0, DATEADD(minute, 180, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, NULL, @SeasonChristmas, NULL),
   (N'de090000-0000-4000-8000-00000000002b', DATEADD(day, 0, @Xmas), '08:00:00', @MtSolemnity, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Thánh lễ Ban ngày Giáng Sinh', NULL, 1, DATEADD(minute, 185, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 125, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', @SeasonChristmas, DATEADD(minute, 125, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2))),
   (N'de090000-0000-4000-8000-00000000002c', DATEADD(day, -1, @Xmas), '20:30:00', NULL, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Diễn nguyện Giáng Sinh', NULL, 0, DATEADD(minute, 190, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, NULL, @SeasonChristmas, NULL);
 
--- LiturgicalEventChoirs: 44 rows
+-- LiturgicalEventChoirs: 42 rows
 INSERT INTO [LiturgicalEventChoirs] ([Id], [EventId], [ChoirId], [IsLead], [Reason], [SubstituteDirectorId]) VALUES
   (N'de0a0000-0000-4000-8000-000000000001', N'de090000-0000-4000-8000-000000000001', N'de030000-0000-4000-8000-000000000001', 1, NULL, NULL),
   (N'de0a0000-0000-4000-8000-000000000002', N'de090000-0000-4000-8000-000000000002', N'de030000-0000-4000-8000-000000000001', 1, NULL, NULL),
@@ -4127,10 +4131,8 @@ INSERT INTO [LiturgicalEventChoirs] ([Id], [EventId], [ChoirId], [IsLead], [Reas
   (N'de0a0000-0000-4000-8000-000000000024', N'de090000-0000-4000-8000-000000000024', N'de030000-0000-4000-8000-000000000003', 1, NULL, NULL),
   (N'de0a0000-0000-4000-8000-000000000025', N'de090000-0000-4000-8000-000000000025', N'de030000-0000-4000-8000-000000000001', 1, NULL, NULL),
   (N'de0a0000-0000-4000-8000-000000000026', N'de090000-0000-4000-8000-000000000025', N'de030000-0000-4000-8000-000000000003', 0, N'Hợp xướng cùng ca đoàn phụ trách.', NULL),
-  (N'de0a0000-0000-4000-8000-000000000027', N'de090000-0000-4000-8000-000000000027', N'de030000-0000-4000-8000-000000000001', 1, NULL, NULL),
+  (N'de0a0000-0000-4000-8000-000000000027', N'de090000-0000-4000-8000-000000000027', N'de030000-0000-4000-8000-000000000003', 1, NULL, NULL),
   (N'de0a0000-0000-4000-8000-000000000028', N'de090000-0000-4000-8000-000000000028', N'de030000-0000-4000-8000-000000000002', 1, NULL, NULL),
-  (N'de0a0000-0000-4000-8000-000000000029', N'de090000-0000-4000-8000-000000000029', N'de030000-0000-4000-8000-000000000001', 1, NULL, NULL),
-  (N'de0a0000-0000-4000-8000-00000000002a', N'de090000-0000-4000-8000-000000000029', N'de030000-0000-4000-8000-000000000003', 0, N'Hợp xướng cùng ca đoàn phụ trách.', NULL),
   (N'de0a0000-0000-4000-8000-00000000002b', N'de090000-0000-4000-8000-00000000002a', N'de030000-0000-4000-8000-000000000003', 1, NULL, NULL),
   (N'de0a0000-0000-4000-8000-00000000002c', N'de090000-0000-4000-8000-00000000002b', N'de030000-0000-4000-8000-000000000001', 1, NULL, NULL);
 
@@ -4255,7 +4257,7 @@ INSERT INTO [SongLists] ([Id], [EventId], [Version], [Status], [ProposedBy], [Pr
   (N'de0c0000-0000-4000-8000-000000000023', N'de090000-0000-4000-8000-000000000023', 1, 2, N'de010000-0000-4000-8000-000000000003', NULL, DATEADD(minute, 780, CAST(DATEADD(day, -69, @Sun0) AS datetime2)), DATEADD(minute, 120, CAST(DATEADD(day, -68, @Sun0) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -69, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 120, CAST(DATEADD(day, -68, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', N'de030000-0000-4000-8000-000000000003'),
   (N'de0c0000-0000-4000-8000-000000000024', N'de090000-0000-4000-8000-000000000024', 1, 2, N'de010000-0000-4000-8000-000000000003', NULL, DATEADD(minute, 780, CAST(DATEADD(day, -76, @Sun0) AS datetime2)), DATEADD(minute, 120, CAST(DATEADD(day, -75, @Sun0) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -76, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 120, CAST(DATEADD(day, -75, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', N'de030000-0000-4000-8000-000000000003'),
   (N'de0c0000-0000-4000-8000-000000000025', N'de090000-0000-4000-8000-000000000025', 1, 2, N'de010000-0000-4000-8000-000000000002', NULL, DATEADD(minute, 780, CAST(DATEADD(day, -39, @Sun0) AS datetime2)), DATEADD(minute, 120, CAST(DATEADD(day, -38, @Sun0) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -39, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 120, CAST(DATEADD(day, -38, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000001', N'de030000-0000-4000-8000-000000000001'),
-  (N'de0c0000-0000-4000-8000-000000000026', N'de090000-0000-4000-8000-000000000027', 1, 2, N'de010000-0000-4000-8000-000000000002', NULL, DATEADD(minute, 780, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), DATEADD(minute, 120, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 120, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', N'de030000-0000-4000-8000-000000000001'),
+  (N'de0c0000-0000-4000-8000-000000000026', N'de090000-0000-4000-8000-000000000027', 1, 2, N'de010000-0000-4000-8000-000000000003', NULL, DATEADD(minute, 780, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), DATEADD(minute, 120, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 120, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', N'de030000-0000-4000-8000-000000000003'),
   (N'de0c0000-0000-4000-8000-000000000027', N'de090000-0000-4000-8000-000000000028', 1, 2, N'de010000-0000-4000-8000-000000000002', NULL, DATEADD(minute, 840, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), DATEADD(minute, 180, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), DATEADD(minute, 840, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 180, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', N'de030000-0000-4000-8000-000000000002'),
   (N'de0c0000-0000-4000-8000-000000000028', N'de090000-0000-4000-8000-00000000002b', 1, 2, N'de010000-0000-4000-8000-000000000002', NULL, DATEADD(minute, 780, CAST(DATEADD(day, -9, @DefenseDate) AS datetime2)), DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -9, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', N'de030000-0000-4000-8000-000000000001');
 
@@ -4505,7 +4507,7 @@ INSERT INTO [SongListReviews] ([Id], [SongListId], [ReviewerId], [Decision], [No
   (N'de0e0000-0000-4000-8000-000000000027', N'de0c0000-0000-4000-8000-000000000027', N'de010000-0000-4000-8000-000000000001', 0, N'Đồng ý.', DATEADD(minute, 180, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2))),
   (N'de0e0000-0000-4000-8000-000000000028', N'de0c0000-0000-4000-8000-000000000028', N'de010000-0000-4000-8000-000000000001', 0, N'Đồng ý.', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)));
 
--- EventParticipations: 356 rows
+-- EventParticipations: 341 rows
 INSERT INTO [EventParticipations] ([Id], [EventId], [MemberId], [Status], [RequestedAt], [RespondedAt], [Note], [LastReminderAt]) VALUES
   (N'de120000-0000-4000-8000-000000000001', N'de090000-0000-4000-8000-000000000001', N'de020000-0000-4000-8000-000000000001', 1, DATEADD(minute, 120, CAST(DATEADD(day, -21, @Sun0) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -19, @Sun0) AS datetime2)), NULL, NULL),
   (N'de120000-0000-4000-8000-000000000002', N'de090000-0000-4000-8000-000000000001', N'de020000-0000-4000-8000-000000000002', 1, DATEADD(minute, 120, CAST(DATEADD(day, -21, @Sun0) AS datetime2)), DATEADD(minute, 781, CAST(DATEADD(day, -18, @Sun0) AS datetime2)), NULL, NULL),
@@ -4836,36 +4838,21 @@ INSERT INTO [EventParticipations] ([Id], [EventId], [MemberId], [Status], [Reque
   (N'de120000-0000-4000-8000-000000000146', N'de090000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000007', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 785, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)), NULL, NULL),
   (N'de120000-0000-4000-8000-000000000147', N'de090000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000008', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 786, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), NULL, NULL),
   (N'de120000-0000-4000-8000-000000000148', N'de090000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000009', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 787, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-000000000149', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000002', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000014a', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000003', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 781, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000014b', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000004', 3, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 782, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)), N'Có thể đến trễ.', NULL),
-  (N'de120000-0000-4000-8000-00000000014c', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000005', 0, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), NULL, NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000014d', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000006', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 784, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000014e', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000007', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 785, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000014f', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000008', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 786, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-000000000150', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000009', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 787, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), NULL, NULL),
+  (N'de120000-0000-4000-8000-000000000149', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-00000000000d', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), NULL, NULL),
+  (N'de120000-0000-4000-8000-00000000014a', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-00000000000a', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 781, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), NULL, NULL),
+  (N'de120000-0000-4000-8000-00000000014b', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-00000000000c', 3, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 782, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)), N'Có thể đến trễ.', NULL),
+  (N'de120000-0000-4000-8000-00000000014c', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-00000000000f', 0, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), NULL, NULL, NULL),
+  (N'de120000-0000-4000-8000-00000000014d', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-00000000000b', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 784, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), NULL, NULL),
+  (N'de120000-0000-4000-8000-00000000014e', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-00000000000e', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 785, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)), NULL, NULL),
+  (N'de120000-0000-4000-8000-00000000014f', N'de090000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000010', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 786, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), NULL, NULL),
   (N'de120000-0000-4000-8000-000000000151', N'de090000-0000-4000-8000-000000000028', N'de020000-0000-4000-8000-000000000011', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), NULL, NULL),
   (N'de120000-0000-4000-8000-000000000152', N'de090000-0000-4000-8000-000000000028', N'de020000-0000-4000-8000-000000000012', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 781, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), NULL, NULL),
   (N'de120000-0000-4000-8000-000000000153', N'de090000-0000-4000-8000-000000000028', N'de020000-0000-4000-8000-000000000013', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 782, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)), NULL, NULL),
   (N'de120000-0000-4000-8000-000000000154', N'de090000-0000-4000-8000-000000000028', N'de020000-0000-4000-8000-000000000014', 0, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), NULL, NULL, NULL),
   (N'de120000-0000-4000-8000-000000000155', N'de090000-0000-4000-8000-000000000028', N'de020000-0000-4000-8000-000000000015', 1, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 784, CAST(DATEADD(day, -6, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-000000000156', N'de090000-0000-4000-8000-000000000028', N'de020000-0000-4000-8000-000000000016', 2, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 785, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)), N'Bận việc gia đình.', NULL),
-  (N'de120000-0000-4000-8000-000000000157', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-000000000003', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -9, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-000000000158', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-000000000004', 0, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), NULL, NULL, NULL),
-  (N'de120000-0000-4000-8000-000000000159', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-000000000005', 2, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 782, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), N'Bận việc gia đình.', NULL),
-  (N'de120000-0000-4000-8000-00000000015a', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-000000000006', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 783, CAST(DATEADD(day, -9, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000015b', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-000000000007', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 784, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000015c', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-000000000008', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 785, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000015d', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-000000000009', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 786, CAST(DATEADD(day, -9, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000015e', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-00000000000a', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 787, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-00000000015f', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-00000000000b', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 788, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-000000000160', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-00000000000c', 3, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 789, CAST(DATEADD(day, -9, @DefenseDate) AS datetime2)), N'Có thể đến trễ.', NULL),
-  (N'de120000-0000-4000-8000-000000000161', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-00000000000d', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 790, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-000000000162', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-00000000000e', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 791, CAST(DATEADD(day, -7, @DefenseDate) AS datetime2)), NULL, NULL),
-  (N'de120000-0000-4000-8000-000000000163', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-00000000000f', 0, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), NULL, NULL, NULL),
-  (N'de120000-0000-4000-8000-000000000164', N'de090000-0000-4000-8000-000000000029', N'de020000-0000-4000-8000-000000000010', 1, DATEADD(minute, 120, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), DATEADD(minute, 793, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), NULL, NULL);
+  (N'de120000-0000-4000-8000-000000000156', N'de090000-0000-4000-8000-000000000028', N'de020000-0000-4000-8000-000000000016', 2, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), DATEADD(minute, 785, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)), N'Bận việc gia đình.', NULL);
 
--- ServiceRosters: 38 rows
+-- ServiceRosters: 39 rows
 INSERT INTO [ServiceRosters] ([Id], [EventId], [Status], [GeneratedAt], [GeneratedBy], [FinalizedAt], [FinalizedBy], [CreatedAt], [CreatedBy], [UpdatedAt], [UpdatedBy], [WholeServiceFinalizedAt]) VALUES
   (N'de100000-0000-4000-8000-000000000001', N'de090000-0000-4000-8000-000000000001', 2, NULL, NULL, DATEADD(minute, 840, CAST(DATEADD(day, -9, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -9, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -9, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -9, @Sun0) AS datetime2))),
   (N'de100000-0000-4000-8000-000000000002', N'de090000-0000-4000-8000-000000000002', 2, NULL, NULL, DATEADD(minute, 840, CAST(DATEADD(day, -16, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -16, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -16, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -16, @Sun0) AS datetime2))),
@@ -4904,9 +4891,10 @@ INSERT INTO [ServiceRosters] ([Id], [EventId], [Status], [GeneratedAt], [Generat
   (N'de100000-0000-4000-8000-000000000023', N'de090000-0000-4000-8000-000000000023', 2, NULL, NULL, DATEADD(minute, 840, CAST(DATEADD(day, -65, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 840, CAST(DATEADD(day, -65, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 840, CAST(DATEADD(day, -65, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 840, CAST(DATEADD(day, -65, @Sun0) AS datetime2))),
   (N'de100000-0000-4000-8000-000000000024', N'de090000-0000-4000-8000-000000000024', 2, NULL, NULL, DATEADD(minute, 840, CAST(DATEADD(day, -72, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 840, CAST(DATEADD(day, -72, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 840, CAST(DATEADD(day, -72, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 840, CAST(DATEADD(day, -72, @Sun0) AS datetime2))),
   (N'de100000-0000-4000-8000-000000000025', N'de090000-0000-4000-8000-000000000025', 2, NULL, NULL, DATEADD(minute, 840, CAST(DATEADD(day, -31, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -31, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -31, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -31, @Sun0) AS datetime2))),
-  (N'de100000-0000-4000-8000-000000000026', N'de090000-0000-4000-8000-000000000027', 2, NULL, NULL, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)));
+  (N'de100000-0000-4000-8000-000000000026', N'de090000-0000-4000-8000-000000000027', 2, NULL, NULL, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000003', DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2))),
+  (N'de100000-0000-4000-8000-000000000027', N'de090000-0000-4000-8000-000000000028', 2, NULL, NULL, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)));
 
--- RosterAssignments: 116 rows
+-- RosterAssignments: 119 rows
 INSERT INTO [RosterAssignments] ([Id], [RosterId], [MemberId], [SkillId], [SongListItemId], [Source], [NotifiedAt], [ReplacedByAssignmentId], [Status], [Note]) VALUES
   (N'de110000-0000-4000-8000-000000000001', N'de100000-0000-4000-8000-000000000001', N'de020000-0000-4000-8000-000000000002', N'de210000-0000-4000-8000-000000000005', NULL, 1, DATEADD(minute, 840, CAST(DATEADD(day, -9, @Sun0) AS datetime2)), NULL, 0, NULL),
   (N'de110000-0000-4000-8000-000000000002', N'de100000-0000-4000-8000-000000000001', N'de020000-0000-4000-8000-000000000001', N'de210000-0000-4000-8000-00000000000a', NULL, 1, DATEADD(minute, 840, CAST(DATEADD(day, -9, @Sun0) AS datetime2)), NULL, 0, NULL),
@@ -5021,11 +5009,14 @@ INSERT INTO [RosterAssignments] ([Id], [RosterId], [MemberId], [SkillId], [SongL
   (N'de110000-0000-4000-8000-00000000006f', N'de100000-0000-4000-8000-000000000025', N'de020000-0000-4000-8000-000000000010', N'de210000-0000-4000-8000-000000000006', NULL, 1, DATEADD(minute, 840, CAST(DATEADD(day, -31, @Sun0) AS datetime2)), NULL, 0, NULL),
   (N'de110000-0000-4000-8000-000000000070', N'de100000-0000-4000-8000-000000000025', N'de020000-0000-4000-8000-000000000009', N'de210000-0000-4000-8000-000000000009', N'de0d0000-0000-4000-8000-0000000000b6', 1, DATEADD(minute, 840, CAST(DATEADD(day, -31, @Sun0) AS datetime2)), NULL, 0, NULL),
   (N'de110000-0000-4000-8000-000000000071', N'de100000-0000-4000-8000-000000000025', N'de020000-0000-4000-8000-00000000000b', N'de210000-0000-4000-8000-000000000008', N'de0d0000-0000-4000-8000-0000000000b8', 1, DATEADD(minute, 840, CAST(DATEADD(day, -31, @Sun0) AS datetime2)), NULL, 0, NULL),
-  (N'de110000-0000-4000-8000-000000000072', N'de100000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000002', N'de210000-0000-4000-8000-000000000005', NULL, 1, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), NULL, 0, NULL),
-  (N'de110000-0000-4000-8000-000000000073', N'de100000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000008', N'de210000-0000-4000-8000-00000000000a', NULL, 1, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), NULL, 0, NULL),
-  (N'de110000-0000-4000-8000-000000000074', N'de100000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000009', N'de210000-0000-4000-8000-000000000009', N'de0d0000-0000-4000-8000-0000000000bb', 1, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), NULL, 0, NULL);
+  (N'de110000-0000-4000-8000-000000000072', N'de100000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-00000000000d', N'de210000-0000-4000-8000-000000000005', NULL, 1, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), NULL, 0, NULL),
+  (N'de110000-0000-4000-8000-000000000073', N'de100000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-00000000000a', N'de210000-0000-4000-8000-00000000000a', NULL, 1, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), NULL, 0, NULL),
+  (N'de110000-0000-4000-8000-000000000074', N'de100000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-00000000000e', N'de210000-0000-4000-8000-000000000009', N'de0d0000-0000-4000-8000-0000000000bb', 1, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), NULL, 0, NULL),
+  (N'de110000-0000-4000-8000-000000000075', N'de100000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000013', N'de210000-0000-4000-8000-000000000005', NULL, 1, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), NULL, 0, NULL),
+  (N'de110000-0000-4000-8000-000000000076', N'de100000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000011', N'de210000-0000-4000-8000-00000000000a', NULL, 1, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), NULL, 0, NULL),
+  (N'de110000-0000-4000-8000-000000000077', N'de100000-0000-4000-8000-000000000027', N'de020000-0000-4000-8000-000000000015', N'de210000-0000-4000-8000-000000000009', N'de0d0000-0000-4000-8000-0000000000c0', 1, DATEADD(minute, 840, CAST(DATEADD(day, -3, @DefenseDate) AS datetime2)), NULL, 0, NULL);
 
--- Rehearsals: 42 rows
+-- Rehearsals: 39 rows
 INSERT INTO [Rehearsals] ([Id], [EventId], [LocationId], [StartTime], [EndTime], [Note], [CreatedAt], [CreatedBy], [UpdatedAt], [UpdatedBy], [ChoirId], [IsJoint]) VALUES
   (N'de130000-0000-4000-8000-000000000001', N'de090000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000002', DATEADD(minute, 750, CAST(DATEADD(day, -10, @Sun0) AS datetime2)), DATEADD(minute, 90, DATEADD(minute, 750, CAST(DATEADD(day, -10, @Sun0) AS datetime2))), NULL, DATEADD(minute, 120, CAST(DATEADD(day, -17, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000001', 0),
   (N'de130000-0000-4000-8000-000000000002', N'de090000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000002', DATEADD(minute, 750, CAST(DATEADD(day, -17, @Sun0) AS datetime2)), DATEADD(minute, 90, DATEADD(minute, 750, CAST(DATEADD(day, -17, @Sun0) AS datetime2))), NULL, DATEADD(minute, 120, CAST(DATEADD(day, -24, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000001', 0),
@@ -5065,12 +5056,9 @@ INSERT INTO [Rehearsals] ([Id], [EventId], [LocationId], [StartTime], [EndTime],
   (N'de130000-0000-4000-8000-000000000024', N'de090000-0000-4000-8000-000000000024', N'de220000-0000-4000-8000-000000000001', DATEADD(minute, 750, CAST(DATEADD(day, -74, @Sun0) AS datetime2)), DATEADD(minute, 90, DATEADD(minute, 750, CAST(DATEADD(day, -74, @Sun0) AS datetime2))), NULL, DATEADD(minute, 120, CAST(DATEADD(day, -81, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000003', NULL, NULL, N'de030000-0000-4000-8000-000000000003', 0),
   (N'de130000-0000-4000-8000-000000000025', N'de090000-0000-4000-8000-000000000025', N'de220000-0000-4000-8000-000000000001', DATEADD(minute, 750, CAST(DATEADD(day, -31, @Sun0) AS datetime2)), DATEADD(minute, 150, DATEADD(minute, 750, CAST(DATEADD(day, -31, @Sun0) AS datetime2))), N'Tổng dượt hai ca đoàn.', DATEADD(minute, 120, CAST(DATEADD(day, -38, @Sun0) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, NULL, 1),
   (N'de130000-0000-4000-8000-000000000026', N'de090000-0000-4000-8000-000000000028', N'de220000-0000-4000-8000-000000000003', DATEADD(minute, 750, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)), DATEADD(minute, 90, DATEADD(minute, 750, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2))), N'Đọc bài mới.', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000002', 0),
-  (N'de130000-0000-4000-8000-000000000027', N'de090000-0000-4000-8000-000000000028', N'de220000-0000-4000-8000-000000000003', DATEADD(minute, 750, CAST(DATEADD(day, 4, @Sun0) AS datetime2)), DATEADD(minute, 90, DATEADD(minute, 750, CAST(DATEADD(day, 4, @Sun0) AS datetime2))), N'Ráp bè, chạy thử toàn bộ.', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000002', 0),
-  (N'de130000-0000-4000-8000-000000000028', N'de090000-0000-4000-8000-000000000029', N'de220000-0000-4000-8000-000000000002', DATEADD(minute, 750, CAST(DATEADD(day, -11, @Xmas) AS datetime2)), DATEADD(minute, 90, DATEADD(minute, 750, CAST(DATEADD(day, -11, @Xmas) AS datetime2))), N'Cecilia tập riêng bài Giáng Sinh.', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000001', 0),
-  (N'de130000-0000-4000-8000-000000000029', N'de090000-0000-4000-8000-000000000029', N'de220000-0000-4000-8000-000000000001', DATEADD(minute, 750, CAST(DATEADD(day, -10, @Xmas) AS datetime2)), DATEADD(minute, 90, DATEADD(minute, 750, CAST(DATEADD(day, -10, @Xmas) AS datetime2))), N'Giuse tập riêng bài Giáng Sinh.', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000003', NULL, NULL, N'de030000-0000-4000-8000-000000000003', 0),
-  (N'de130000-0000-4000-8000-00000000002a', N'de090000-0000-4000-8000-000000000029', N'de220000-0000-4000-8000-000000000001', DATEADD(minute, 750, CAST(DATEADD(day, -3, @Xmas) AS datetime2)), DATEADD(minute, 150, DATEADD(minute, 750, CAST(DATEADD(day, -3, @Xmas) AS datetime2))), N'Tổng dượt hai ca đoàn, có organ.', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, NULL, 1);
+  (N'de130000-0000-4000-8000-000000000027', N'de090000-0000-4000-8000-000000000028', N'de220000-0000-4000-8000-000000000003', DATEADD(minute, 750, CAST(DATEADD(day, 4, @Sun0) AS datetime2)), DATEADD(minute, 90, DATEADD(minute, 750, CAST(DATEADD(day, 4, @Sun0) AS datetime2))), N'Ráp bè, chạy thử toàn bộ.', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000002', 0);
 
--- RehearsalSongs: 206 rows
+-- RehearsalSongs: 195 rows
 INSERT INTO [RehearsalSongs] ([Id], [RehearsalId], [SongId], [DisplayOrder], [Note]) VALUES
   (N'de140000-0000-4000-8000-000000000001', N'de130000-0000-4000-8000-000000000001', (SELECT Id FROM @Song WHERE K = N'NHAP2'), 1, NULL),
   (N'de140000-0000-4000-8000-000000000002', N'de130000-0000-4000-8000-000000000001', (SELECT Id FROM @Song WHERE K = N'DAP3'), 2, NULL),
@@ -5266,19 +5254,7 @@ INSERT INTO [RehearsalSongs] ([Id], [RehearsalId], [SongId], [DisplayOrder], [No
   (N'de140000-0000-4000-8000-0000000000c0', N'de130000-0000-4000-8000-000000000027', (SELECT Id FROM @Song WHERE K = N'DAP3'), 2, NULL),
   (N'de140000-0000-4000-8000-0000000000c1', N'de130000-0000-4000-8000-000000000027', (SELECT Id FROM @Song WHERE K = N'DANG4'), 3, NULL),
   (N'de140000-0000-4000-8000-0000000000c2', N'de130000-0000-4000-8000-000000000027', (SELECT Id FROM @Song WHERE K = N'HIEP0'), 4, NULL),
-  (N'de140000-0000-4000-8000-0000000000c3', N'de130000-0000-4000-8000-000000000027', (SELECT Id FROM @Song WHERE K = N'KET0'), 5, NULL),
-  (N'de140000-0000-4000-8000-0000000000c4', N'de130000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'XMAS0'), 1, NULL),
-  (N'de140000-0000-4000-8000-0000000000c5', N'de130000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'XMAS1'), 2, NULL),
-  (N'de140000-0000-4000-8000-0000000000c6', N'de130000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'XMAS2'), 3, NULL),
-  (N'de140000-0000-4000-8000-0000000000c7', N'de130000-0000-4000-8000-000000000029', (SELECT Id FROM @Song WHERE K = N'XMAS2'), 1, NULL),
-  (N'de140000-0000-4000-8000-0000000000c8', N'de130000-0000-4000-8000-000000000029', (SELECT Id FROM @Song WHERE K = N'XMAS3'), 2, NULL);
-INSERT INTO [RehearsalSongs] ([Id], [RehearsalId], [SongId], [DisplayOrder], [Note]) VALUES
-  (N'de140000-0000-4000-8000-0000000000c9', N'de130000-0000-4000-8000-000000000029', (SELECT Id FROM @Song WHERE K = N'XMAS4'), 3, NULL),
-  (N'de140000-0000-4000-8000-0000000000ca', N'de130000-0000-4000-8000-00000000002a', (SELECT Id FROM @Song WHERE K = N'XMAS0'), 1, NULL),
-  (N'de140000-0000-4000-8000-0000000000cb', N'de130000-0000-4000-8000-00000000002a', (SELECT Id FROM @Song WHERE K = N'XMAS1'), 2, NULL),
-  (N'de140000-0000-4000-8000-0000000000cc', N'de130000-0000-4000-8000-00000000002a', (SELECT Id FROM @Song WHERE K = N'XMAS2'), 3, NULL),
-  (N'de140000-0000-4000-8000-0000000000cd', N'de130000-0000-4000-8000-00000000002a', (SELECT Id FROM @Song WHERE K = N'XMAS3'), 4, NULL),
-  (N'de140000-0000-4000-8000-0000000000ce', N'de130000-0000-4000-8000-00000000002a', (SELECT Id FROM @Song WHERE K = N'XMAS4'), 5, NULL);
+  (N'de140000-0000-4000-8000-0000000000c3', N'de130000-0000-4000-8000-000000000027', (SELECT Id FROM @Song WHERE K = N'KET0'), 5, NULL);
 
 -- RehearsalAttendances: 326 rows
 INSERT INTO [RehearsalAttendances] ([Id], [RehearsalId], [MemberId], [Status], [CheckedBy], [CheckedAt]) VALUES
@@ -5610,10 +5586,24 @@ INSERT INTO [RehearsalAttendances] ([Id], [RehearsalId], [MemberId], [Status], [
   (N'de150000-0000-4000-8000-000000000145', N'de130000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000015', 0, N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 10, DATEADD(minute, 750, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)))),
   (N'de150000-0000-4000-8000-000000000146', N'de130000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000016', 0, N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 10, DATEADD(minute, 750, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2))));
 
--- PracticeAssignments: 2 rows
+-- PracticeAssignments: 1 rows
 INSERT INTO [PracticeAssignments] ([Id], [EventId], [SongId], [MaterialId], [Title], [Instruction], [Scope], [DueDate], [CreatedAt], [CreatedBy], [UpdatedAt], [UpdatedBy], [ChoirId]) VALUES
-  (N'de160000-0000-4000-8000-000000000001', N'de090000-0000-4000-8000-000000000029', (SELECT Id FROM @Song WHERE K = N'XMAS2'), NULL, N'Tập bè Đêm Thánh Vô Cùng', N'Thu âm điệp khúc theo bè của mình.', 0, DATEADD(minute, 840, CAST(DATEADD(day, -1, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -9, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000001'),
   (N'de160000-0000-4000-8000-000000000002', N'de090000-0000-4000-8000-00000000002b', (SELECT Id FROM @Song WHERE K = N'XMAS0'), NULL, N'Học thuộc Mừng Ngôi Hai Hạ Sinh', N'Thu âm cả bài theo bè của mình.', 0, DATEADD(minute, 840, CAST(DATEADD(day, -2, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000001');
+
+-- Season of every event without one: the synced calendar when present, else a date rule.
+-- shortcut: the rule ignores Lent and Easter; sync the calendar, then re-run, when the history reaches them.
+UPDATE e SET LiturgicalSeasonId = s.Id
+FROM LiturgicalEvents e
+CROSS APPLY (SELECT DATEFROMPARTS(YEAR(e.EventDate), 12, 24) AS Eve) d
+CROSS APPLY (SELECT DATEADD(day, -21 - DATEDIFF(day, '19000107', d.Eve) % 7, d.Eve) AS AdventStart) a
+LEFT JOIN LiturgicalDays ld ON ld.[Date] = e.EventDate
+JOIN LiturgicalSeasons s ON s.IsActive = 1 AND s.CalendarKey = COALESCE(ld.SeasonName, CASE
+    WHEN e.EventDate > d.Eve OR e.EventDate < DATEFROMPARTS(YEAR(e.EventDate), 1, 10) THEN 'Christmas'
+    WHEN e.EventDate >= a.AdventStart THEN 'Advent' ELSE 'OrdinaryTime' END)
+WHERE e.LiturgicalSeasonId IS NULL;
+
+-- Demo 2 takes attendance on a rehearsal created minutes earlier
+UPDATE SystemSettings SET Value = N'false' WHERE [Key] = N'Rehearsal.AttendanceStartCheckEnabled';
 
 -- Psalm and Gospel acclamation need a psalmist (DataSeeder skips this while no Psalm skill is active)
 IF NOT EXISTS (SELECT 1 FROM LiturgicalSlotRequirements)

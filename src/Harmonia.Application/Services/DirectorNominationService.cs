@@ -17,7 +17,6 @@ public class DirectorNominationService(
     IUserRepository userRepository,
     IChoirScopeService choirScope,
     IUserService userService,
-    IChoirService choirService,
     ISystemSettingService systemSettingService,
     INotificationService notificationService,
     IEmailSender emailSender,
@@ -216,8 +215,7 @@ public class DirectorNominationService(
         return Result<DirectorNominationDetailDto>.Success(await ToDetailAsync(id, cancellationToken));
     }
 
-    public async Task<Result<DirectorNominationDetailDto>> AppointAsync(
-        Guid id, AppointDirectorNominationRequest request, CancellationToken cancellationToken)
+    public async Task<Result<DirectorNominationDetailDto>> AppointAsync(Guid id, CancellationToken cancellationToken)
     {
         var nomination = await nominationRepository.GetByIdAsync(id, cancellationToken);
         if (CheckStatus(nomination, DirectorNominationStatus.Trained) is { } error)
@@ -225,19 +223,7 @@ public class DirectorNominationService(
             return Result<DirectorNominationDetailDto>.Failure(error);
         }
 
-        var choir = await choirRepository.GetByIdAsync(request.ChoirId, cancellationToken);
-        if (choir is null)
-        {
-            return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.ChoirNotFound);
-        }
-
-        if (!choir.IsActive)
-        {
-            return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.ChoirInactive);
-        }
-
-        // Checked before the transaction: the role change below pushes notifications a rollback cannot recall, and an
-        // inactive account would only be refused afterwards, by the choir update (CHOIR_DIRECTOR_INVALID).
+        // Checked before the transaction: the role change below pushes notifications a rollback cannot recall.
         var (member, memberError) = await GetNominatableMemberAsync(nomination!.MemberId, cancellationToken);
         if (memberError is not null)
         {
@@ -246,9 +232,8 @@ public class DirectorNominationService(
 
         var appointee = member!;
 
-        // Reuse the two existing Admin actions so their rules (token revocation, leaving choirs, director checks)
-        // apply exactly as when the Admin does them by hand. Each saves on its own, so one transaction keeps a
-        // failure from leaving a director without a choir or an appointed nomination still Trained.
+        // Reuse the Admin's role change so its rules (signing out every device, leaving choirs) apply exactly as by
+        // hand. It saves on its own, so one transaction keeps a failure from leaving a director still Trained.
         var appointed = await nominationRepository.ExecuteInTransactionAsync(async () =>
         {
             var roleResult = await userService.AssignRoleAsync(
@@ -258,23 +243,9 @@ public class DirectorNominationService(
                 return Result.Failure(roleResult.Code!, roleResult.Message);
             }
 
-            var choirResult = await choirService.UpdateAsync(
-                choir.Id,
-                new UpdateChoirRequest
-                {
-                    Name = choir.Name, Description = choir.Description, IsActive = choir.IsActive,
-                    DirectorId = appointee.UserId,
-                },
-                cancellationToken);
-            if (!choirResult.IsSuccess)
-            {
-                return Result.Failure(choirResult.Code!, choirResult.Message);
-            }
-
             // Reloaded: a retry after a transient error starts from a cleared change tracker.
             var tracked = await nominationRepository.GetByIdAsync(id, cancellationToken);
             tracked!.Status = DirectorNominationStatus.Appointed;
-            tracked.AppointedChoirId = choir.Id;
             tracked.AppointedAt = DateTime.UtcNow;
             await nominationRepository.SaveChangesAsync(cancellationToken);
             return Result.Success();
@@ -286,18 +257,17 @@ public class DirectorNominationService(
 
         var detail = await ToDetailAsync(id, cancellationToken);
         await NotifyAsync(detail, "Bạn đã được bổ nhiệm ca trưởng",
-            $"Bạn được bổ nhiệm làm ca trưởng ca đoàn {choir.Name}. Vui lòng đăng nhập lại để dùng chức năng ca trưởng.",
+            "Tài khoản của bạn đã được đăng xuất khỏi mọi thiết bị. Vui lòng đăng nhập lại để dùng chức năng ca trưởng.",
             [detail.MemberUserId], cancellationToken);
         await NotifyAsync(detail, "Ca trưởng mới đã được bổ nhiệm",
-            $"{detail.MemberFullName} đã được bổ nhiệm làm ca trưởng ca đoàn {choir.Name}.",
+            $"{detail.MemberFullName} đã được bổ nhiệm làm ca trưởng.",
             [detail.NominatedById], cancellationToken);
         await EmailMemberAsync(appointee.User, "Harmonia - Quyết định bổ nhiệm ca trưởng",
-            "<p>Ban quản trị Harmonia trân trọng thông báo Anh/Chị đã chính thức được bổ nhiệm làm ca trưởng "
-                + $"ca đoàn <b>{WebUtility.HtmlEncode(choir.Name)}</b>.</p>"
-                + "<p>Kể từ nay, Anh/Chị sẽ phụ trách quản lý thành viên, lên lịch tập, đề xuất danh sách bài hát "
+            "<p>Ban quản trị Harmonia trân trọng thông báo Anh/Chị đã chính thức được bổ nhiệm làm ca trưởng.</p>"
+                + "<p>Khi được giao ca đoàn, Anh/Chị sẽ phụ trách quản lý thành viên, lên lịch tập, đề xuất danh sách bài hát "
                 + "và phân công phục vụ của ca đoàn.</p>"
-                + "<p>Để sử dụng các chức năng dành cho ca trưởng, xin Anh/Chị vui lòng đăng xuất và đăng nhập lại "
-                + "trên trang web Harmonia.</p>"
+                + "<p>Tài khoản của Anh/Chị đã được đăng xuất khỏi mọi thiết bị. Xin Anh/Chị vui lòng đăng nhập lại "
+                + "trên trang web Harmonia để sử dụng các chức năng dành cho ca trưởng.</p>"
                 + "<p>Kính chúc Anh/Chị hoàn thành tốt sứ mạng phục vụ trong ca đoàn.</p>",
             cancellationToken);
 

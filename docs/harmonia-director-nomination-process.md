@@ -15,14 +15,14 @@ Bản đề xuất ngày 2026-11-09, chưa triển khai. Phần **Còn phải ch
 | 7 | **Tạo đề cử**, kèm bảng thành tích và cảnh báo nếu chưa đủ ngưỡng | Ca trưởng (ca viên của ca đoàn mình) hoặc cha xứ (ca viên bất kỳ) | Đã làm BE (UC-46), chờ migration |
 | 8 | **Duyệt hoặc từ chối** | Cha xứ | Đã làm BE (UC-46), chờ migration |
 | 9 | **Cử đi học** lớp ca trưởng, ghi kết quả; được học nhiều lần hoặc được miễn (bắt buộc ghi lý do) | Cha xứ | Đã làm BE (UC-46), chờ migration |
-| 10 | **Bổ nhiệm**: chọn ca đoàn (theo gợi ý, ca đoàn khác hoặc ca đoàn mới), đổi role, gán `Choir.DirectorId` | Admin | Đã làm BE (UC-46), chờ migration |
+| 10 | **Bổ nhiệm**: đổi role sang ca trưởng, chưa gán ca đoàn. Admin gán `Choir.DirectorId` sau, ở màn quản lý ca đoàn | Admin | Đã làm BE (UC-46), chờ migration |
 | 11 | **Bàn giao tự động** (xem bên dưới) | Hệ thống | Đã làm BE |
 
 Đơn offline (điền giấy tại giáo xứ) được chuyển cho Admin. Admin tạo tài khoản trực tiếp (`POST /api/users`), không cần qua bước 1, và chọn luôn ca đoàn người đó muốn vào (`preferredChoirId`). Dù đơn online hay giấy, ca đoàn đã chọn đều thành yêu cầu vào ca đoàn chờ ca trưởng duyệt ở bước 4 — Admin không xếp thẳng.
 
-Ở bước 11, hệ thống tự làm các việc sau:
+Ở bước 11, hệ thống tự làm các việc sau (hai dòng đầu khi bổ nhiệm, hai dòng sau khi Admin gán ca đoàn):
 
-- Người mới phải đăng nhập lại để nhận quyền ca trưởng (token cũ bị thu hồi).
+- Người mới bị đăng xuất khỏi mọi thiết bị ngay lập tức, phải đăng nhập lại để nhận quyền ca trưởng.
 - Người mới rời ca đoàn với tư cách ca viên; ca trưởng ca đoàn đó nhận thông báo. Yêu cầu / lời mời vào ca đoàn đang chờ của người đó bị huỷ.
 - Ca trưởng cũ của ca đoàn được giao nhận thông báo và vẫn giữ các ca đoàn khác của mình.
 - Buổi tập, danh sách bài và phân công của ca đoàn tự chuyển sang người mới, vì quyền đi theo `Choir.DirectorId`.

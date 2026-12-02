@@ -37,9 +37,8 @@ public interface IDirectorNominationService
         Guid id, ReviewDirectorNominationRequest request, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Trained → Appointed: the member's role becomes Choir Director, then they become the choir's director. Two saves:
-    /// if the second fails the account is already a director without the choir, and the Admin assigns it on the choir.
+    /// Trained → Appointed: the member's role becomes Choir Director and every device is signed out. No choir is
+    /// assigned; the Admin does that on the choir itself.
     /// </summary>
-    Task<Result<DirectorNominationDetailDto>> AppointAsync(
-        Guid id, AppointDirectorNominationRequest request, CancellationToken cancellationToken);
+    Task<Result<DirectorNominationDetailDto>> AppointAsync(Guid id, CancellationToken cancellationToken);
 }

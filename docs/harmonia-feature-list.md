@@ -205,7 +205,7 @@ Hệ thống Harmonia gồm **15 feature**, bao phủ toàn bộ 54 function (FE
 | Đề cử ca viên làm ca trưởng, xem cảnh báo nếu chưa đủ ngưỡng thành tích | CD, PP | UC-46 |
 | Duyệt / từ chối / huỷ đề cử | PP | UC-46 |
 | Cử đi học lớp ca trưởng, ghi kết quả, upload chứng chỉ hoặc miễn đào tạo | PP | UC-46 |
-| Bổ nhiệm ca trưởng (đổi role, gán ca đoàn) | AD | UC-46 |
+| Bổ nhiệm ca trưởng (đổi role, đăng xuất mọi thiết bị; gán ca đoàn sau) | AD | UC-46 |
 
 ## Ghi chú
 

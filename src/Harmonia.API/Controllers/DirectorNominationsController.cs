@@ -78,9 +78,8 @@ public class DirectorNominationsController(
     [HttpPost("{id:guid}/appoint")]
     [Authorize(Roles = RoleNames.Admin)]
     [ProducesResponseType<DirectorNominationDetailDto>(StatusCodes.Status200OK)]
-    public async Task<IActionResult> AppointAsync(
-        Guid id, [FromBody] AppointDirectorNominationRequest request, CancellationToken cancellationToken) =>
-        ToActionResult(await directorNominationService.AppointAsync(id, request, cancellationToken));
+    public async Task<IActionResult> AppointAsync(Guid id, CancellationToken cancellationToken) =>
+        ToActionResult(await directorNominationService.AppointAsync(id, cancellationToken));
 
     [HttpGet("{id:guid}/trainings")]
     [ProducesResponseType<List<DirectorTrainingDto>>(StatusCodes.Status200OK)]
