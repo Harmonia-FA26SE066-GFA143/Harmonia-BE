@@ -148,13 +148,33 @@ public class RehearsalAttendanceServiceTests
         await _rehearsals.Received(1).TrySaveAttendancesAsync(_rehearsal, _ct);
     }
 
-    [Fact]
-    public async Task Record_AfterEnd_IsAllowed_Async()
+    // Ends at 00:30 (still the previous date in UTC) or 23:59 parish time, so a check on UTC dates would fail here.
+    [Theory]
+    [InlineData(0, 0, 30, true)]
+    [InlineData(1, 0, 1439, false)]
+    [InlineData(2, 2, 30, true)]
+    [InlineData(3, 2, 1439, false)]
+    public async Task Record_AfterRehearsalDate_IsLockedPastTheConfiguredDays_Async(
+        int daysAgo, int lockDaysAfter, int endMinuteOfDay, bool isAllowed)
     {
-        _rehearsal.StartTime = DateTime.UtcNow.AddDays(-2);
-        _rehearsal.EndTime = DateTime.UtcNow.AddDays(-2).AddHours(2);
+        _rehearsal.EndTime = VietnamTime.StartOfDayUtc(VietnamTime.Today.AddDays(-daysAgo)).AddMinutes(endMinuteOfDay);
+        _rehearsal.StartTime = _rehearsal.EndTime.AddHours(-2);
+        _settings.GetIntAsync(SystemSettingKeys.RehearsalAttendanceLockDaysAfter, _ct).Returns(lockDaysAfter);
 
         var result = await _sut.RecordAsync(_directorUserId, _rehearsal.Id, Request((_alice.Id, AttendanceStatus.Excused)), _ct);
+
+        Assert.Equal(isAllowed ? null : ErrorCodes.RehearsalAttendanceLocked, result.Code);
+        await _rehearsals.Received(isAllowed ? 1 : 0).TrySaveAttendancesAsync(_rehearsal, _ct);
+    }
+
+    [Fact]
+    public async Task Record_AfterLock_StartCheckDisabled_IsAllowed_Async()
+    {
+        _rehearsal.StartTime = DateTime.UtcNow.AddDays(-7);
+        _rehearsal.EndTime = _rehearsal.StartTime.AddHours(2);
+        _settings.GetBoolAsync(SystemSettingKeys.RehearsalAttendanceStartCheckEnabled, _ct).Returns(false);
+
+        var result = await _sut.RecordAsync(_directorUserId, _rehearsal.Id, Request((_alice.Id, AttendanceStatus.Present)), _ct);
 
         Assert.True(result.IsSuccess);
     }

@@ -56,6 +56,11 @@ public class RehearsalAttendanceService(
             var opensMinutesBefore = await systemSettingService.GetIntAsync(
                 SystemSettingKeys.RehearsalAttendanceOpensMinutesBefore, cancellationToken);
             if (now < rehearsal.StartTime.AddMinutes(-opensMinutesBefore)) return Result.Failure(ErrorCodes.RehearsalNotStarted);
+
+            var lockDaysAfter = await systemSettingService.GetIntAsync(
+                SystemSettingKeys.RehearsalAttendanceLockDaysAfter, cancellationToken);
+            var lastOpenDate = DateOnly.FromDateTime(VietnamTime.FromUtc(rehearsal.EndTime)).AddDays(lockDaysAfter);
+            if (VietnamTime.Today > lastOpenDate) return Result.Failure(ErrorCodes.RehearsalAttendanceLocked);
         }
 
         var memberIds = request.Items.Select(i => i.MemberId).ToList();

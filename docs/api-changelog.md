@@ -20,6 +20,9 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   `appointedChoirId`, `appointedChoirName` là `null` ở đề cử bổ nhiệm từ nay.
 - **[Phá vỡ]** Đổi role (`PUT api/users/{id}/role`, bổ nhiệm ca trưởng): access token cũ bị từ chối ngay với 401
   `AUTH_TOKEN_INVALID` (trước đây chạy tới khi hết hạn). Web và Mobile gặp mã này thì xoá phiên, về màn đăng nhập.
+- **[Phá vỡ]** `PUT api/rehearsals/{id}/attendances`: qua ngày tập thì trả 409 mã mới `REHEARSAL_ATTENDANCE_LOCKED` (trước đây
+  ghi / sửa được mãi). Setting công khai mới `Rehearsal.AttendanceLockDaysAfter` (Int 0–30, mặc định `0`) cho thêm N ngày.
+  Web ẩn nút lưu khi quá hạn. `Rehearsal.AttendanceStartCheckEnabled` = `false` bỏ luôn khóa này.
 
 ### Không phá vỡ
 

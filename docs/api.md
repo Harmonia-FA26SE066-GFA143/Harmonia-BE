@@ -969,7 +969,8 @@ dữ liệu trong khoảng lọc vẫn hiện với các số bằng 0.
 | `Roster.DifferentLocationExtraMinutes` | Int 0–240 | 0 | không | Cộng thêm N phút vào `Roster.EventOverlapMinutes` khi hai lễ ở hai nơi cử hành khác nhau (thời gian di chuyển). 0 = không cộng |
 | `Practice.AllowLateSubmission` | Bool | false | không | Bật thì nộp bản thu sau hạn không còn bị `PRACTICE_SUBMISSION_PAST_DUE`; bài vẫn tính là quá hạn |
 | `Rehearsal.AttendanceOpensMinutesBefore` | Int 0–120 | 0 | có | Cho điểm danh sớm N phút trước giờ bắt đầu; sớm hơn nữa vẫn `REHEARSAL_NOT_STARTED` |
-| `Rehearsal.AttendanceStartCheckEnabled` | Bool | true | có | Bật thì chỉ điểm danh được khi đến ngày và giờ của buổi tập. Tắt thì điểm danh được bất cứ lúc nào, không còn `REHEARSAL_NOT_STARTED` (dùng khi demo) |
+| `Rehearsal.AttendanceLockDaysAfter` | Int 0–30 | 0 | có | Số ngày sau ngày tập (ngày Việt Nam của `endTime`) còn điểm danh / sửa được; quá hạn → `REHEARSAL_ATTENDANCE_LOCKED`. 0 = khóa từ 00:00 ngày hôm sau |
+| `Rehearsal.AttendanceStartCheckEnabled` | Bool | true | có | Bật thì chỉ điểm danh được từ giờ của buổi tập đến khi bị khóa. Tắt thì điểm danh được bất cứ lúc nào, không còn `REHEARSAL_NOT_STARTED` và `REHEARSAL_ATTENDANCE_LOCKED` (dùng khi demo) |
 | `SongList.LeadDays` | Int 0–60 | 7 | không | Hạn nộp danh sách bài hát = ngày lễ − N ngày (`songListDueDate` của danh sách sự kiện); chỉ nhắc, không chặn |
 
 ---
@@ -2365,14 +2366,16 @@ phục vụ, không phụ trách sự kiện (sửa sẽ trả 403 `CHOIR_NOT_LE
 | Method | Route | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | GET | `/api/rehearsals/{id}/attendances` | — | 200 `RehearsalAttendanceDto[]` | 404 `REHEARSAL_NOT_FOUND` |
-| PUT | `/api/rehearsals/{id}/attendances` | `{ "items": [{ "memberId", "status" }] }` | 204 | 400 `VALIDATION_FAILED` (`REHEARSAL_ATTENDANCE_MEMBER_DUPLICATE`) · 404 `REHEARSAL_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `REHEARSAL_NOT_STARTED`, `MEMBER_NOT_ACTIVE`, `REHEARSAL_ATTENDANCE_ALREADY_RECORDED` |
+| PUT | `/api/rehearsals/{id}/attendances` | `{ "items": [{ "memberId", "status" }] }` | 204 | 400 `VALIDATION_FAILED` (`REHEARSAL_ATTENDANCE_MEMBER_DUPLICATE`) · 404 `REHEARSAL_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `REHEARSAL_NOT_STARTED`, `REHEARSAL_ATTENDANCE_LOCKED`, `MEMBER_NOT_ACTIVE`, `REHEARSAL_ATTENDANCE_ALREADY_RECORDED` |
 
 - Buổi chuẩn bị cho sự kiện cũng là một buổi tập (`Rehearsal` có gắn sự kiện), điểm danh giống hệt.
 - `GET` trả mọi ca viên đang hoạt động, cộng những người đã được điểm danh ở buổi này nhưng nay không còn
   hoạt động; sắp theo tên. Không phân trang.
 - `PUT` ghi hoặc sửa điểm danh cho từng ca viên trong `items`; ca viên không có trong `items` giữ nguyên.
   Ghi lại `checkedAt` = lúc gọi và người điểm danh là ca trưởng đang gọi.
-- Chỉ điểm danh được từ giờ bắt đầu buổi tập trở đi (sửa sau khi kết thúc vẫn được); trước đó → 409 `REHEARSAL_NOT_STARTED`. Setting `Rehearsal.AttendanceStartCheckEnabled` = `false` thì bỏ chặn này (dùng khi demo).
+- Chỉ điểm danh được từ giờ bắt đầu buổi tập; trước đó → 409 `REHEARSAL_NOT_STARTED`. Ghi và sửa được đến hết ngày tập (giờ Việt
+  Nam, theo `endTime`) cộng `Rehearsal.AttendanceLockDaysAfter` ngày; sau đó → 409 `REHEARSAL_ATTENDANCE_LOCKED`, `GET` vẫn xem được.
+  Setting `Rehearsal.AttendanceStartCheckEnabled` = `false` thì bỏ cả hai chặn (dùng khi demo).
 - Ca viên trong `items` phải đang hoạt động; mọi lỗi đều chặn cả lô, không ghi dòng nào.
 - 409 `REHEARSAL_ATTENDANCE_ALREADY_RECORDED`: ca trưởng khác vừa điểm danh cùng ca viên — tải lại danh sách rồi gửi lại.
 

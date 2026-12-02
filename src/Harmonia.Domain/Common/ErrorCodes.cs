@@ -360,6 +360,8 @@ public static class ErrorCodes
 
     public const string RehearsalNotStarted = "REHEARSAL_NOT_STARTED";
 
+    public const string RehearsalAttendanceLocked = "REHEARSAL_ATTENDANCE_LOCKED";
+
     public const string RehearsalAttendanceMemberDuplicate = "REHEARSAL_ATTENDANCE_MEMBER_DUPLICATE";
 
     public const string RehearsalSongDuplicate = "REHEARSAL_SONG_DUPLICATE";

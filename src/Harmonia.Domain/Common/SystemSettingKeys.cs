@@ -34,6 +34,8 @@ public static class SystemSettingKeys
 
     public const string RehearsalAttendanceOpensMinutesBefore = "Rehearsal.AttendanceOpensMinutesBefore";
 
+    public const string RehearsalAttendanceLockDaysAfter = "Rehearsal.AttendanceLockDaysAfter";
+
     public const string RehearsalAttendanceStartCheckEnabled = "Rehearsal.AttendanceStartCheckEnabled";
 
     public const string SongListLeadDays = "SongList.LeadDays";
@@ -84,8 +86,11 @@ public static class SystemSettingKeys
             "Cho phép ca viên nộp bản thu sau hạn của bài tập."),
         new(RehearsalAttendanceOpensMinutesBefore, SettingDataType.Int, "0", "Mở điểm danh trước giờ tập (phút)",
             "Buổi tập", "Số phút trước giờ bắt đầu buổi tập được phép điểm danh.", IsPublic: true, MinValue: 0, MaxValue: 120),
-        new(RehearsalAttendanceStartCheckEnabled, SettingDataType.Bool, "true", "Chặn điểm danh trước giờ tập", "Buổi tập",
-            "Bật thì chỉ điểm danh được khi đến ngày và giờ của buổi tập; tắt thì điểm danh được bất cứ lúc nào (dùng khi demo).",
+        new(RehearsalAttendanceLockDaysAfter, SettingDataType.Int, "0", "Khóa điểm danh sau ngày tập (ngày)", "Buổi tập",
+            "Số ngày sau ngày tập còn được điểm danh hoặc sửa điểm danh; 0 thì khóa ngay khi qua ngày tập.",
+            IsPublic: true, MinValue: 0, MaxValue: 30),
+        new(RehearsalAttendanceStartCheckEnabled, SettingDataType.Bool, "true", "Giới hạn thời gian điểm danh", "Buổi tập",
+            "Bật thì chỉ điểm danh được từ giờ của buổi tập đến khi bị khóa; tắt thì điểm danh được bất cứ lúc nào (dùng khi demo).",
             IsPublic: true),
         new(SongListLeadDays, SettingDataType.Int, "7", "Hạn nộp danh sách bài hát (số ngày trước lễ)", "Danh sách bài hát",
             "Ca trưởng nên gửi danh sách bài hát trước ngày cử hành ít nhất số ngày này; chỉ để nhắc, không chặn gửi trễ.",

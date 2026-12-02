@@ -191,6 +191,7 @@ public static class ErrorStatusMap
         [ErrorCodes.RehearsalAttendanceNotFound] = StatusCodes.Status404NotFound,
         [ErrorCodes.RehearsalAttendanceAlreadyRecorded] = StatusCodes.Status409Conflict,
         [ErrorCodes.RehearsalNotStarted] = StatusCodes.Status409Conflict,
+        [ErrorCodes.RehearsalAttendanceLocked] = StatusCodes.Status409Conflict,
         [ErrorCodes.RehearsalAttendanceMemberDuplicate] = StatusCodes.Status400BadRequest,
         [ErrorCodes.RehearsalSongDuplicate] = StatusCodes.Status400BadRequest,
 
