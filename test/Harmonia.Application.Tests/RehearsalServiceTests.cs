@@ -16,7 +16,8 @@ namespace Harmonia.Application.Tests;
 
 public class RehearsalServiceTests
 {
-    private static readonly DateTime Start = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+    // Far future: the service compares against the real clock, so a near date makes the tests expire.
+    private static readonly DateTime Start = new(2100, 12, 1, 12, 0, 0, DateTimeKind.Utc);
 
     private readonly IRehearsalRepository _rehearsals = Substitute.For<IRehearsalRepository>();
     private readonly ILiturgicalEventRepository _events = Substitute.For<ILiturgicalEventRepository>();
@@ -215,7 +216,7 @@ public class RehearsalServiceTests
         await _notifications.Received(1).SendAsync(
             Arg.Is<SendNotificationRequest>(x => x.Type == NotificationType.RehearsalChanged
                 && x.ReferenceId == rehearsal.Id && x.RecipientUserIds == recipients
-                && x.Content.Contains("19:00 01/12/2026")),
+                && x.Content.Contains("19:00 01/12/2100")),
             _ct);
     }
 
@@ -228,7 +229,7 @@ public class RehearsalServiceTests
         Assert.True(result.Value!.CanManage);
         await _notifications.Received(1).SendAsync(
             Arg.Is<SendNotificationRequest>(x => x.Type == NotificationType.RehearsalChanged
-                && x.ReferenceId == _added[0].Id && x.Content.Contains("19:00 01/12/2026")),
+                && x.ReferenceId == _added[0].Id && x.Content.Contains("19:00 01/12/2100")),
             _ct);
     }
 
