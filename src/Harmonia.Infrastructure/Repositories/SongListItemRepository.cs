@@ -12,7 +12,7 @@ public class SongListItemRepository(HarmoniaDbContext dbContext)
     public Task<SongListItem?> GetWithPersonnelRequirementsAsync(Guid id, CancellationToken cancellationToken) =>
         DbContext.SongListItems
             .Include(x => x.PersonnelRequirements).ThenInclude(x => x.Skill)
-            .Include(x => x.SongList.LiturgicalEvent.ServiceRoster)
+            .Include(x => x.SongList.LiturgicalEvent)
             .Include(x => x.RosterAssignments.Where(a => a.Status == RosterAssignmentStatus.Active))
             .AsSplitQuery()
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);

@@ -11,7 +11,7 @@ public interface IEventPersonnelRequirementService
 
     /// <summary>
     /// Replaces the event's whole requirement set. Only the lead choir's director may, not once the event is cancelled
-    /// or past, nor once its roster is finalized. Only newly added skills must be active. Does not need a song list.
+    /// or has started; a finalized roster does not block it. Only newly added skills must be active. Does not need a song list.
     /// </summary>
     Task<Result<List<EventPersonnelRequirementDto>>> UpdateAsync(
         Guid eventId, UpdateEventPersonnelRequirementsRequest request, CancellationToken cancellationToken);

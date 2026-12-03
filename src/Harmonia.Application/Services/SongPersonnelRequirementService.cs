@@ -36,17 +36,14 @@ public class SongPersonnelRequirementService(
                 songList.EventId, ErrorCodes.SongListItemNotFound, cancellationToken) is { } scopeError)
             return Result<List<SongPersonnelRequirementDto>>.Failure(scopeError);
 
-        // Same day-based lock as the roster these requirements feed.
+        // Same lock as editing the roster these requirements feed.
         if (songList.LiturgicalEvent.Status == EventStatus.Cancelled)
             return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.LiturgicalEventCancelled);
-        if (songList.LiturgicalEvent.EventDate < VietnamTime.Today)
+        if (songList.LiturgicalEvent.EventDate.ToDateTime(songList.LiturgicalEvent.Time) <= VietnamTime.Now)
             return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.LiturgicalEventAlreadyPassed);
 
         if (!await songListItemRepository.IsLatestVersionAsync(songList.EventId, songList.Version, cancellationToken))
             return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.SongListNotLatestVersion);
-
-        if (songList.LiturgicalEvent.ServiceRoster is { Status: RosterStatus.Finalized })
-            return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.RosterAlreadyFinalized);
 
         var skillIds = request.Requirements.Select(x => x.SkillId).ToList();
         var skills = skillIds.Count == 0 ? new Dictionary<Guid, Skill>() : await songListItemRepository.GetSkillsAsync(skillIds, cancellationToken);

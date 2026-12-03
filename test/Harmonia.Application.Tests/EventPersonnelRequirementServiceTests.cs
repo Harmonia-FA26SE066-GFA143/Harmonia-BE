@@ -56,18 +56,25 @@ public class EventPersonnelRequirementServiceTests
     }
 
     [Fact]
-    public async Task Update_UnknownSkill_FinalizedRoster_OrPastEvent_AreRejected_Async()
+    public async Task Update_UnknownSkillOrStartedEvent_AreRejected_Async()
     {
         var unknown = await UpdateAsync((Guid.NewGuid(), 1));
-        _event.ServiceRoster = new ServiceRoster { Status = RosterStatus.Finalized };
-        var finalized = await UpdateAsync((_organ.Id, 1));
-        _event.EventDate = VietnamTime.Today.AddDays(-1);
-        var past = await UpdateAsync((_organ.Id, 1));
+        // Started at 00:00 today: the lock is the start of the service, not the end of the day.
+        _event.EventDate = VietnamTime.Today;
+        _event.Time = TimeOnly.MinValue;
+        var started = await UpdateAsync((_organ.Id, 1));
 
-        Assert.Equal(
-            [ErrorCodes.SkillNotFound, ErrorCodes.RosterAlreadyFinalized, ErrorCodes.LiturgicalEventAlreadyPassed],
-            new[] { unknown.Code, finalized.Code, past.Code });
+        Assert.Equal([ErrorCodes.SkillNotFound, ErrorCodes.LiturgicalEventAlreadyPassed], new[] { unknown.Code, started.Code });
         Assert.Empty(_event.PersonnelRequirements);
+    }
+
+    [Fact]
+    public async Task Update_FinalizedRoster_IsAllowed_Async()
+    {
+        _event.ServiceRoster = new ServiceRoster { Status = RosterStatus.Finalized, WholeServiceFinalizedAt = DateTime.UtcNow };
+
+        Assert.True((await UpdateAsync((_organ.Id, 1))).IsSuccess);
+        Assert.Single(_event.PersonnelRequirements);
     }
 
     [Fact]

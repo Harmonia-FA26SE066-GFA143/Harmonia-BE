@@ -641,13 +641,71 @@ public class RosterServiceTests
     }
 
     [Fact]
-    public async Task AddAssignment_FinalizedRoster_ReturnsRosterAlreadyFinalized_Async()
+    public async Task ManualEdits_FinalizedRoster_AreAllowedAndKeepItFinalized_Async()
     {
-        RosterWith(RosterStatus.Finalized);
+        var line = SopranoLine(_binh);
+        var roster = RosterWith(RosterStatus.Finalized, line);
         MemberIs(_an);
 
-        Assert.Equal(ErrorCodes.RosterAlreadyFinalized, (await AddAsync(_an)).Code);
-        await _repository.DidNotReceiveWithAnyArgs().SaveChangesAsync(_ct);
+        var added = await AddAsync(_an);
+        var noted = await _sut.UpdateNoteAsync(line.Id, new UpdateRosterAssignmentNoteRequest { Note = "verse 2" }, _ct);
+        var removed = await _sut.RemoveAssignmentAsync(line.Id, _ct);
+
+        Assert.True(added.IsSuccess && noted.IsSuccess && removed.IsSuccess);
+        Assert.Equal(_an, Assert.Single(roster.Assignments).MemberId);
+        Assert.Equal(RosterStatus.Finalized, roster.Status);
+        // Binh was never told of the line, so there is nothing to take back.
+        await _notifications.DidNotReceiveWithAnyArgs().SendAsync(default!, _ct);
+    }
+
+    [Fact]
+    public async Task ManualEdits_ServiceStartedToday_ReturnEventAlreadyPassed_ButFinalizeStaysOpen_Async()
+    {
+        var line = SopranoLineFor(_binh);
+        var roster = RosterWith(RosterStatus.Suggested, line);
+        _repository.GetRosterWithEventAsync(roster.Id, _ct).Returns(roster);
+        _repository.GetRosterForNotificationAsync(roster.Id, _ct).Returns(roster);
+        _repository.GetAssignmentsWithEligibilityAsync(roster.Id, _event.Id, _ct).Returns([line]);
+        _event.EventDate = VietnamTime.Today;
+        _event.Time = TimeOnly.MinValue;
+        MemberIs(_an);
+
+        string?[] codes =
+        [
+            (await SuggestAsync()).Code,
+            (await AddAsync(_an)).Code,
+            (await _sut.ReplaceAssignmentAsync(line.Id, new ReplaceRosterAssignmentRequest { MemberId = _an }, _ct)).Code,
+            (await _sut.UpdateNoteAsync(line.Id, new UpdateRosterAssignmentNoteRequest(), _ct)).Code,
+            (await _sut.RemoveAssignmentAsync(line.Id, _ct)).Code,
+        ];
+        var finalized = await _sut.FinalizeAsync(roster.Id, _ct);
+        var notified = await _sut.SendNotificationsAsync(roster.Id, new SendRosterNotificationsRequest(), _ct);
+        var reopened = await _sut.ReopenAsync(roster.Id, _ct);
+
+        Assert.All(codes, x => Assert.Equal(ErrorCodes.LiturgicalEventAlreadyPassed, x));
+        Assert.True(finalized.IsSuccess);
+        Assert.NotEqual(ErrorCodes.LiturgicalEventAlreadyPassed, notified.Code);
+        Assert.Equal(ErrorCodes.LiturgicalEventAlreadyPassed, reopened.Code);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RemoveOrReplace_NotifiedMember_IsToldTheyLostTheLine_Async(bool replace)
+    {
+        var line = NotifiableLine(_binh, notifiedAt: DateTime.UtcNow.AddDays(-1));
+        RosterWith(RosterStatus.Finalized, line);
+        MemberIs(_an);
+
+        var code = replace
+            ? (await _sut.ReplaceAssignmentAsync(line.Id, new ReplaceRosterAssignmentRequest { MemberId = _an }, _ct)).Code
+            : (await _sut.RemoveAssignmentAsync(line.Id, _ct)).Code;
+
+        Assert.Null(code);
+        await _notifications.Received(1).SendAsync(
+            Arg.Is<SendNotificationRequest>(x => x.Type == NotificationType.AssignmentNotice
+                && x.RecipientUserIds.Single() == line.Member.UserId && x.Content.Contains("Soprano - Nhap le")),
+            _ct);
     }
 
     [Fact]
@@ -1184,11 +1242,13 @@ public class RosterServiceTests
         var again = await _sut.FinalizeWholeServiceAsync(roster.Id, _ct);
         var remove = await _sut.RemoveAssignmentAsync(guitarist.Id, _ct);
 
+        // Finalizing early does not stop the director from removing the line by hand.
         // Binh's song line is no longer valid, but only the whole-service lines are checked at this step.
         Assert.True(result.IsSuccess);
         Assert.NotNull(roster.WholeServiceFinalizedAt);
         Assert.Equal(RosterStatus.Suggested, roster.Status);
-        Assert.Equal([ErrorCodes.RosterAlreadyFinalized, ErrorCodes.RosterAlreadyFinalized], new[] { again.Code, remove.Code });
+        Assert.Equal(ErrorCodes.RosterAlreadyFinalized, again.Code);
+        Assert.True(remove.IsSuccess);
     }
 
     [Fact]

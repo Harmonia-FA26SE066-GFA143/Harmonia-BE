@@ -1829,7 +1829,7 @@ Sự kiện đã huỷ hoặc đã tới giờ lễ (giờ Việt Nam) thì danh
 | Method | Route | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | GET | `/api/song-list-items/{id}/personnel-requirements` | — | 200 `SongPersonnelRequirementDto[]` | 404 `SONG_LIST_ITEM_NOT_FOUND` |
-| PUT | `/api/song-list-items/{id}/personnel-requirements` | `UpdateSongPersonnelRequirementsRequest` | 200 `SongPersonnelRequirementDto[]` | 400 `VALIDATION_FAILED` (`PERSONNEL_REQUIRED_COUNT_INVALID`, `PERSONNEL_REQUIREMENT_DUPLICATE`) · 403 `CHOIR_NOT_LEAD` · 404 `SONG_LIST_ITEM_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `SKILL_INACTIVE`, `SONG_LIST_NOT_LATEST_VERSION`, `ROSTER_ALREADY_FINALIZED`, `PERSONNEL_REQUIREMENT_IN_USE` |
+| PUT | `/api/song-list-items/{id}/personnel-requirements` | `UpdateSongPersonnelRequirementsRequest` | 200 `SongPersonnelRequirementDto[]` | 400 `VALIDATION_FAILED` (`PERSONNEL_REQUIRED_COUNT_INVALID`, `PERSONNEL_REQUIREMENT_DUPLICATE`) · 403 `CHOIR_NOT_LEAD` · 404 `SONG_LIST_ITEM_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `SKILL_INACTIVE`, `SONG_LIST_NOT_LATEST_VERSION`, `PERSONNEL_REQUIREMENT_IN_USE` |
 
 **Điền sẵn yêu cầu nhân sự** khi tạo danh sách (`POST /api/song-lists`) hoặc sửa bài (`PUT .../items`):
 1. Cùng bài hát ở cùng vị trí trong phiên bản trước / bản nháp trước khi sửa → giữ nguyên yêu cầu ca trưởng đã để lại
@@ -1843,8 +1843,8 @@ Ca trưởng vẫn sửa được bằng `PUT /api/song-list-items/{id}/personne
   danh sách → `PERSONNEL_REQUIREMENT_DUPLICATE`. Cả hai bắt ở validator, trả 400 `VALIDATION_FAILED`.
 - Nhận skill thuộc mọi nhóm (bè, nhạc cụ, solo, xướng đáp ca…). Skill **thêm mới** phải đang hoạt động;
   skill đã có từ trước vẫn giữ được dù sau đó bị vô hiệu hoá.
-- Chỉ sửa được bài thuộc **phiên bản mới nhất** của danh sách, ở trạng thái nào cũng được, và khi bảng
-  phân công của sự kiện chưa chốt.
+- Chỉ sửa được bài thuộc **phiên bản mới nhất** của danh sách, ở trạng thái nào cũng được, tới trước **giờ lễ**, kể cả khi
+  bảng phân công đã chốt (chốt 2026-12-03).
 - Ca viên chỉ xem được bài thuộc danh sách `Approved` của sự kiện `Published`; còn lại trả 404 như không tồn tại.
 - Kết quả sắp theo `skillName`.
 
@@ -1878,10 +1878,10 @@ Ca trưởng vẫn sửa được bằng `PUT /api/song-list-items/{id}/personne
 | POST | `/api/service-rosters/suggestions` | `{ "eventId": "guid" }` | 200 `RosterSuggestionResponse` | 400 `VALIDATION_FAILED` · 403 `CHOIR_NOT_LEAD` · 404 `LITURGICAL_EVENT_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_SONG_LIST_NOT_APPROVED`, `ROSTER_NO_PERSONNEL_REQUIREMENT`, `ROSTER_ALREADY_FINALIZED` |
 | GET | `/api/service-rosters?eventId=` | — | 200 `ServiceRosterDto` (assignment `Active` + shortage; `shortages` rỗng nếu sự kiện không còn song list đã duyệt) | 404 `LITURGICAL_EVENT_NOT_FOUND`, `ROSTER_NOT_FOUND` (chưa có roster — gọi `suggestions` hoặc thêm tay) |
 | GET | `/api/service-rosters/shortages?eventId=` | — | 200 `RosterShortageDto[]` (`[]` khi đủ người hoặc chưa có gì để phân công) | 404 `LITURGICAL_EVENT_NOT_FOUND` |
-| POST | `/api/service-rosters/assignments` | `{ "eventId", "songListItemId?", "skillId", "memberId", "note?" }` | 200 `RosterAssignmentDto` | 400 `VALIDATION_FAILED` · 403 `CHOIR_NOT_LEAD` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `PERSONNEL_REQUIREMENT_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_ALREADY_FINALIZED`, `ROSTER_SONG_LIST_NOT_APPROVED`, `ROSTER_ASSIGNMENT_DUPLICATE`, `MEMBER_NOT_ACTIVE`, `ROSTER_ASSIGNMENT_MEMBER_NOT_CONFIRMED`, `ROSTER_MEMBER_TIME_CONFLICT` |
+| POST | `/api/service-rosters/assignments` | `{ "eventId", "songListItemId?", "skillId", "memberId", "note?" }` | 200 `RosterAssignmentDto` | 400 `VALIDATION_FAILED` · 403 `CHOIR_NOT_LEAD` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `PERSONNEL_REQUIREMENT_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_SONG_LIST_NOT_APPROVED`, `ROSTER_ASSIGNMENT_DUPLICATE`, `MEMBER_NOT_ACTIVE`, `ROSTER_ASSIGNMENT_MEMBER_NOT_CONFIRMED`, `ROSTER_MEMBER_TIME_CONFLICT` |
 | POST | `/api/service-rosters/assignments/{id}/replacement` | `{ "memberId", "note?" }` | 200 `RosterAssignmentDto` (dòng mới) | 400 `VALIDATION_FAILED` · 403 `CHOIR_NOT_LEAD` · 404 `ROSTER_ASSIGNMENT_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_ASSIGNMENT_DUPLICATE`, `MEMBER_NOT_ACTIVE`, `ROSTER_ASSIGNMENT_MEMBER_NOT_CONFIRMED`, `ROSTER_MEMBER_TIME_CONFLICT` |
-| PUT | `/api/service-rosters/assignments/{id}/note` | `{ "note" }` | 200 `RosterAssignmentDto` | 400 `VALIDATION_FAILED` · 403 `CHOIR_NOT_LEAD` · 404 `ROSTER_ASSIGNMENT_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_ALREADY_FINALIZED` |
-| DELETE | `/api/service-rosters/assignments/{id}` | — | 204 | 403 `CHOIR_NOT_LEAD` · 404 `ROSTER_ASSIGNMENT_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_ALREADY_FINALIZED` |
+| PUT | `/api/service-rosters/assignments/{id}/note` | `{ "note" }` | 200 `RosterAssignmentDto` | 400 `VALIDATION_FAILED` · 403 `CHOIR_NOT_LEAD` · 404 `ROSTER_ASSIGNMENT_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED` |
+| DELETE | `/api/service-rosters/assignments/{id}` | — | 204 | 403 `CHOIR_NOT_LEAD` · 404 `ROSTER_ASSIGNMENT_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED` |
 | POST | `/api/service-rosters/{id}/finalization` | — | 200 `ServiceRosterDto` | 403 `CHOIR_NOT_LEAD` · 404 `ROSTER_NOT_FOUND`, `MEMBER_NOT_FOUND` (ca viên đã rời mọi ca đoàn phục vụ sự kiện) · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_ALREADY_FINALIZED`, `ROSTER_SONG_LIST_NOT_APPROVED`, `MEMBER_NOT_ACTIVE`, `ROSTER_ASSIGNMENT_MEMBER_SKILL_NOT_APPROVED`, `ROSTER_ASSIGNMENT_MEMBER_NOT_CONFIRMED` |
 | POST | `/api/service-rosters/{id}/reopen` — đưa bảng đã chốt (toàn bộ hoặc chỉ vai cả buổi lễ) về `Draft`, gỡ cả hai lớp chốt; ca viên đã được báo phân công nhận thông báo "đang được điều chỉnh". Sửa xong thì chốt lại và gửi `notifications` (mặc định chỉ báo người chưa được báo) | — | 204 | 403 `CHOIR_NOT_LEAD` · 404 `ROSTER_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_NOT_FINALIZED` |
 | POST | `/api/service-rosters/{id}/notifications` | `{ "memberIds": ["guid"] }` | 204 | 400 `VALIDATION_FAILED` · 403 `CHOIR_NOT_LEAD` · 404 `ROSTER_NOT_FOUND`, `ROSTER_ASSIGNMENT_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_NOT_FINALIZED` |
@@ -1918,11 +1918,11 @@ mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay tr�
 | Method | Role | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | GET | `ParishPriest`, `ChoirDirector` | — | 200 `EventPersonnelRequirementDto[]` | 404 `LITURGICAL_EVENT_NOT_FOUND` |
-| PUT | `ChoirDirector` (ca đoàn phụ trách) | `{ "requirements": [{ "skillId", "requiredCount" }] }` | 200 `EventPersonnelRequirementDto[]` | 400 `VALIDATION_FAILED` (`PERSONNEL_REQUIREMENT_DUPLICATE`, `PERSONNEL_REQUIRED_COUNT_INVALID`) · 403 `CHOIR_NOT_LEAD` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE`, `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `ROSTER_ALREADY_FINALIZED`, `PERSONNEL_REQUIREMENT_IN_USE` |
+| PUT | `ChoirDirector` (ca đoàn phụ trách) | `{ "requirements": [{ "skillId", "requiredCount" }] }` | 200 `EventPersonnelRequirementDto[]` | 400 `VALIDATION_FAILED` (`PERSONNEL_REQUIREMENT_DUPLICATE`, `PERSONNEL_REQUIRED_COUNT_INVALID`) · 403 `CHOIR_NOT_LEAD` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE`, `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `PERSONNEL_REQUIREMENT_IN_USE` |
 
 `EventPersonnelRequirementDto` = `{ "skillId", "skillName", "skillCategoryId", "requiredCount" }`, sắp theo tên kỹ năng.
 `PUT` thay cả bộ; `requiredCount` 1–50. Bỏ một kỹ năng đang có người được gán → 409 `PERSONNEL_REQUIREMENT_IN_USE`
-(gỡ dòng phân công trước). Đã chốt sớm vai cả buổi lễ hoặc chốt toàn bộ → 409 `ROSTER_ALREADY_FINALIZED`.
+(gỡ dòng phân công trước). Sửa được tới trước **giờ lễ**, kể cả khi đã chốt (chốt 2026-12-03).
 
 ### Chốt sớm vai cả buổi lễ — `POST /api/service-rosters/{id}/whole-service-finalization`
 
@@ -1932,11 +1932,10 @@ mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay tr�
 
 - Dùng khi cần hẹn organist / người bắt nhịp sớm, trước khi danh sách bài được duyệt. Chỉ kiểm các dòng cả buổi lễ
   (như `finalization`); dòng theo bài không bị đụng.
-- Sau khi chốt sớm: dòng cả buổi lễ không thêm / xoá / sửa ghi chú được, yêu cầu cả buổi lễ không sửa được
-  (409 `ROSTER_ALREADY_FINALIZED`); `suggestions` giữ nguyên các dòng đó. **Vẫn thay người được**
-  (`.../replacement`) khi organist báo bận: dòng mới chưa `notifiedAt`, gửi `notifications` cho người mới.
-- `replacement` thay người được cả khi đã **chốt toàn bộ** (ca viên báo vắng sau khi chốt); chỉ chặn khi sự kiện đã
-  huỷ / đã qua. Thêm, xoá, sửa ghi chú dòng vẫn bị khoá.
+- Sau khi chốt (sớm hoặc toàn bộ) vẫn thêm / thay / xoá / sửa ghi chú dòng và sửa yêu cầu nhân sự được tới trước **giờ lễ**
+  (chốt 2026-12-03); trạng thái chốt giữ nguyên. Dòng mới chưa `notifiedAt`: gửi `notifications` cho người mới.
+- Chốt sớm: `suggestions` giữ nguyên các dòng cả buổi lễ. Chốt toàn bộ: `suggestions` trả 409 `ROSTER_ALREADY_FINALIZED`,
+  muốn gợi ý lại thì `reopen`.
 - `notifications` gửi được ngay, nhưng **chỉ** các dòng cả buổi lễ; chốt toàn bộ xong thì gửi được mọi dòng.
   Trước cả hai bước chốt vẫn là 409 `ROSTER_NOT_FINALIZED`.
 
@@ -2015,12 +2014,15 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
   Gợi ý lại sau đó không gợi ý lại người đã bị thay ở vị trí ấy.
 - Xoá: xoá hẳn dòng phân công.
 - `{id}` phải là dòng còn hiệu lực; dòng đã bị thay hoặc không tồn tại → 404 `ROSTER_ASSIGNMENT_NOT_FOUND`.
-- Sự kiện đã huỷ / đã qua, hoặc bảng đã chốt → 409, không sửa được nữa.
+- Sửa được tới trước **giờ lễ**, kể cả khi bảng đã chốt (bảng vẫn `Finalized`). Sự kiện đã huỷ → 409
+  `LITURGICAL_EVENT_CANCELLED`; đã tới giờ lễ → 409 `LITURGICAL_EVENT_ALREADY_PASSED`. Mốc giờ lễ cũng áp cho `suggestions`
+  và `reopen`; riêng hai API chốt và `notifications` dùng được tới hết **ngày** lễ.
+- Thay / xoá dòng đã `notifiedAt`: người mất dòng tự động nhận thông báo `AssignmentNotice` "Thay đổi phân công phục vụ".
 
 **Chốt phân công (`finalization`, UC-26)**
 
-- Danh sách bài hát của sự kiện phải đã duyệt. Chốt xong thì không gợi ý / thêm / thay / xoá dòng, và không
-  sửa nhân sự cần cho bài được nữa. Chưa có API bỏ chốt.
+- Danh sách bài hát của sự kiện phải đã duyệt. Chốt xong thì không gợi ý lại được (cần `reopen`);
+  sửa tay và sửa nhân sự cần cho bài vẫn được tới trước giờ lễ.
 - **Còn thiếu người vẫn chốt được**: các cặp còn thiếu trả trong `shortages`.
 - Kiểm lại từng dòng còn hiệu lực: ca viên phải còn **đang hoạt động**, còn skill **đã duyệt** (chỉ dòng `source = Suggested`)
   và vẫn **xác nhận tham gia**. Dòng nào hỏng → 409 với mã tương ứng và `details.assignmentId` = id dòng đó (cũng có trong `message`); bảng **không** bị chốt.

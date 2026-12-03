@@ -35,7 +35,7 @@ public class SongPersonnelRequirementServiceTests
         SongListStatus listStatus = SongListStatus.Draft, EventStatus eventStatus = EventStatus.Draft,
         RosterStatus? rosterStatus = null, bool isLatest = true)
     {
-        var liturgicalEvent = new LiturgicalEvent { Id = Guid.NewGuid(), Status = eventStatus, EventDate = VietnamTime.Today };
+        var liturgicalEvent = new LiturgicalEvent { Id = Guid.NewGuid(), Status = eventStatus, EventDate = VietnamTime.Today.AddDays(1) };
         if (rosterStatus is { } status) liturgicalEvent.ServiceRoster = new ServiceRoster { Status = status };
 
         var songList = new SongList { Id = Guid.NewGuid(), EventId = liturgicalEvent.Id, Version = 1, Status = listStatus, LiturgicalEvent = liturgicalEvent };
@@ -114,13 +114,14 @@ public class SongPersonnelRequirementServiceTests
     }
 
     [Fact]
-    public async Task Update_RosterFinalized_ReturnsRosterAlreadyFinalized_Async()
+    public async Task Update_RosterFinalized_IsAllowed_Async()
     {
         var item = StubItem(rosterStatus: RosterStatus.Finalized);
 
         var result = await _sut.UpdateAsync(item.Id, Request((_soprano.Id, 1)), _ct);
 
-        Assert.Equal(ErrorCodes.RosterAlreadyFinalized, result.Code);
+        Assert.True(result.IsSuccess);
+        Assert.Single(item.PersonnelRequirements);
     }
 
     [Fact]

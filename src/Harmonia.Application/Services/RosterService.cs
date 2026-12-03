@@ -170,7 +170,7 @@ public class RosterService(
         if (await choirScope.CheckCanLeadEventAsync(roster.EventId, ErrorCodes.RosterNotFound, cancellationToken)
             is { } scopeError)
             return Result<ServiceRosterDto>.Failure(scopeError);
-        if (RosterNotEditableCode(roster) is { } rosterError) return Result<ServiceRosterDto>.Failure(rosterError);
+        if (NotFinalizableCode(roster) is { } rosterError) return Result<ServiceRosterDto>.Failure(rosterError);
 
         var songList = await rosterRepository.GetApprovedSongListAsync(roster.EventId, cancellationToken);
         if (songList is null) return Result<ServiceRosterDto>.Failure(ErrorCodes.RosterSongListNotApproved);
@@ -200,7 +200,7 @@ public class RosterService(
         if (await choirScope.CheckCanLeadEventAsync(roster.EventId, ErrorCodes.RosterNotFound, cancellationToken)
             is { } scopeError)
             return Result<ServiceRosterDto>.Failure(scopeError);
-        if (RosterNotEditableCode(roster) is { } rosterError) return Result<ServiceRosterDto>.Failure(rosterError);
+        if (NotFinalizableCode(roster) is { } rosterError) return Result<ServiceRosterDto>.Failure(rosterError);
         if (roster.WholeServiceFinalizedAt is not null) return Result<ServiceRosterDto>.Failure(ErrorCodes.RosterAlreadyFinalized);
         if (roster.LiturgicalEvent.PersonnelRequirements.Count == 0)
             return Result<ServiceRosterDto>.Failure(ErrorCodes.RosterNoPersonnelRequirement);
@@ -298,7 +298,7 @@ public class RosterService(
         if (await choirScope.CheckCanLeadEventAsync(roster.EventId, ErrorCodes.RosterNotFound, cancellationToken)
             is { } scopeError)
             return Result.Failure(scopeError);
-        if (EventNotEditableCode(roster.LiturgicalEvent) is { } eventError) return Result.Failure(eventError);
+        if (EventDayOverCode(roster.LiturgicalEvent) is { } eventError) return Result.Failure(eventError);
         if (roster.Status != RosterStatus.Finalized && roster.WholeServiceFinalizedAt is null)
             return Result.Failure(ErrorCodes.RosterNotFinalized);
 
@@ -394,10 +394,6 @@ public class RosterService(
         if (EventNotEditableCode(liturgicalEvent) is { } eventError) return Result<RosterAssignmentDto>.Failure(eventError);
 
         var roster = liturgicalEvent.ServiceRoster;
-        if (roster is { Status: RosterStatus.Finalized }) return Result<RosterAssignmentDto>.Failure(ErrorCodes.RosterAlreadyFinalized);
-        if (request.SongListItemId is null && roster?.WholeServiceFinalizedAt is not null)
-            return Result<RosterAssignmentDto>.Failure(ErrorCodes.RosterAlreadyFinalized);
-
         if (request.SongListItemId is null)
         {
             if (liturgicalEvent.PersonnelRequirements.All(r => r.SkillId != request.SkillId))
@@ -439,20 +435,20 @@ public class RosterService(
         if (await choirScope.CheckCanLeadEventAsync(roster.EventId, ErrorCodes.RosterAssignmentNotFound, cancellationToken)
             is { } scopeError)
             return Result<RosterAssignmentDto>.Failure(scopeError);
-        // A finalized roster or locked whole-service line can still change hands (a member drops out after finalizing);
-        // the new member is told separately.
         if (EventNotEditableCode(roster.LiturgicalEvent) is { } eventError) return Result<RosterAssignmentDto>.Failure(eventError);
 
         var memberError = await MemberNotAssignableCodeAsync(
             roster, roster.LiturgicalEvent, old.SongListItemId, old.SkillId, request.MemberId, cancellationToken);
         if (memberError is not null) return Result<RosterAssignmentDto>.Failure(memberError);
 
+        var notice = await BuildDroppedLineNoticeAsync(roster, old, cancellationToken);
         var replacement = NewManualAssignment(roster.Id, old.SongListItemId, old.SkillId, request.MemberId);
         replacement.Note = request.Note is null ? old.Note : NormalizeNote(request.Note);
         roster.Assignments.Add(replacement);
         old.Status = RosterAssignmentStatus.Replaced;
         old.ReplacedByAssignmentId = replacement.Id;
         await rosterRepository.SaveChangesAsync(cancellationToken);
+        if (notice is not null) await notificationService.SendAsync(notice, cancellationToken);
 
         return Result<RosterAssignmentDto>.Success(
             await GetAssignmentDtoAsync(roster.LiturgicalEvent, roster.Id, replacement.Id, cancellationToken));
@@ -466,11 +462,13 @@ public class RosterService(
         if (await choirScope.CheckCanLeadEventAsync(roster.EventId, ErrorCodes.RosterAssignmentNotFound, cancellationToken)
             is { } scopeError)
             return Result.Failure(scopeError);
-        if (LineNotEditableCode(roster, assignment) is { } rosterError) return Result.Failure(rosterError);
+        if (EventNotEditableCode(roster.LiturgicalEvent) is { } eventError) return Result.Failure(eventError);
 
+        var notice = await BuildDroppedLineNoticeAsync(roster, assignment, cancellationToken);
         // A line it replaced keeps its Replaced status; the FK clears its ReplacedByAssignmentId.
         roster.Assignments.Remove(assignment);
         await rosterRepository.SaveChangesAsync(cancellationToken);
+        if (notice is not null) await notificationService.SendAsync(notice, cancellationToken);
         return Result.Success();
     }
 
@@ -483,7 +481,7 @@ public class RosterService(
         if (await choirScope.CheckCanLeadEventAsync(roster.EventId, ErrorCodes.RosterAssignmentNotFound, cancellationToken)
             is { } scopeError)
             return Result<RosterAssignmentDto>.Failure(scopeError);
-        if (LineNotEditableCode(roster, assignment) is { } rosterError) return Result<RosterAssignmentDto>.Failure(rosterError);
+        if (EventNotEditableCode(roster.LiturgicalEvent) is { } eventError) return Result<RosterAssignmentDto>.Failure(eventError);
 
         assignment.Note = NormalizeNote(request.Note);
         await rosterRepository.SaveChangesAsync(cancellationToken);
@@ -491,24 +489,55 @@ public class RosterService(
             await GetAssignmentDtoAsync(roster.LiturgicalEvent, roster.Id, assignment.Id, cancellationToken));
     }
 
+    /// <summary>
+    /// Notice for the member losing the line, or null when they were never told of it. Build it before changing
+    /// the line: the names come from the roster's Active lines.
+    /// </summary>
+    private async Task<SendNotificationRequest?> BuildDroppedLineNoticeAsync(
+        ServiceRoster roster, RosterAssignment dropped, CancellationToken cancellationToken)
+    {
+        if (dropped.NotifiedAt is null) return null;
+
+        var line = (await rosterRepository.GetAssignmentsAsync(roster.Id, cancellationToken)).FirstOrDefault(x => x.Id == dropped.Id);
+        if (line is null) return null;
+
+        var liturgicalEvent = roster.LiturgicalEvent;
+        return new SendNotificationRequest(
+            NotificationType.AssignmentNotice,
+            "Thay đổi phân công phục vụ",
+            $"Bạn không còn được phân công {DescribeLine(line)} tại {liturgicalEvent.Title ?? "sự kiện"} ngày "
+                + $"{liturgicalEvent.EventDate:dd/MM/yyyy} lúc {liturgicalEvent.Time:HH:mm}.",
+            [line.Member.UserId],
+            nameof(LiturgicalEvent),
+            roster.EventId);
+    }
+
     private static string? NormalizeNote(string? note) => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
 
-    /// <summary>Error code when the event's roster can no longer change, or null when it can.</summary>
+    /// <summary>Error code when the event's roster can no longer change (cancelled, or the service has started), or null when it can.</summary>
     private static string? EventNotEditableCode(LiturgicalEvent liturgicalEvent)
+    {
+        if (liturgicalEvent.Status == EventStatus.Cancelled) return ErrorCodes.LiturgicalEventCancelled;
+
+        return liturgicalEvent.EventDate.ToDateTime(liturgicalEvent.Time) <= VietnamTime.Now
+            ? ErrorCodes.LiturgicalEventAlreadyPassed
+            : null;
+    }
+
+    /// <summary>
+    /// Finalizing and notifying stay open until the end of the event's day: service history and reports count only
+    /// finalized rosters, so a director who forgot before the service can still finalize.
+    /// </summary>
+    private static string? EventDayOverCode(LiturgicalEvent liturgicalEvent)
     {
         if (liturgicalEvent.Status == EventStatus.Cancelled) return ErrorCodes.LiturgicalEventCancelled;
 
         return liturgicalEvent.EventDate < VietnamTime.Today ? ErrorCodes.LiturgicalEventAlreadyPassed : null;
     }
 
-    private static string? RosterNotEditableCode(ServiceRoster roster) =>
-        EventNotEditableCode(roster.LiturgicalEvent)
+    private static string? NotFinalizableCode(ServiceRoster roster) =>
+        EventDayOverCode(roster.LiturgicalEvent)
         ?? (roster.Status == RosterStatus.Finalized ? ErrorCodes.RosterAlreadyFinalized : null);
-
-    /// <summary>Like <see cref="RosterNotEditableCode"/>, and a whole-service line is also locked once those lines were finalized early.</summary>
-    private static string? LineNotEditableCode(ServiceRoster roster, RosterAssignment line) =>
-        RosterNotEditableCode(roster)
-        ?? (line.SongListItemId is null && roster.WholeServiceFinalizedAt is not null ? ErrorCodes.RosterAlreadyFinalized : null);
 
     /// <summary>
     /// Error code when the member cannot take the song / skill: already holds it on the roster (also when one line is

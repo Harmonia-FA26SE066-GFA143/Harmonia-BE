@@ -82,7 +82,7 @@ Phương án A (đã chốt 2026-09-21): entity ném, Service **không** bắt,
 |---|---|---|---|
 | `EventParticipationAlreadyRespondedException` | Phản hồi khi `Status ≠ Invited` | `EVENT_PARTICIPATION_ALREADY_RESPONDED` | 409 |
 | `EventParticipationClosedException` | Phản hồi sau giờ sự kiện | `EVENT_PARTICIPATION_CLOSED` | 409 |
-| `RosterAlreadyFinalizedException` | Sửa/thêm assignment hoặc sinh lại gợi ý khi `Finalized` | `ROSTER_ALREADY_FINALIZED` | 409 |
+| `RosterAlreadyFinalizedException` | Sinh lại gợi ý hoặc chốt lại khi `Finalized` | `ROSTER_ALREADY_FINALIZED` | 409 |
 | `RosterAssignmentDuplicateException` | Cùng ca viên + skill + item bị phân công hai lần trong roster | `ROSTER_ASSIGNMENT_DUPLICATE` | 409 |
 | `PersonnelRequiredCountInvalidException` | `RequiredCount <= 0` | `PERSONNEL_REQUIRED_COUNT_INVALID` | 400 |
 

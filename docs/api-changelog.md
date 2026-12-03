@@ -25,9 +25,16 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 - **[Phá vỡ]** `PUT api/song-list-items/{id}/personnel-requirements`: sự kiện đã huỷ / đã qua ngày → 409
   `LITURGICAL_EVENT_CANCELLED` / `LITURGICAL_EVENT_ALREADY_PASSED`. `GET` cùng đường dẫn: ca trưởng ngoài phạm vi sự kiện
   → 404 `SONG_LIST_ITEM_NOT_FOUND`.
+- **[Phá vỡ]** Sửa phân công (`suggestions`, thêm / thay / xoá / ghi chú dòng, `reopen`) và `PUT .../personnel-requirements`
+  (theo bài, cả buổi lễ) khoá từ **giờ lễ** với 409 `LITURGICAL_EVENT_ALREADY_PASSED` (trước đây tới hết ngày lễ). Hai API
+  chốt và `notifications` vẫn dùng được tới hết ngày lễ.
 
 ### Không phá vỡ
 
+- Bảng phân công **đã chốt** vẫn thêm / xoá / sửa ghi chú dòng và sửa yêu cầu nhân sự được tới trước giờ lễ, không còn 409
+  `ROSTER_ALREADY_FINALIZED`; bảng giữ `Finalized`. Web ca trưởng bật lại các nút này khi `status = Finalized`, sửa xong gọi
+  `notifications` để báo người mới. `suggestions` vẫn bị chặn khi đã chốt.
+- Thay / xoá dòng đã `notifiedAt`: người mất dòng nhận thông báo `AssignmentNotice` "Thay đổi phân công phục vụ".
 - `GET api/liturgical-events` thêm `canLead`: người gọi là ca trưởng (hoặc ca trưởng thay thế) phụ trách sự kiện. Role khác
   luôn `false`. Không xét trạng thái hay ngày lễ; FE tự kết hợp.
 - `PATCH api/liturgical-events/{id}/cancel`: giữ lại buổi tập đã có điểm danh hoặc bản thu dù chưa bắt đầu.

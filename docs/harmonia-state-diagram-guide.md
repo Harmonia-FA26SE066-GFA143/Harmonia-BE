@@ -174,20 +174,23 @@ stateDiagram-v2
     Draft --> Finalized : finalize [mọi phân công còn hợp lệ]
     Suggested --> Finalized : finalize [mọi phân công còn hợp lệ]
     Finalized --> Finalized : sendNotifications / báo ca viên được phân công
+    Finalized --> Finalized : add / replace / remove assignment [trước giờ lễ]
+    Finalized --> Draft : reopen [trước giờ lễ]
     Finalized --> [*]
 
     note right of Draft
-        Mọi thao tác cần: sự kiện chưa Cancelled, ngày lễ chưa qua,
+        Mọi thao tác cần: sự kiện chưa Cancelled, chưa tới giờ lễ
+        (finalize, sendNotifications: chưa qua ngày lễ),
         có SongList Approved. Chỉ ChoirDirector.
     end note
-    note right of Finalized : Không mở lại được. RosterAssignment bị thay: Active → Replaced
+    note right of Finalized : RosterAssignment bị thay: Active → Replaced
 ```
 
 | Từ chối | Mã lỗi |
 |---|---|
 | sự kiện Cancelled / đã qua | `LITURGICAL_EVENT_CANCELLED` / `LITURGICAL_EVENT_ALREADY_PASSED` |
 | chưa có SongList Approved | `ROSTER_SONG_LIST_NOT_APPROVED` |
-| suggest / sửa phân công khi đã Finalized | `ROSTER_ALREADY_FINALIZED` |
+| suggest / finalize khi đã Finalized | `ROSTER_ALREADY_FINALIZED` |
 | sendNotifications khi chưa Finalized | `ROSTER_NOT_FINALIZED` |
 
 ### 5.4 `MemberSkill` — `MemberSkillService`

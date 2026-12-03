@@ -34,34 +34,35 @@ public interface IRosterService
     /// Manually assigns a member to a song / skill requirement of the event's approved song list (UC-25b / FE-38).
     /// The member needs a Confirmed or Unsure participation but not the approved skill (the line is then flagged through
     /// HasApprovedSkill); the requirement's count may be exceeded.
-    /// Creates a Draft roster when the event has none yet.
+    /// Creates a Draft roster when the event has none yet. Like every manual edit, allowed on a finalized roster (which
+    /// stays Finalized) until the service starts.
     /// </summary>
     Task<Result<RosterAssignmentDto>> AddAssignmentAsync(CreateRosterAssignmentRequest request, CancellationToken cancellationToken);
 
     /// <summary>
     /// Replaces the member of an Active assignment (UC-25b / FE-38): the old line is kept as Replaced and linked
-    /// to a new Manual line for the same song and skill. Returns the new line.
+    /// to a new Manual line for the same song and skill. A member already notified of the old line is told they lost it.
+    /// Returns the new line.
     /// </summary>
     Task<Result<RosterAssignmentDto>> ReplaceAssignmentAsync(
         Guid assignmentId, ReplaceRosterAssignmentRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Deletes an Active assignment from a roster that is not finalized (UC-25b / FE-38).</summary>
+    /// <summary>Deletes an Active assignment (UC-25b / FE-38); a member already notified of it is told they lost it.</summary>
     Task<Result> RemoveAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Locks the whole-service lines (organist, conductor) before the song list is ready, so they can be notified early.
-    /// Every such line must still be eligible, as in finalization. Afterwards those lines and the event's whole-service
-    /// requirements can no longer change (except replacing a member who drops out), and suggestions leave them alone;
-    /// song lines stay open.
+    /// Every such line must still be eligible, as in finalization. Afterwards suggestions leave those lines
+    /// alone; the director can still edit them by hand until the service starts.
     /// </summary>
     Task<Result<ServiceRosterDto>> FinalizeWholeServiceAsync(Guid rosterId, CancellationToken cancellationToken);
 
-    /// <summary>Sets the role note of an Active assignment ("Narrator", "verse 2"); blank clears it. Not once finalized.</summary>
+    /// <summary>Sets the role note of an Active assignment ("Narrator", "verse 2"); blank clears it.</summary>
     Task<Result<RosterAssignmentDto>> UpdateNoteAsync(
         Guid assignmentId, UpdateRosterAssignmentNoteRequest request, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Locks the roster once the event's song list is approved (UC-26 / FE-39). Every Active assignment must still
+    /// Finalizes the roster, which stops suggestions but not manual edits, once the event's song list is approved (UC-26 / FE-39). Every Active assignment must still
     /// hold an Active member with the approved skill and a confirmed participation; shortages do not block and come
     /// back in the result.
     /// </summary>

@@ -58,19 +58,19 @@ public class ServiceRostersController(IRosterService rosterService) : ApiControl
         Guid id, [FromBody] UpdateRosterAssignmentNoteRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await rosterService.UpdateNoteAsync(id, request, cancellationToken));
 
-    /// <summary>Locks only the whole-service lines (organist, conductor) so they can be notified before the song list is ready.</summary>
+    /// <summary>Finalizes only the whole-service lines (organist, conductor) so they can be notified before the song list is ready.</summary>
     [HttpPost("{id:guid}/whole-service-finalization")]
     [ProducesResponseType<ServiceRosterDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> FinalizeWholeServiceAsync(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await rosterService.FinalizeWholeServiceAsync(id, cancellationToken));
 
-    /// <summary>Locks the roster after the song list is approved; shortages do not block (UC-26 / FE-39).</summary>
+    /// <summary>Finalizes the roster after the song list is approved; shortages do not block, manual edits stay open until the service starts (UC-26 / FE-39).</summary>
     [HttpPost("{id:guid}/finalization")]
     [ProducesResponseType<ServiceRosterDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> FinalizeAsync(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await rosterService.FinalizeAsync(id, cancellationToken));
 
-    /// <summary>Takes a finalized roster back to Draft so the lead director can change it (B58).</summary>
+    /// <summary>Takes a finalized roster back to Draft, e.g. to run suggestions again (B58).</summary>
     [HttpPost("{id:guid}/reopen")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> ReopenAsync(Guid id, CancellationToken cancellationToken) =>

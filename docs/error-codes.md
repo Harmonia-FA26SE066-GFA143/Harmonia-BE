@@ -260,7 +260,7 @@ một quyết định; đã quyết thì `Status` không còn `Submitted`).
 |---|---|---|
 | `ROSTER_NOT_FOUND` | 404 | Không tìm thấy bảng phân công |
 | `ROSTER_ALREADY_EXISTS` | 409 | Sự kiện này đã có bảng phân công |
-| `ROSTER_ALREADY_FINALIZED` | 409 | Bảng phân công đã chốt, không thể sửa |
+| `ROSTER_ALREADY_FINALIZED` | 409 | Bảng phân công đã chốt |
 | `ROSTER_NOT_FINALIZED` | 409 | Bảng phân công chưa chốt, chưa thể gửi thông báo |
 | `ROSTER_SONG_LIST_NOT_APPROVED` | 409 | Phải duyệt danh sách bài hát trước khi chốt phân công |
 | `ROSTER_NO_PERSONNEL_REQUIREMENT` | 409 | Chưa khai báo nhân sự cần cho các bài hát |
@@ -496,3 +496,5 @@ xem — trả 404, để không lộ sự tồn tại của bản ghi.
 - 2026-11-18: thêm `CHOIR_JOIN_REQUEST_NOT_FOUND`, `_ALREADY_PENDING`, `_NOT_PENDING`, `_ALREADY_MEMBER`,
   `_REJECT_REASON_REQUIRED` cho `api/choir-join-requests` (D9). `POST /api/choirs/{id}/members` do ca trưởng gọi còn trả
   `CHOIR_JOIN_REQUEST_ALREADY_PENDING` khi ca viên đã tự xin vào chính ca đoàn đó.
+- 2026-12-03: `ROSTER_ALREADY_FINALIZED` chỉ còn trả khi gợi ý lại hoặc chốt lại bảng đã chốt; sửa tay dòng phân công và yêu cầu
+  nhân sự không còn trả mã này, khoá từ giờ lễ bằng `LITURGICAL_EVENT_ALREADY_PASSED`. Bản dịch bỏ phần "không thể sửa".

@@ -34,10 +34,8 @@ public class EventPersonnelRequirementService(
 
         if (liturgicalEvent.Status == EventStatus.Cancelled)
             return Result<List<EventPersonnelRequirementDto>>.Failure(ErrorCodes.LiturgicalEventCancelled);
-        if (liturgicalEvent.EventDate < VietnamTime.Today)
+        if (liturgicalEvent.EventDate.ToDateTime(liturgicalEvent.Time) <= VietnamTime.Now)
             return Result<List<EventPersonnelRequirementDto>>.Failure(ErrorCodes.LiturgicalEventAlreadyPassed);
-        if (liturgicalEvent.ServiceRoster is { Status: RosterStatus.Finalized } or { WholeServiceFinalizedAt: not null })
-            return Result<List<EventPersonnelRequirementDto>>.Failure(ErrorCodes.RosterAlreadyFinalized);
 
         var skillIds = request.Requirements.Select(x => x.SkillId).ToList();
         var skills = skillIds.Count == 0

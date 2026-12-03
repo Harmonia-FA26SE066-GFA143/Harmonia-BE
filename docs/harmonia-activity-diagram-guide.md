@@ -235,6 +235,7 @@ flowchart TD
 
 Ứng viên hợp lệ: `MemberProfile` Active, có `MemberSkill` Approved đúng kỹ năng,
 `EventParticipation` Confirmed. Phân công thêm tay được giữ lại khi xin gợi ý lần nữa.
+Đã chốt thì vẫn thêm / thay / gỡ phân công được tới trước giờ lễ; chỉ xin gợi ý lại là bị chặn.
 
 ### 4.4 Nộp và chấm bài tập — UC-09, UC-10, UC-29
 

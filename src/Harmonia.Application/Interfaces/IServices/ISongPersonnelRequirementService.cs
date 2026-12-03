@@ -14,7 +14,7 @@ public interface ISongPersonnelRequirementService
 
     /// <summary>
     /// Replaces the item's whole requirement set. Only the latest song list version is editable, and not
-    /// once the event's roster is finalized. Only newly added skills must be active.
+    /// once the event is cancelled or has started; a finalized roster does not block it. Only newly added skills must be active.
     /// </summary>
     Task<Result<List<SongPersonnelRequirementDto>>> UpdateAsync(
         Guid songListItemId, UpdateSongPersonnelRequirementsRequest request, CancellationToken cancellationToken);
