@@ -114,6 +114,7 @@ public sealed class ChoirScopeTests : IDisposable
         Assert.Null(await scope.GetDirectedChoirIdsAsync(_ct));
         Assert.True(await scope.CanManageChoirAsync(_theirs.Id, _ct));
         Assert.True(await scope.CanLeadEventAsync(eventId, _ct));
+        Assert.Empty(await scope.GetLedEventIdsAsync([eventId], _ct));
     }
 
     [Fact]
@@ -151,6 +152,9 @@ public sealed class ChoirScopeTests : IDisposable
         Assert.Equal(ErrorCodes.ChoirNotLead, await scope.CheckCanLeadEventAsync(noChoir, "HIDDEN", _ct));
         Assert.True(await scope.CanViewEventAsync(noChoir, _ct));
         Assert.Null(await scope.CheckCanLeadEventAsync(noLeadMarked, "HIDDEN", _ct));
+        Assert.Equivalent(
+            new[] { iLead, noLeadMarked },
+            await scope.GetLedEventIdsAsync([iLead, iServe, notMine, noChoir, noLeadMarked], _ct), strict: true);
         Assert.True(await scope.CanViewEventAsync(iServe, _ct));
         Assert.False(await scope.CanViewEventAsync(notMine, _ct));
         Assert.Equal(_mine.Id, await scope.GetLeadChoirIdAsync(iLead, _ct));
@@ -291,6 +295,7 @@ public sealed class ChoirScopeTests : IDisposable
             .SearchAsync(new SearchLiturgicalEventsRequest(), false, [_mine.Id], _meId, _ct);
 
         Assert.Null(await scope.CheckCanLeadEventAsync(standIn, "HIDDEN", _ct));
+        Assert.Equal([standIn], await scope.GetLedEventIdsAsync([standIn, notMine], _ct));
         Assert.Equal("HIDDEN", await scope.CheckCanLeadEventAsync(notMine, "HIDDEN", _ct));
         Assert.Contains(standIn, page.Items.Select(x => x.Id));
         Assert.DoesNotContain(notMine, page.Items.Select(x => x.Id));

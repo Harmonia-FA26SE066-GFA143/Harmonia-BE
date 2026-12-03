@@ -274,4 +274,24 @@ public sealed class AuditableEntityInterceptorTests : IDisposable
         Assert.Contains("a@test.com", log.OldValue);
         Assert.DoesNotContain("PasswordHash", log.OldValue);
     }
+
+    [Fact]
+    public async Task MassScheduleAndTranslation_AreLogged_TranslationOnlyWhenChanged_Async()
+    {
+        var location = new WorshipLocation { Id = Guid.NewGuid(), Name = "Main church" };
+        var massType = new MassType { Id = Guid.NewGuid(), Name = "Sunday Mass" };
+        var schedule = new MassSchedule { Id = Guid.NewGuid(), LocationId = location.Id, MassTypeId = massType.Id };
+        var translation = new LiturgicalNameTranslation { Id = Guid.NewGuid(), EnglishName = "audit-test", VietnameseName = "A" };
+        await using var context = _db.NewContext();
+        context.AddRange(location, massType, schedule, translation);
+        await context.SaveChangesAsync(_ct);
+        var afterCreate = await LogsForAsync(translation.Id, _ct);
+
+        translation.VietnameseName = "B";
+        await context.SaveChangesAsync(_ct);
+
+        Assert.Equal("Created", Assert.Single(await LogsForAsync(schedule.Id, _ct)).Action);
+        Assert.Empty(afterCreate);
+        Assert.Equal("Updated", Assert.Single(await LogsForAsync(translation.Id, _ct)).Action);
+    }
 }

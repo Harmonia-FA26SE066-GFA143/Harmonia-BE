@@ -224,8 +224,17 @@ public class UserService(
 			return Result.Failure(ErrorCodes.UserStillDirecting);
 
 		user.IsActive = false;
+		// Same as a director pausing the member. The choir is kept, and activating the account leaves the profile
+		// Inactive: only the director knows whether the member was already resting.
+		var profile = user.Role.Name == RoleNames.ChoirMember
+			? await memberProfileRepository.GetForRoleChangeAsync(id, ct)
+			: null;
+		if (profile is { Status: MemberStatus.Active }) profile.Status = MemberStatus.Inactive;
 		await userRepository.RevokeAllRefreshTokensAsync(id, ct);
 		await userRepository.SaveChangesAsync(ct);
+
+		if (profile is not null)
+			await choirService.DropMemberFromUpcomingEventsAsync(profile.Id, user.FullName, "bị vô hiệu hoá tài khoản", ct);
 		return Result.Success();
 	}
 

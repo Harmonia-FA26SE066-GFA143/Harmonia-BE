@@ -207,14 +207,21 @@ public class SongListServiceTests
     }
 
     [Fact]
-    public async Task GetPending_AsksForSubmittedLists_Async()
+    public async Task GetPending_ReturnsSubmittedListsOfOpenEventsOnly_Async()
     {
+        var open = Pending(EventStatus.Published, 3);
         _songLists.GetByStatusAsync(SongListStatus.Submitted, _ct)
-            .Returns([new SongList { Id = Guid.NewGuid(), Status = SongListStatus.Submitted }]);
+            .Returns([Pending(EventStatus.Cancelled, 3), open, Pending(EventStatus.Published, -1)]);
 
         var result = await _sut.GetPendingAsync(_ct);
 
-        Assert.Equal(SongListStatus.Submitted, Assert.Single(result.Value!).Status);
+        Assert.Equal(open.Id, Assert.Single(result.Value!).Id);
+
+        static SongList Pending(EventStatus status, int daysAhead) => new()
+        {
+            Id = Guid.NewGuid(), Status = SongListStatus.Submitted,
+            LiturgicalEvent = new LiturgicalEvent { Status = status, EventDate = VietnamTime.Today.AddDays(daysAhead) },
+        };
     }
 
     // ---- Create ----

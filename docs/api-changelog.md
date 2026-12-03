@@ -11,6 +11,32 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-12-03
+
+### Phá vỡ
+
+- **[Phá vỡ]** Tài khoản bị vô hiệu hoá (`PATCH api/users/{id}/deactivate`): access token bị từ chối ngay với 401
+  `AUTH_TOKEN_INVALID` (trước đây chạy tới khi hết hạn). Xử lý như khi đổi role: xoá phiên, về màn đăng nhập.
+- **[Phá vỡ]** Vô hiệu hoá tài khoản ca viên: hồ sơ `Active` chuyển sang `Inactive`, ca viên bị gỡ khỏi lời mời và phân
+  công sắp tới, ca trưởng phụ trách nhận thông báo. Ca đoàn giữ nguyên. Kích hoạt lại tài khoản **không** bật lại hồ sơ;
+  ca trưởng bật ở `PUT api/member-profiles/{id}`.
+- **[Phá vỡ]** `PUT api/liturgical-events/{id}` với sự kiện đã công bố: đã cử hành → 409 `LITURGICAL_EVENT_ALREADY_PASSED`;
+  bỏ mùa phụng vụ đang có → 400 `LITURGICAL_EVENT_SEASON_REQUIRED`. Bản nháp không đổi.
+- **[Phá vỡ]** `PUT api/song-list-items/{id}/personnel-requirements`: sự kiện đã huỷ / đã qua ngày → 409
+  `LITURGICAL_EVENT_CANCELLED` / `LITURGICAL_EVENT_ALREADY_PASSED`. `GET` cùng đường dẫn: ca trưởng ngoài phạm vi sự kiện
+  → 404 `SONG_LIST_ITEM_NOT_FOUND`.
+
+### Không phá vỡ
+
+- `GET api/liturgical-events` thêm `canLead`: người gọi là ca trưởng (hoặc ca trưởng thay thế) phụ trách sự kiện. Role khác
+  luôn `false`. Không xét trạng thái hay ngày lễ; FE tự kết hợp.
+- `PATCH api/liturgical-events/{id}/cancel`: giữ lại buổi tập đã có điểm danh hoặc bản thu dù chưa bắt đầu.
+- `GET api/song-lists/pending`: không còn danh sách của sự kiện đã huỷ hoặc đã bắt đầu.
+- `GET api/reports/export`: `choirId` ngoài phạm vi ca trưởng trả 404 `CHOIR_NOT_FOUND` (trước đây 500).
+- `PUT api/music-materials/{id}`: giữ nguyên kỹ năng đã ngừng dùng thì không còn lỗi `SKILL_INACTIVE`.
+- `POST` / `PUT api/users`: email quá 256 ký tự trả 400 `VALIDATION_FAILED` (trước đây 500).
+- `GET api/audit-logs` có thêm `entityType` = `MassSchedule`, `LiturgicalNameTranslation` (chỉ ghi khi sửa / xoá).
+
 ## 2026-12-02
 
 ### Phá vỡ

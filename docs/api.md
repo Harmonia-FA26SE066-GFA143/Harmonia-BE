@@ -62,7 +62,7 @@ thất bại vì một dòng không còn hợp lệ). Không có thì trường 
 
 | Trường hợp | HTTP | `code` |
 |---|---|---|
-| Thiếu / sai access token, hoặc role đã bị đổi sau khi phát token | 401 | `AUTH_TOKEN_INVALID` → về màn đăng nhập |
+| Thiếu / sai access token, hoặc sau khi phát token role đã bị đổi / tài khoản bị vô hiệu hoá | 401 | `AUTH_TOKEN_INVALID` → về màn đăng nhập |
 | Access token hết hạn | 401 | `AUTH_TOKEN_EXPIRED` → gọi refresh |
 | Sai role | 403 | *(body rỗng)* |
 | Chưa đổi mật khẩu lần đầu (tài khoản Admin vừa tạo) | 403 | `AUTH_PASSWORD_CHANGE_REQUIRED` → màn đổi mật khẩu |
@@ -168,7 +168,7 @@ Chỉ đăng nhập được nếu email Google đã có tài khoản — không
 
 Admin vô hiệu hoá tài khoản hoặc đổi role → mọi refresh token của user đó bị thu hồi. Lần refresh
 kế tiếp nhận `401 AUTH_REFRESH_TOKEN_REVOKED` (hoặc `403 AUTH_ACCOUNT_INACTIVE`), user phải đăng
-nhập lại. Đổi role (kể cả bổ nhiệm ca trưởng): access token đang cầm bị từ chối ngay với `401 AUTH_TOKEN_INVALID`.
+nhập lại. Đổi role (kể cả bổ nhiệm ca trưởng) hoặc vô hiệu hoá tài khoản: access token đang cầm bị từ chối ngay với `401 AUTH_TOKEN_INVALID`.
 Vô hiệu hoá tài khoản: access token đang cầm vẫn chạy tới khi hết hạn (tối đa `Jwt__ExpiryMinutes`).
 
 ### `POST /api/auth/logout` — đã đăng nhập
@@ -288,6 +288,8 @@ hiển thị email thay tên. `phone`, `saintName` (tên thánh), `gender` (`Mal
   (`ChoirJoinRequest`, mục 4f-1) và ca trưởng ca đoàn đó nhận `ChoirChanged` "Yêu cầu vào ca đoàn". Bỏ trống → ca viên
   chưa ở ca đoàn nào.
 - `deactivate` và đổi role thu hồi mọi phiên đăng nhập của user đó (xem refresh ở mục 2).
+- `deactivate` ca viên: hồ sơ `Active` → `Inactive`, gỡ khỏi lời mời và phân công sắp tới (báo ca trưởng phụ trách), vẫn giữ
+  ca đoàn. `activate` không bật lại hồ sơ; ca trưởng bật ở `PUT /api/member-profiles/{id}`.
 - Ca trưởng còn là `directorId` của một ca đoàn (kể cả ca đoàn đã tắt) hoặc là ca trưởng thay thế ở một sự kiện chưa
   qua, chưa huỷ → `deactivate` và đổi role khỏi `ChoirDirector` trả 409 `USER_STILL_DIRECTING`. Gán ca trưởng khác cho
   ca đoàn (`PUT /api/choirs/{id}`) và nhờ cha xứ đổi ca trưởng thay thế trước.
@@ -569,7 +571,7 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
 | GET | `/api/liturgical-events?fromDate=&toDate=&status=&pageNumber=&pageSize=` · `ParishPriest`, `ChoirDirector` | — | 200 `PagedList<LiturgicalEventListItemDto>` | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) |
 | GET | `/api/liturgical-events/{id}` · `ParishPriest`, `ChoirDirector` (ca trưởng: sự kiện `Published` / `Cancelled` của ca đoàn mình; nháp hoặc ngoài phạm vi → 404) | — | 200 `LiturgicalEventDto` | 404 `LITURGICAL_EVENT_NOT_FOUND` |
 | POST | `/api/liturgical-events` | `{ "eventDate", "time", "liturgicalSeasonId?", "massTypeId?", "ceremonyTypeId?", "categoryId?", "locationId", "title?", "specialRequirements?", "choirIds": ["guid"], "leadChoirId", "isPublished?" }` | 200 `LiturgicalEventDto` | 400 `VALIDATION_FAILED` (`LITURGICAL_EVENT_TYPE_REQUIRED`, `LITURGICAL_EVENT_CHOIR_REQUIRED`, `CHOIR_LEAD_INVALID`), `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON`, `LITURGICAL_EVENT_TYPE_REQUIRED`, `LITURGICAL_EVENT_SEASON_REQUIRED` (khi `isPublished`) · 404 `LOOKUP_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_ALREADY_PASSED` (khi `isPublished`), `LITURGICAL_EVENT_SLOT_TAKEN`, `LOOKUP_INACTIVE`, `CHOIR_INACTIVE` |
-| PUT | `/api/liturgical-events/{id}` | như `POST`, trừ `choirIds`, `leadChoirId` (sửa qua `PUT .../choirs`) | 200 `LiturgicalEventDto` | 400 `VALIDATION_FAILED` (`LITURGICAL_EVENT_TYPE_REQUIRED`), `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_SLOT_TAKEN`, `LOOKUP_INACTIVE`, `ROSTER_MEMBER_TIME_CONFLICT` |
+| PUT | `/api/liturgical-events/{id}` | như `POST`, trừ `choirIds`, `leadChoirId` (sửa qua `PUT .../choirs`) | 200 `LiturgicalEventDto` | 400 `VALIDATION_FAILED` (`LITURGICAL_EVENT_TYPE_REQUIRED`), `LITURGICAL_EVENT_SEASON_REQUIRED`, `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_SLOT_TAKEN`, `LOOKUP_INACTIVE`, `ROSTER_MEMBER_TIME_CONFLICT` |
 | POST | `/api/liturgical-events/generation` | `{ "fromDate", "toDate", "choirIds?": ["guid"], "leadChoirId?" }` — có `choirIds` thì mọi bản nháp vừa tạo được gán các ca đoàn đó, `leadChoirId` bắt buộc và phải nằm trong `choirIds`; bỏ trống thì bản nháp chưa có ca đoàn | 200 `LiturgicalEventDto[]` (các sự kiện vừa tạo) | 400 `VALIDATION_FAILED` (`LITURGICAL_EVENT_GENERATION_RANGE_INVALID`, `CHOIR_LEAD_INVALID`) · 404 `CHOIR_NOT_FOUND` · 409 `CHOIR_INACTIVE` |
 | PATCH | `/api/liturgical-events/{id}/publish` | — | 200 `LiturgicalEventDto` | 400 `LITURGICAL_EVENT_TYPE_REQUIRED`, `LITURGICAL_EVENT_SEASON_REQUIRED`, `LITURGICAL_EVENT_CHOIR_REQUIRED`, `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `LITURGICAL_EVENT_ALREADY_PUBLISHED`, `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `LITURGICAL_EVENT_SLOT_TAKEN`, `LOOKUP_INACTIVE`, `CHOIR_INACTIVE` (có ca đoàn phục vụ đã ngừng hoạt động) |
 | PATCH | `/api/liturgical-events/{id}/cancel` | `{ "reason?" }` (tối đa 500 ký tự; bỏ trống body được) — lưu ở `cancelReason`, kèm `cancelledAt`; có lý do thì thông báo huỷ ghi thêm "Lý do: …" | 200 `LiturgicalEventDto` | 400 `VALIDATION_FAILED` · 404 `LITURGICAL_EVENT_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED` |
@@ -642,11 +644,13 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
   `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON`; ngày chưa đồng bộ thì không kiểm. Mùa theo ngày (không có key):
   `eventDate` nằm ngoài `startDate − 1 ngày`–`endDate` của mùa → 400
   `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON`. Cho lùi 1 ngày vì lễ vọng chiều tối thuộc mùa của ngày hôm sau:
-  mùa nhập đúng lịch (Mùa Vọng đến 24/12, Giáng Sinh từ 25/12), lễ sáng 24/12 chọn Mùa Vọng, lễ vọng tối 24/12 chọn Giáng Sinh. Kiểm ở mọi lần lưu, nên sự kiện cũ đang lệch mùa phải chọn lại mùa (hoặc bỏ trống) mới sửa được.
+  mùa nhập đúng lịch (Mùa Vọng đến 24/12, Giáng Sinh từ 25/12), lễ sáng 24/12 chọn Mùa Vọng, lễ vọng tối 24/12 chọn Giáng Sinh. Kiểm ở mọi lần lưu, nên sự kiện cũ đang lệch mùa phải chọn lại mùa (hoặc bỏ trống, chỉ với bản nháp) mới sửa được.
+- Sự kiện `Published` đã cử hành không sửa được (409 `LITURGICAL_EVENT_ALREADY_PASSED`) và không bỏ được mùa đang có
+  (400 `LITURGICAL_EVENT_SEASON_REQUIRED`); bản nháp quá ngày vẫn dời được.
 - Sửa (`PUT`) được khi sự kiện `Draft` hoặc `Published`; gửi đủ mọi trường như `POST`. Sửa không đổi trạng thái,
   không gửi thông báo. Trùng ngày + giờ + địa điểm với sự kiện **khác** → 409 `LITURGICAL_EVENT_SLOT_TAKEN`.
 - Huỷ (`cancel`) chuyển sang `Cancelled`, không hoàn tác được; sự kiện đã bắt đầu (ngày + giờ, giờ Việt Nam)
-  → 409 `LITURGICAL_EVENT_ALREADY_PASSED`. Buổi tập chưa bắt đầu và bài tập chưa ai nộp của sự kiện bị xoá. `reason`
+  → 409 `LITURGICAL_EVENT_ALREADY_PASSED`. Buổi tập chưa bắt đầu (trừ buổi đã có điểm danh hoặc bản thu) và bài tập chưa ai nộp của sự kiện bị xoá. `reason`
   (tuỳ chọn) lưu ở `cancelReason`, kèm `cancelledAt`. Nếu sự kiện đang `Published`, gửi notification `type = EventCancelled`
   cho mọi ca trưởng và ca viên đang hoạt động (`referenceType = "LiturgicalEvent"`), có lý do thì ghi thêm "Lý do: …";
   huỷ `Draft` thì không gửi.
@@ -657,7 +661,8 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
 Gồm mọi trường của `LiturgicalEventDto`, thêm `liturgicalSeasonName`, `massTypeName`, `ceremonyTypeName` (tên danh mục,
 `null` khi không chọn), `latestSongListStatus` (trạng thái phiên bản danh sách bài hát mới nhất, `null` khi chưa có) và
 `songListDueDate` (= `eventDate` − setting `SongList.LeadDays`; chỉ để nhắc, gửi trễ vẫn được) và `isSongListOverdue`
-(`true` khi đã qua `songListDueDate`, sự kiện chưa diễn ra, chưa huỷ và chưa có phiên bản `Approved`).
+(`true` khi đã qua `songListDueDate`, sự kiện chưa diễn ra, chưa huỷ và chưa có phiên bản `Approved`), `canLead` (`true` khi người gọi là ca trưởng hoặc ca trưởng thay thế của ca
+đoàn phụ trách; role khác luôn `false`; không xét trạng thái hay ngày lễ).
 
 - Có cả sự kiện đã qua lẫn sắp tới; lọc bằng `fromDate` / `toDate` / `status`. Sắp theo ngày rồi giờ.
 - `ChoirDirector` **không thấy sự kiện `Draft`** (lọc `status=Draft` → trang rỗng); `ParishPriest` thấy mọi trạng thái.
@@ -914,7 +919,7 @@ dữ liệu trong khoảng lọc vẫn hiện với các số bằng 0.
 - `entityType` đang được ghi: `User`, `Role`, `SystemSetting`, `SongList`, `SongListReview`, `ServiceRoster`,
   `RosterAssignment`, `MemberSkill`, `LiturgicalEvent`, `MusicMaterial`, `RehearsalAttendance`, `Skill`,
   `SkillCategory`, `MassType`, `CeremonyType`, `EventCategory`, `LiturgicalSeason`, `SongTheme`, `LiturgicalSlot`,
-  `WorshipLocation`.
+  `WorshipLocation`, `MassSchedule`, `LiturgicalNameTranslation` (bảng này chỉ ghi sửa / xoá).
 - `oldValue` / `newValue` là **chuỗi** chứa một object JSON, FE tự parse. `Updated` chỉ gồm các trường đã đổi;
   `Created` chỉ có `newValue`; `Deleted` chỉ có `oldValue`; `PasswordChanged` không có cả hai.
   Tên trường là tên property phía server (PascalCase); enum ghi bằng tên.
@@ -1824,7 +1829,7 @@ Sự kiện đã huỷ hoặc đã tới giờ lễ (giờ Việt Nam) thì danh
 | Method | Route | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | GET | `/api/song-list-items/{id}/personnel-requirements` | — | 200 `SongPersonnelRequirementDto[]` | 404 `SONG_LIST_ITEM_NOT_FOUND` |
-| PUT | `/api/song-list-items/{id}/personnel-requirements` | `UpdateSongPersonnelRequirementsRequest` | 200 `SongPersonnelRequirementDto[]` | 400 `VALIDATION_FAILED` (`PERSONNEL_REQUIRED_COUNT_INVALID`, `PERSONNEL_REQUIREMENT_DUPLICATE`) · 403 `CHOIR_NOT_LEAD` · 404 `SONG_LIST_ITEM_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE`, `SONG_LIST_NOT_LATEST_VERSION`, `ROSTER_ALREADY_FINALIZED`, `PERSONNEL_REQUIREMENT_IN_USE` |
+| PUT | `/api/song-list-items/{id}/personnel-requirements` | `UpdateSongPersonnelRequirementsRequest` | 200 `SongPersonnelRequirementDto[]` | 400 `VALIDATION_FAILED` (`PERSONNEL_REQUIRED_COUNT_INVALID`, `PERSONNEL_REQUIREMENT_DUPLICATE`) · 403 `CHOIR_NOT_LEAD` · 404 `SONG_LIST_ITEM_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `SKILL_INACTIVE`, `SONG_LIST_NOT_LATEST_VERSION`, `ROSTER_ALREADY_FINALIZED`, `PERSONNEL_REQUIREMENT_IN_USE` |
 
 **Điền sẵn yêu cầu nhân sự** khi tạo danh sách (`POST /api/song-lists`) hoặc sửa bài (`PUT .../items`):
 1. Cùng bài hát ở cùng vị trí trong phiên bản trước / bản nháp trước khi sửa → giữ nguyên yêu cầu ca trưởng đã để lại

@@ -81,7 +81,9 @@ public class SongListService(
 
     public async Task<Result<List<SongListDto>>> GetPendingAsync(CancellationToken cancellationToken)
     {
-        var pending = await songListRepository.GetByStatusAsync(SongListStatus.Submitted, cancellationToken);
+        // Lists of a closed event can no longer be reviewed, so they would sit in the queue forever.
+        var pending = (await songListRepository.GetByStatusAsync(SongListStatus.Submitted, cancellationToken))
+            .Where(x => EventClosedCode(x.LiturgicalEvent) is null);
 
         return Result<List<SongListDto>>.Success(mapper.Map<List<SongListDto>>(pending));
     }

@@ -159,8 +159,12 @@ public class MemberRegistrationService(
                 ? registration.PreferredChoirId
                 : null;
 
+        // Only staged: CreateAsync saves through the same scoped DbContext, so the account appears and the registration
+        // goes in one save. A failed creation saves nothing and keeps it.
+        registrationRepository.Remove(registration);
+
         // Account creation, the first password and its email stay in one place: UserService.
-        var created = await userService.CreateAsync(
+        return await userService.CreateAsync(
             new CreateUserRequest
             {
                 Email = registration.Email,
@@ -172,15 +176,6 @@ public class MemberRegistrationService(
                 PreferredChoirId = preferredChoirId,
             },
             cancellationToken);
-        if (!created.IsSuccess)
-        {
-            return created;
-        }
-
-        registrationRepository.Remove(registration);
-        await registrationRepository.SaveChangesAsync(cancellationToken);
-
-        return created;
     }
 
     public async Task<Result> DeleteAsync(

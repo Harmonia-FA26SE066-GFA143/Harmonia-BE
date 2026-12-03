@@ -40,24 +40,24 @@ public class ReportExportService(
             && !(request.Type is { } type && ChoirDirectorTypes.Contains(type)))
             return Result<FileContent>.Failure(ErrorCodes.ReportTypeNotSupported);
 
-        var table = request.Type switch
+        var (table, error) = request.Type switch
         {
-            ReportType.UserActivity => ReportExportColumns.UserActivity(
-                await AllRowsAsync(reportService.GetUserActivityAsync, request, cancellationToken)),
-            ReportType.RehearsalAttendance => ReportExportColumns.RehearsalAttendance(
-                await AllRowsAsync(reportService.GetRehearsalAttendanceAsync, request, cancellationToken)),
-            ReportType.Participation => ReportExportColumns.Participation(
-                await AllRowsAsync(reportService.GetParticipationAsync, request, cancellationToken)),
-            ReportType.AssignmentCompletion => ReportExportColumns.AssignmentCompletion(
-                await AllRowsAsync(reportService.GetAssignmentCompletionAsync, request, cancellationToken)),
-            ReportType.SongUsage => ReportExportColumns.SongUsage(
-                await AllRowsAsync(reportService.GetSongUsageAsync, request, cancellationToken)),
-            ReportType.ServiceHistory => ReportExportColumns.ServiceHistory(
-                await AllRowsAsync(reportService.GetServiceHistoryAsync, request, cancellationToken)),
-            _ => null,
+            ReportType.UserActivity => await BuildTableAsync(
+                reportService.GetUserActivityAsync, ReportExportColumns.UserActivity, request, cancellationToken),
+            ReportType.RehearsalAttendance => await BuildTableAsync(
+                reportService.GetRehearsalAttendanceAsync, ReportExportColumns.RehearsalAttendance, request, cancellationToken),
+            ReportType.Participation => await BuildTableAsync(
+                reportService.GetParticipationAsync, ReportExportColumns.Participation, request, cancellationToken),
+            ReportType.AssignmentCompletion => await BuildTableAsync(
+                reportService.GetAssignmentCompletionAsync, ReportExportColumns.AssignmentCompletion, request, cancellationToken),
+            ReportType.SongUsage => await BuildTableAsync(
+                reportService.GetSongUsageAsync, ReportExportColumns.SongUsage, request, cancellationToken),
+            ReportType.ServiceHistory => await BuildTableAsync(
+                reportService.GetServiceHistoryAsync, ReportExportColumns.ServiceHistory, request, cancellationToken),
+            _ => (null, ErrorCodes.ReportTypeNotSupported),
         };
 
-        if (table is null) return Result<FileContent>.Failure(ErrorCodes.ReportTypeNotSupported);
+        if (table is null) return Result<FileContent>.Failure(error!);
         if (table.Rows.Count == 0) return Result<FileContent>.Failure(ErrorCodes.ReportNoData);
 
         var bytes = reportFileWriter.Write(table, request.Format);
@@ -127,9 +127,13 @@ public class ReportExportService(
             new PagedList<ReportExportDto>(items, page.PageNumber, page.PageSize, page.TotalCount));
     }
 
-    /// <summary>Walks the report page by page; the report endpoints cap a page at 100 rows.</summary>
-    private static async Task<List<T>> AllRowsAsync<T>(
+    /// <summary>
+    /// Walks the report page by page (the report endpoints cap a page at 100 rows), or returns the report's own error,
+    /// such as a choir outside the director's scope.
+    /// </summary>
+    private static async Task<(ReportTable? Table, string? Error)> BuildTableAsync<T>(
         Func<SearchReportsRequest, CancellationToken, Task<Result<PagedList<T>>>> getPage,
+        Func<List<T>, ReportTable> toTable,
         SearchReportsRequest request,
         CancellationToken cancellationToken)
     {
@@ -138,9 +142,12 @@ public class ReportExportService(
 
         for (request.PageNumber = 1; ; request.PageNumber++)
         {
-            var page = (await getPage(request, cancellationToken)).Value!;
+            var result = await getPage(request, cancellationToken);
+            if (!result.IsSuccess) return (null, result.Code);
+
+            var page = result.Value!;
             rows.AddRange(page.Items);
-            if (page.Items.Count == 0 || rows.Count >= page.TotalCount) return rows;
+            if (page.Items.Count == 0 || rows.Count >= page.TotalCount) return (toTable(rows), null);
         }
     }
 }

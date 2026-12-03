@@ -605,4 +605,71 @@ public class LiturgicalEventServiceTests
 
         Assert.Equal(ErrorCodes.LiturgicalEventSlotTaken, (await _sut.PublishAsync(_event.Id, _ct)).Code);
     }
+
+    [Fact]
+    public async Task Update_PublishedEventAlreadyHeld_ReturnsAlreadyPassed_AndSavesNothing_Async()
+    {
+        var request = UpdateRequest();
+        _event.EventDate = VietnamTime.Today.AddDays(-1);
+
+        var result = await _sut.UpdateAsync(_event.Id, request, _ct);
+
+        Assert.Equal(ErrorCodes.LiturgicalEventAlreadyPassed, result.Code);
+        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Update_PastDraftMovedForward_Succeeds_Async()
+    {
+        var request = UpdateRequest();
+        _event.Status = EventStatus.Draft;
+        _event.EventDate = VietnamTime.Today.AddDays(-1);
+
+        Assert.True((await _sut.UpdateAsync(_event.Id, request, _ct)).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(EventStatus.Published, ErrorCodes.LiturgicalEventSeasonRequired)]
+    [InlineData(EventStatus.Draft, null)]
+    public async Task Update_RemovingTheSeason_IsRefusedOncePublished_Async(EventStatus status, string? expected)
+    {
+        _event.Status = status;
+        _event.LiturgicalSeasonId = Guid.NewGuid();
+
+        var result = await _sut.UpdateAsync(_event.Id, UpdateRequest(), _ct);
+
+        Assert.Equal(expected, result.Code);
+    }
+
+    [Fact]
+    public async Task Cancel_KeepsRehearsalsWithAttendanceOrRecordings_Async()
+    {
+        var soon = DateTime.UtcNow.AddMinutes(10);
+        var plain = new Rehearsal { Id = Guid.NewGuid(), EventId = _event.Id, StartTime = soon };
+        var attended = new Rehearsal { Id = Guid.NewGuid(), EventId = _event.Id, StartTime = soon, Attendances = [new RehearsalAttendance()] };
+        var recorded = new Rehearsal { Id = Guid.NewGuid(), EventId = _event.Id, StartTime = soon, Recordings = [new RehearsalRecording()] };
+        _rehearsals.ListAsync(default!, default).ReturnsForAnyArgs(call =>
+            new[] { plain, attended, recorded }
+                .Where(call.Arg<System.Linq.Expressions.Expression<Func<Rehearsal, bool>>>().Compile()).ToList());
+
+        await _sut.CancelAsync(_event.Id, new CancelLiturgicalEventRequest(), _ct);
+
+        _rehearsals.Received(1).Remove(plain);
+        _rehearsals.DidNotReceive().Remove(attended);
+        _rehearsals.DidNotReceive().Remove(recorded);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Search_SetsCanLeadFromTheChoirScope_Async(bool leads)
+    {
+        _scope.GetLedEventIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns(leads ? [_event.Id] : Array.Empty<Guid>());
+        _repository.SearchAsync(Arg.Any<SearchLiturgicalEventsRequest>(), true, null, Arg.Any<Guid?>(), _ct)
+            .Returns(new PagedList<LiturgicalEvent>([_event], 1, 20, 1));
+
+        var result = await _sut.SearchAsync(new SearchLiturgicalEventsRequest(), includeDrafts: true, _ct);
+
+        Assert.Equal(leads, Assert.Single(result.Value!.Items).CanLead);
+    }
 }

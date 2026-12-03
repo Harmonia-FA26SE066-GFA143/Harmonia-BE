@@ -19,4 +19,7 @@ public class LiturgicalEventListItemDto : LiturgicalEventDto
 
     /// <summary>See <c>LiturgicalEvent.IsSongListOverdue</c>.</summary>
     public bool IsSongListOverdue { get; set; }
+
+    /// <summary>The calling Choir Director (or substitute) plans this event for its lead choir; false for other roles.</summary>
+    public bool CanLead { get; set; }
 }

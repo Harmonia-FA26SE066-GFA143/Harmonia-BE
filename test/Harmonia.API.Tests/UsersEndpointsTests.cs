@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using Harmonia.Application.DTOs;
 using Harmonia.Domain.Common;
+using Harmonia.Domain.Entities;
 using Harmonia.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 
 namespace Harmonia.API.Tests;
@@ -234,5 +236,40 @@ public class UsersEndpointsTests(HarmoniaApiFactory factory) : IClassFixture<Har
         var response = await director.GetAsync("api/users", _ct);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Deactivate_AccessTokenStopsWorkingAtOnce_Async()
+    {
+        var user = await factory.AddUserAsync("users-locked@test.com", cancellationToken: _ct);
+        var session = await factory.CreateClientAsAsync("users-locked@test.com", _ct);
+        var before = await session.GetAsync("api/auth/me", _ct);
+        var admin = await factory.CreateClientAsAsync("admin@test.com", _ct);
+
+        var locked = await admin.PatchAsync($"api/users/{user.Id}/deactivate", null, _ct);
+        var after = await session.GetAsync("api/auth/me", _ct);
+
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, locked.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, after.StatusCode);
+    }
+
+    [Fact]
+    public async Task AcceptRegistration_CreatesTheAccountAndRemovesTheRegistration_Async()
+    {
+        var id = Guid.NewGuid();
+        await factory.WithDbAsync(async (db, ct) =>
+        {
+            db.Set<MemberRegistration>().Add(new MemberRegistration { Id = id, Email = "users-accepted@test.com", FullName = "A" });
+            return await db.SaveChangesAsync(ct);
+        }, _ct);
+        var admin = await factory.CreateClientAsAsync("admin@test.com", _ct);
+
+        var response = await admin.PostAsync($"api/member-registrations/{id}/accept", null, _ct);
+
+        Assert.True(response.IsSuccessStatusCode);
+        Assert.Equal((true, false), await factory.WithDbAsync(async (db, ct) => (
+            await db.Users.AnyAsync(x => x.Email == "users-accepted@test.com", ct),
+            await db.Set<MemberRegistration>().AnyAsync(x => x.Id == id, ct)), _ct));
     }
 }

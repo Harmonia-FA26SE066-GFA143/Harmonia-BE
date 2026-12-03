@@ -999,4 +999,17 @@ public class ValidatorTests
 
         Assert.Equal(2, codes.Length);
     }
+
+    [Fact]
+    public void User_EmailLongerThanItsColumn_IsInvalid()
+    {
+        var email = new string('a', 250) + "@test.com";
+
+        Assert.Contains(
+            new CreateUserRequestValidator().Validate(new CreateUserRequest { Email = email }).Errors,
+            x => x.PropertyName == "Email");
+        Assert.Contains(
+            new UpdateUserRequestValidator().Validate(new UpdateUserRequest { Email = email }).Errors,
+            x => x.PropertyName == "Email");
+    }
 }

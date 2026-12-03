@@ -168,4 +168,16 @@ public class ReportExportServiceTests
         Assert.Null(row.EventId);
         Assert.Equal(choirId, row.ChoirId);
     }
+
+    [Fact]
+    public async Task Export_ReportFails_ReturnsItsCode_AndStoresNothing_Async()
+    {
+        _reports.GetRehearsalAttendanceAsync(_request, _ct)
+            .Returns(Result<PagedList<RehearsalAttendanceReportDto>>.Failure(ErrorCodes.ChoirNotFound));
+
+        var result = await _sut.ExportAsync(_adminId, _request, _ct);
+
+        Assert.Equal(ErrorCodes.ChoirNotFound, result.Code);
+        await _storage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, default, default);
+    }
 }

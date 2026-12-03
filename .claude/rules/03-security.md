@@ -72,7 +72,8 @@
 - Khóa ký lấy từ `.env`, tối thiểu 256 bit. Luôn validate `Issuer`, `Audience`,
   `Lifetime`, `SigningKey` — không tắt cái nào cho "tiện test".
 - Access token 15–60 phút. Claim bắt buộc: user id, role. Mỗi request so role trong token với DB (`OnTokenValidated`):
-  role đã đổi thì trả 401 `AUTH_TOKEN_INVALID` ngay, không chờ hết hạn (chốt 2026-12-02).
+  role đã đổi hoặc tài khoản bị vô hiệu hoá thì trả 401 `AUTH_TOKEN_INVALID` ngay, không chờ hết hạn (chốt 2026-12-02,
+  thêm vô hiệu hoá 2026-12-03).
 - `RefreshToken` lưu DB ở cột `TokenHash` — **lưu hash, không lưu token gốc**.
   Token gốc chỉ xuất hiện một lần trong response trả về client, không ghi log, không lưu lại.
   Tra cứu bằng cách hash token client gửi lên rồi so với `TokenHash`.

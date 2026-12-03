@@ -30,11 +30,13 @@ public class AuditableEntityInterceptor(ICurrentUserService currentUser) : SaveC
         typeof(RehearsalAttendance),
         typeof(Skill), typeof(SkillCategory),
         typeof(MassType), typeof(CeremonyType), typeof(EventCategory), typeof(LiturgicalSeason),
-        typeof(SongTheme), typeof(LiturgicalSlot), typeof(LiturgicalSlotRequirement), typeof(WorshipLocation)
+        typeof(SongTheme), typeof(LiturgicalSlot), typeof(LiturgicalSlotRequirement), typeof(WorshipLocation),
+        typeof(MassSchedule), typeof(LiturgicalNameTranslation)
     ];
 
     // Taking attendance adds a row per member at every rehearsal; only a later correction is worth an entry.
-    private static readonly HashSet<Type> ChangesOnlyTypes = [typeof(RehearsalAttendance)];
+    // Translations are seeded and synced in bulk, so the same goes for them.
+    private static readonly HashSet<Type> ChangesOnlyTypes = [typeof(RehearsalAttendance), typeof(LiturgicalNameTranslation)];
 
     // Stamped by this interceptor, so they add nothing to a diff.
     private static readonly HashSet<string> AuditColumns =

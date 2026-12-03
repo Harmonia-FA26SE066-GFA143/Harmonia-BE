@@ -53,17 +53,17 @@ public static class JwtAuthenticationExtensions
                         return Task.CompletedTask;
                     },
 
-                    // A role change signs out every device at once: a token carrying the old role stops working
+                    // A role change or a deactivated account signs out every device at once: the token stops working
                     // here instead of living on until it expires.
                     OnTokenValidated = async context =>
                     {
                         var authService = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
-                        if (!await authService.HasRoleAsync(
+                        if (!await authService.IsActiveInRoleAsync(
                                 context.Principal!.GetUserId(),
                                 context.Principal!.FindFirstValue(ClaimTypes.Role)!,
                                 context.HttpContext.RequestAborted))
                         {
-                            context.Fail("The user's role has changed since this token was issued.");
+                            context.Fail("The account was deactivated or its role changed since this token was issued.");
                         }
                     },
 

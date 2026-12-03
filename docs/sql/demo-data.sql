@@ -3459,7 +3459,7 @@ GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
-DECLARE @DefenseDate date = '2026-12-02';   -- <<< SỬA: ngày bảo vệ, ví dụ '2027-03-15'
+DECLARE @DefenseDate date = '2026-12-03';   -- <<< SỬA: ngày bảo vệ, ví dụ '2027-03-15'
 IF @DefenseDate IS NULL THROW 50000, 'Set @DefenseDate at the top of the file first.', 1;
 DECLARE @Sun0 date = DATEADD(day, 7 - DATEDIFF(day, '19000107', @DefenseDate) % 7, @DefenseDate);
 DECLARE @Xmas date = DATEFROMPARTS(YEAR(@DefenseDate) + IIF(@DefenseDate > DATEFROMPARTS(YEAR(@DefenseDate), 12, 24), 1, 0), 12, 25);

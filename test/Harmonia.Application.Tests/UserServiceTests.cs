@@ -330,6 +330,24 @@ public class UserServiceTests
         await _users.Received(1).SaveChangesAsync(_ct);
     }
 
+    [Theory]
+    [InlineData(MemberStatus.Active, MemberStatus.Inactive)]
+    [InlineData(MemberStatus.Left, MemberStatus.Left)]
+    public async Task Deactivate_ChoirMember_PausesProfile_KeepsChoir_AndDropsUpcomingEvents_Async(
+        MemberStatus before, MemberStatus expected)
+    {
+        var user = Existing(_memberRole);
+        var membership = new ChoirMembership { IsActive = true };
+        var profile = new MemberProfile { Id = Guid.NewGuid(), UserId = user.Id, Status = before, ChoirMemberships = [membership] };
+        _memberProfiles.GetForRoleChangeAsync(user.Id, _ct).Returns(profile);
+
+        await _sut.DeactivateAsync(user.Id, _ct);
+
+        Assert.Equal(expected, profile.Status);
+        Assert.True(membership.IsActive);
+        await _choirService.Received(1).DropMemberFromUpcomingEventsAsync(profile.Id, user.FullName, Arg.Any<string>(), _ct);
+    }
+
     [Fact]
     public async Task Deactivate_Unknown_ReturnsUserNotFound_Async()
     {

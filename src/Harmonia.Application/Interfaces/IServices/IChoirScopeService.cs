@@ -33,6 +33,13 @@ public interface IChoirScopeService
     Task<bool> CanLeadEventAsync(Guid eventId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The given events the calling director plans, by the rule of <see cref="CanLeadEventAsync"/>; empty for any other
+    /// role, since they plan none.
+    /// </summary>
+    Task<IReadOnlyCollection<Guid>> GetLedEventIdsAsync(
+        IReadOnlyCollection<Guid> eventIds, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Null when the caller may plan the event (<see cref="CanLeadEventAsync"/>); <paramref name="notFoundCode"/> when
     /// they cannot even see it, so it stays hidden; CHOIR_NOT_LEAD when they can see it but do not lead, including an
     /// event with no choir yet.

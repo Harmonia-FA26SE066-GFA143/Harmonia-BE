@@ -40,8 +40,10 @@ public class LiturgicalEventService(
 
         var items = mapper.Map<List<LiturgicalEventListItemDto>>(page.Items);
         var today = VietnamTime.Today;
+        var ledEventIds = await choirScope.GetLedEventIdsAsync(items.Select(x => x.Id).ToList(), cancellationToken);
         foreach (var item in items)
         {
+            item.CanLead = ledEventIds.Contains(item.Id);
             item.SongListDueDate = item.EventDate.AddDays(-leadDays);
             item.IsSongListOverdue = LiturgicalEvent.IsSongListOverdue(
                 item.EventDate, item.Status, leadDays, item.LatestSongListStatus, today);
@@ -162,9 +164,18 @@ public class LiturgicalEventService(
             return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventCancelled);
         }
 
-        if (HasPassed(request.EventDate, request.Time))
+        // A celebrated Mass is history; a Draft whose date slipped by was never held and may still be moved forward.
+        var isPublished = liturgicalEvent.Status == EventStatus.Published;
+        if (HasPassed(request.EventDate, request.Time)
+            || (isPublished && HasPassed(liturgicalEvent.EventDate, liturgicalEvent.Time)))
         {
             return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventAlreadyPassed);
+        }
+
+        // Publishing needs a season, so an edit may not take it away; events published before that rule may stay without.
+        if (isPublished && liturgicalEvent.LiturgicalSeasonId is not null && request.LiturgicalSeasonId is null)
+        {
+            return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventSeasonRequired);
         }
 
         var catalogs = await lookupService.CheckEventCatalogsAsync(
@@ -181,7 +192,6 @@ public class LiturgicalEventService(
             return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventSlotTaken);
         }
 
-        var isPublished = liturgicalEvent.Status == EventStatus.Published;
         var dateChanged = liturgicalEvent.EventDate != request.EventDate;
         var rescheduled = isPublished
             && (dateChanged || liturgicalEvent.Time != request.Time || liturgicalEvent.LocationId != request.LocationId);
@@ -322,10 +332,12 @@ public class LiturgicalEventService(
         liturgicalEvent.CancelReason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
 
         // Rehearsals not yet started and assignments nobody answered would be stuck on a locked event; the event's
-        // cancel notice covers them. Started rehearsals and answered assignments stay as history.
+        // cancel notice covers them. Started rehearsals, ones with attendance or recordings (attendance opens before the
+        // start) and answered assignments stay as history.
         var now = DateTime.UtcNow;
         foreach (var rehearsal in await rehearsalRepository.ListAsync(
-                     x => x.EventId == id && x.StartTime > now, cancellationToken))
+                     x => x.EventId == id && x.StartTime > now && !x.Attendances.Any() && !x.Recordings.Any(),
+                     cancellationToken))
         {
             rehearsalRepository.Remove(rehearsal);
         }

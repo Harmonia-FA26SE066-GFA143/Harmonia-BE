@@ -19,6 +19,8 @@ public static class ChoirScopeFakes
             .Returns((string?)null);
         scope.CanViewEventAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         scope.CanLeadEventAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        scope.GetLedEventIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Guid>());
         scope.CheckCanLeadEventAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((string?)null);
         scope.GetLeadChoirIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((Guid?)null);

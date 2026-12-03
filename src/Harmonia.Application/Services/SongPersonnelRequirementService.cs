@@ -18,7 +18,8 @@ public class SongPersonnelRequirementService(
     public async Task<Result<List<SongPersonnelRequirementDto>>> GetAsync(Guid songListItemId, CancellationToken cancellationToken)
     {
         var item = await songListItemRepository.GetWithPersonnelRequirementsAsync(songListItemId, cancellationToken);
-        if (item is null || !IsVisibleToCaller(item.SongList))
+        if (item is null || !IsVisibleToCaller(item.SongList)
+            || !await choirScope.CanViewEventAsync(item.SongList.EventId, cancellationToken))
             return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.SongListItemNotFound);
 
         return Result<List<SongPersonnelRequirementDto>>.Success(ToDtos(item));
@@ -34,6 +35,12 @@ public class SongPersonnelRequirementService(
         if (await choirScope.CheckCanLeadEventAsync(
                 songList.EventId, ErrorCodes.SongListItemNotFound, cancellationToken) is { } scopeError)
             return Result<List<SongPersonnelRequirementDto>>.Failure(scopeError);
+
+        // Same day-based lock as the roster these requirements feed.
+        if (songList.LiturgicalEvent.Status == EventStatus.Cancelled)
+            return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.LiturgicalEventCancelled);
+        if (songList.LiturgicalEvent.EventDate < VietnamTime.Today)
+            return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.LiturgicalEventAlreadyPassed);
 
         if (!await songListItemRepository.IsLatestVersionAsync(songList.EventId, songList.Version, cancellationToken))
             return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.SongListNotLatestVersion);

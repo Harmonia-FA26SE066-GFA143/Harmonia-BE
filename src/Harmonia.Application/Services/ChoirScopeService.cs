@@ -74,7 +74,26 @@ public class ChoirScopeService(
             return true;
         }
 
-        var eventChoirs = await eventChoirRepository.ListAsync(x => x.EventId == eventId, cancellationToken);
+        return IsLedBy(await eventChoirRepository.ListAsync(x => x.EventId == eventId, cancellationToken), mine);
+    }
+
+    public async Task<IReadOnlyCollection<Guid>> GetLedEventIdsAsync(
+        IReadOnlyCollection<Guid> eventIds, CancellationToken cancellationToken)
+    {
+        if (await GetDirectedChoirIdsAsync(cancellationToken) is not { } mine)
+        {
+            return [];
+        }
+
+        return (await eventChoirRepository.ListAsync(x => eventIds.Contains(x.EventId), cancellationToken))
+            .GroupBy(x => x.EventId)
+            .Where(g => IsLedBy(g.ToList(), mine))
+            .Select(g => g.Key)
+            .ToHashSet();
+    }
+
+    private bool IsLedBy(List<LiturgicalEventChoir> eventChoirs, IReadOnlyCollection<Guid> mine)
+    {
         var leads = eventChoirs.Where(x => x.IsLead).ToList();
         return (leads.Count > 0 ? leads : eventChoirs).Any(x => IsDirectedBy(x, mine));
     }

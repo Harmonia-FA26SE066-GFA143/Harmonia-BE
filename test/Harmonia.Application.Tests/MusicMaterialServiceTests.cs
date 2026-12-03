@@ -1161,4 +1161,24 @@ public class MusicMaterialServiceTests
 
         Assert.Equal(ErrorCodes.ExternalAiFailed, result.Code);
     }
+
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, ErrorCodes.SkillInactive)]
+    public async Task Update_InactiveSkill_AcceptedOnlyWhenUnchanged_Async(bool isCurrent, string? expected)
+    {
+        var skill = new Skill { Id = Guid.NewGuid(), Name = "Alto", IsActive = false };
+        _skills.GetByIdAsync(skill.Id, _ct).Returns(skill);
+        var material = new MusicMaterial
+        {
+            Id = Guid.NewGuid(), Title = "T", FilePublicId = "harmonia/x.pdf", IsActive = true,
+            TargetSkillId = isCurrent ? skill.Id : null,
+        };
+        _materials.GetByIdAsync(material.Id, _ct).Returns(material);
+
+        var result = await _sut.UpdateAsync(
+            material.Id, new UpdateMusicMaterialRequest { Title = "T", TargetSkillId = skill.Id }, _ct);
+
+        Assert.Equal(expected, result.Code);
+    }
 }

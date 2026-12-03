@@ -108,8 +108,12 @@ public class MemberRegistrationServiceTests
             Arg.Is<CreateUserRequest>(r => r.Email == "a@example.com" && r.FullName == "Nguyen Van A"
                 && r.Phone == "0900000000" && r.Gender == Gender.Male && r.RoleName == RoleNames.ChoirMember),
             _ct);
-        _registrations.Received(1).Remove(registration);
-        await _registrations.Received(1).SaveChangesAsync(_ct);
+        // Staged before the account is created, so CreateAsync's save covers both.
+        Received.InOrder(() =>
+        {
+            _registrations.Remove(registration);
+            _userService.CreateAsync(Arg.Any<CreateUserRequest>(), _ct);
+        });
     }
 
     [Fact]
@@ -175,7 +179,7 @@ public class MemberRegistrationServiceTests
 
         Assert.False(result.IsSuccess);
         Assert.Equal(ErrorCodes.UserEmailAlreadyExists, result.Code);
-        _registrations.DidNotReceive().Remove(Arg.Any<MemberRegistration>());
+        await _registrations.DidNotReceive().SaveChangesAsync(_ct);
     }
 
     [Fact]

@@ -174,7 +174,8 @@ public class MusicMaterialService(
         var material = await musicMaterialRepository.GetByIdAsync(id, cancellationToken);
         if (material is not { IsActive: true }) return Result<MusicMaterialDto>.Failure(ErrorCodes.MaterialNotFound);
 
-        var (targetSkill, skillError) = await GetTargetSkillAsync(request.TargetSkillId, cancellationToken);
+        var (targetSkill, skillError) = await GetTargetSkillAsync(
+            request.TargetSkillId, cancellationToken, material.TargetSkillId);
         if (skillError is not null) return Result<MusicMaterialDto>.Failure(skillError);
 
         // Text lyrics must keep their text; a material with a file takes no text.
@@ -484,13 +485,15 @@ public class MusicMaterialService(
         new(page.Items.Select(ToDto<TDto>).ToList(), page.PageNumber, page.PageSize, page.TotalCount);
 
     /// <summary>No skill id means the material is for everyone; otherwise the skill must exist and be active.</summary>
-    private async Task<(Skill? Skill, string? Error)> GetTargetSkillAsync(Guid? skillId, CancellationToken cancellationToken)
+    /// <summary>An inactive skill is accepted only when it is <paramref name="currentSkillId"/>, so an edit may keep it.</summary>
+    private async Task<(Skill? Skill, string? Error)> GetTargetSkillAsync(
+        Guid? skillId, CancellationToken cancellationToken, Guid? currentSkillId = null)
     {
         if (skillId is null) return (null, null);
 
         var skill = await skillRepository.GetByIdAsync(skillId.Value, cancellationToken);
         if (skill is null) return (null, ErrorCodes.SkillNotFound);
-        return skill.IsActive ? (skill, null) : (null, ErrorCodes.SkillInactive);
+        return skill.IsActive || skillId == currentSkillId ? (skill, null) : (null, ErrorCodes.SkillInactive);
     }
 
     /// <summary>Extension and size come from the server-side upload; the client's Content-Type is never trusted.</summary>

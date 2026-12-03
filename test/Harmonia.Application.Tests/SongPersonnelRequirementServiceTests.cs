@@ -16,6 +16,7 @@ public class SongPersonnelRequirementServiceTests
 {
     private readonly ISongListItemRepository _repository = Substitute.For<ISongListItemRepository>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
+    private readonly IChoirScopeService _scope = ChoirScopeFakes.Unrestricted();
     private readonly SongPersonnelRequirementService _sut;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
@@ -27,14 +28,14 @@ public class SongPersonnelRequirementServiceTests
         var mapper = new MapperConfiguration(cfg => cfg.AddProfile<SongPersonnelRequirementProfile>(), NullLoggerFactory.Instance)
             .CreateMapper();
         _currentUser.RoleName.Returns(RoleNames.ChoirDirector);
-        _sut = new SongPersonnelRequirementService(_repository, _currentUser, ChoirScopeFakes.Unrestricted(), mapper);
+        _sut = new SongPersonnelRequirementService(_repository, _currentUser, _scope, mapper);
     }
 
     private SongListItem StubItem(
         SongListStatus listStatus = SongListStatus.Draft, EventStatus eventStatus = EventStatus.Draft,
         RosterStatus? rosterStatus = null, bool isLatest = true)
     {
-        var liturgicalEvent = new LiturgicalEvent { Id = Guid.NewGuid(), Status = eventStatus };
+        var liturgicalEvent = new LiturgicalEvent { Id = Guid.NewGuid(), Status = eventStatus, EventDate = VietnamTime.Today };
         if (rosterStatus is { } status) liturgicalEvent.ServiceRoster = new ServiceRoster { Status = status };
 
         var songList = new SongList { Id = Guid.NewGuid(), EventId = liturgicalEvent.Id, Version = 1, Status = listStatus, LiturgicalEvent = liturgicalEvent };
@@ -170,5 +171,28 @@ public class SongPersonnelRequirementServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Single(result.Value!);
+    }
+
+    [Theory]
+    [InlineData(EventStatus.Cancelled, 1, ErrorCodes.LiturgicalEventCancelled)]
+    [InlineData(EventStatus.Published, -1, ErrorCodes.LiturgicalEventAlreadyPassed)]
+    public async Task Update_ClosedEvent_ReturnsItsCode_AndSavesNothing_Async(EventStatus status, int daysAhead, string expected)
+    {
+        var item = StubItem(eventStatus: status);
+        item.SongList.LiturgicalEvent.EventDate = VietnamTime.Today.AddDays(daysAhead);
+
+        var result = await _sut.UpdateAsync(item.Id, Request((_soprano.Id, 1)), _ct);
+
+        Assert.Equal(expected, result.Code);
+        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Get_EventOutsideTheDirectorsScope_ReturnsNotFound_Async()
+    {
+        var item = StubItem();
+        _scope.CanViewEventAsync(item.SongList.EventId, _ct).Returns(false);
+
+        Assert.Equal(ErrorCodes.SongListItemNotFound, (await _sut.GetAsync(item.Id, _ct)).Code);
     }
 }
