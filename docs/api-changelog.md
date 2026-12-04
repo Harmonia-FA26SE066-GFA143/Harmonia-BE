@@ -24,7 +24,6 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   tạo). Giữ nguyên `startTime` thì buổi đang diễn ra vẫn sửa được. Mã đi thẳng, không bọc trong `VALIDATION_FAILED`.
 - **[Phá vỡ]** `PUT api/practice-assignments/{id}`: `PRACTICE_DUE_DATE_IN_PAST` chỉ kiểm khi đổi `dueDate` — bài quá hạn sửa được
   tiêu đề / hướng dẫn. Mã nay trả thẳng ở `code` (400), không còn nằm trong `VALIDATION_FAILED`.
-
 - **[Phá vỡ]** `POST api/songs` / `PUT api/songs/{id}`: trùng tên bài nay **không phân biệt hoa
   thường nhưng phân biệt dấu** (`Latin1_General_100_CI_AS`), cố định thay vì theo collation mặc định của server. "Xin Vâng" trùng
   "xin vâng", không trùng "Xin Vang". Tác giả so cùng cách.
