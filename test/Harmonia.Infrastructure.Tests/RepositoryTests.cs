@@ -1015,6 +1015,38 @@ public sealed class RepositoryTests : IDisposable
         Assert.Empty(await TitlesAsync(new SearchSongsRequest { MissingMaterialType = MaterialType.SheetMusic }));
     }
 
+    [Theory]
+    [InlineData("xin vâng", "Kim Long", true)]
+    [InlineData("Xin Vang", "Kim Long", false)]
+    [InlineData("Xin Vâng", "kim long", true)]
+    [InlineData("Xin Vâng", null, false)]
+    public async Task SongExistsByTitle_IgnoresCase_ButKeepsDiacritics_Async(string title, string? composer, bool expected)
+    {
+        await using (var seed = _db.NewContext())
+        {
+            seed.Songs.Add(new Song { Id = Guid.NewGuid(), Title = "Xin Vâng", Composer = "Kim Long" });
+            await seed.SaveChangesAsync(_ct);
+        }
+
+        await using var context = _db.NewContext();
+
+        Assert.Equal(expected, await new SongRepository(context).ExistsByTitleAsync(title, composer, null, _ct));
+    }
+
+    [Fact]
+    public async Task SongExistsByTitle_BothWithoutComposer_IsDuplicate_Async()
+    {
+        await using (var seed = _db.NewContext())
+        {
+            seed.Songs.Add(new Song { Id = Guid.NewGuid(), Title = "Ave Maria" });
+            await seed.SaveChangesAsync(_ct);
+        }
+
+        await using var context = _db.NewContext();
+
+        Assert.True(await new SongRepository(context).ExistsByTitleAsync("ave maria", null, null, _ct));
+    }
+
     [Fact]
     public async Task SongSearch_Keyword_MatchesActiveLyricsText_Async()
     {

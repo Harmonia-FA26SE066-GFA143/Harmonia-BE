@@ -180,6 +180,7 @@ public static class ErrorStatusMap
         [ErrorCodes.RehearsalNotFound] = StatusCodes.Status404NotFound,
         [ErrorCodes.RehearsalTimeInvalid] = StatusCodes.Status400BadRequest,
         [ErrorCodes.RehearsalStartInPast] = StatusCodes.Status400BadRequest,
+        [ErrorCodes.RehearsalAfterEvent] = StatusCodes.Status409Conflict,
         [ErrorCodes.RehearsalTimeConflict] = StatusCodes.Status409Conflict,
         [ErrorCodes.RehearsalAlreadyPassed] = StatusCodes.Status409Conflict,
         [ErrorCodes.RehearsalHasAttendance] = StatusCodes.Status409Conflict,

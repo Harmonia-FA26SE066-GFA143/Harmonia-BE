@@ -68,6 +68,9 @@ public interface IRehearsalRepository : IGenericRepository<Rehearsal>
     Task<bool> HasConflictAsync(
         Guid locationId, DateTime start, DateTime end, Guid? excludeId, CancellationToken cancellationToken);
 
+    /// <summary>True when a rehearsal of the event ends after <paramref name="utc"/>.</summary>
+    Task<bool> HasEndingAfterAsync(Guid eventId, DateTime utc, CancellationToken cancellationToken);
+
     /// <summary>Read-only rehearsals overlapping [fromUtc, toUtc); touching ends do not overlap.</summary>
     Task<List<Rehearsal>> GetOverlappingAsync(DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken);
 }

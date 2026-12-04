@@ -22,6 +22,9 @@ public class RosterAssignmentDto
 
     public AssignmentSource Source { get; set; }
 
+    /// <summary>When the member was last told of this line; null when not yet.</summary>
+    public DateTime? NotifiedAt { get; set; }
+
     /// <summary>The member's choir rehearses at a time that clashes with this event; a warning only.</summary>
     public bool HasRehearsalConflict { get; set; }
 

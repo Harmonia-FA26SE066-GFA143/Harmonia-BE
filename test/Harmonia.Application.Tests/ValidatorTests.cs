@@ -1012,4 +1012,20 @@ public class ValidatorTests
             new UpdateUserRequestValidator().Validate(new UpdateUserRequest { Email = email }).Errors,
             x => x.PropertyName == "Email");
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void User_WithoutFullName_IsInvalid(string? fullName)
+    {
+        Assert.Contains(
+            new UpdateUserRequestValidator().Validate(new UpdateUserRequest { Email = "a@test.com", FullName = fullName }).Errors,
+            x => x.PropertyName == "FullName");
+        Assert.Contains(
+            new UpdateMyUserRequestValidator().Validate(new UpdateMyUserRequest { FullName = fullName }).Errors,
+            x => x.PropertyName == "FullName");
+        Assert.Contains(
+            new CreateUserRequestValidator().Validate(new CreateUserRequest { Email = "a@test.com", FullName = fullName }).Errors,
+            x => x.PropertyName == "FullName");
+    }
 }

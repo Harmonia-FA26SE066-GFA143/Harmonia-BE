@@ -33,7 +33,12 @@ public class RehearsalServiceTests
     private readonly RehearsalService _sut;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
     private readonly List<Rehearsal> _added = [];
-    private readonly LiturgicalEvent _event = new() { Id = Guid.NewGuid(), Status = EventStatus.Published };
+    // The Mass is the day after the rehearsals: a rehearsal may not end after the event starts.
+    private readonly LiturgicalEvent _event = new()
+    {
+        Id = Guid.NewGuid(), Status = EventStatus.Published,
+        EventDate = new DateOnly(2100, 12, 2), Time = new TimeOnly(8, 0),
+    };
     private readonly WorshipLocation _hall = new() { Id = Guid.NewGuid(), Name = "Parish hall", IsActive = true };
     private readonly Song _kyrie = new() { Id = Guid.NewGuid(), Title = "Kyrie" };
     private readonly Song _gloria = new() { Id = Guid.NewGuid(), Title = "Gloria" };
@@ -218,6 +223,75 @@ public class RehearsalServiceTests
                 && x.ReferenceId == rehearsal.Id && x.RecipientUserIds == recipients
                 && x.Content.Contains("19:00 01/12/2100")),
             _ct);
+    }
+
+    [Fact]
+    public async Task Create_EndingAfterTheEventStarts_ReturnsAfterEvent_AndSavesNothing_Async()
+    {
+        // The Mass starts 08:00 02/12/2100 at the parish, i.e. 01:00 UTC.
+        var request = NewRequest();
+        request.StartTime = new DateTime(2100, 12, 2, 0, 0, 0, DateTimeKind.Utc);
+        request.EndTime = request.StartTime.AddHours(2);
+
+        var result = await _sut.CreateAsync(request, _ct);
+
+        Assert.Equal(ErrorCodes.RehearsalAfterEvent, result.Code);
+        await _rehearsals.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Create_EndingWhenTheEventStarts_Saves_Async()
+    {
+        var request = NewRequest();
+        request.EndTime = new DateTime(2100, 12, 2, 1, 0, 0, DateTimeKind.Utc);
+
+        var result = await _sut.CreateAsync(request, _ct);
+
+        Assert.True(result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task Update_EndingAfterTheEventStarts_ReturnsAfterEvent_Async()
+    {
+        var rehearsal = Existing(Start);
+        _rehearsals.GetWithDetailsForUpdateAsync(rehearsal.Id, _ct).Returns(rehearsal);
+        var request = UpdateRequest();
+        request.EndTime = new DateTime(2100, 12, 2, 2, 0, 0, DateTimeKind.Utc);
+
+        var result = await _sut.UpdateAsync(rehearsal.Id, request, _ct);
+
+        Assert.Equal(ErrorCodes.RehearsalAfterEvent, result.Code);
+        await _rehearsals.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Update_StartMovedIntoThePast_ReturnsStartInPast_Async()
+    {
+        var rehearsal = Existing(Start);
+        _rehearsals.GetWithDetailsForUpdateAsync(rehearsal.Id, _ct).Returns(rehearsal);
+        var request = UpdateRequest();
+        request.StartTime = DateTime.UtcNow.AddDays(-1);
+        request.EndTime = request.StartTime.AddHours(2);
+
+        var result = await _sut.UpdateAsync(rehearsal.Id, request, _ct);
+
+        Assert.Equal(ErrorCodes.RehearsalStartInPast, result.Code);
+        await _rehearsals.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Update_UnderWayKeepingItsStart_Saves_Async()
+    {
+        var rehearsal = Existing(DateTime.UtcNow.AddHours(-1));
+        _rehearsals.GetWithDetailsForUpdateAsync(rehearsal.Id, _ct).Returns(rehearsal);
+        var request = UpdateRequest();
+        request.StartTime = rehearsal.StartTime;
+        request.EndTime = rehearsal.EndTime.AddHours(1);
+
+        var result = await _sut.UpdateAsync(rehearsal.Id, request, _ct);
+
+        Assert.True(result.IsSuccess);
+        await _rehearsals.Received(1).SaveChangesAsync(_ct);
     }
 
     [Fact]

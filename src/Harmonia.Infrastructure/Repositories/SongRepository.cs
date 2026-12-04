@@ -106,7 +106,9 @@ public class SongRepository(HarmoniaDbContext dbContext)
     public Task<bool> ExistsByTitleAsync(
         string title, string? composer, Guid? excludeSongId, CancellationToken cancellationToken) =>
         DbContext.Songs.AnyAsync(
-            x => x.IsActive && x.Title == title && x.Composer == composer && x.Id != excludeSongId,
+            x => x.IsActive && x.Id != excludeSongId
+                && EF.Functions.Collate(x.Title, HarmoniaDbContext.TitleCollation) == title
+                && EF.Functions.Collate(x.Composer, HarmoniaDbContext.TitleCollation) == composer,
             cancellationToken);
 
     public async Task<Dictionary<Guid, SongStats>> GetStatsAsync(

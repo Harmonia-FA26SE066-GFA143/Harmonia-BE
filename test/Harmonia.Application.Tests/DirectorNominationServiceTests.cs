@@ -175,6 +175,48 @@ public class DirectorNominationServiceTests
         Assert.False(stats.MeetsAll);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Eligibility_ReportsWhetherAnOpenNominationExists_Async(bool hasOpen)
+    {
+        _nominations.HasOpenAsync(_member.Id, _ct).Returns(hasOpen);
+
+        var result = await _sut.GetEligibilityAsync(_member.Id, _ct);
+
+        Assert.Equal(hasOpen, result.Value!.HasOpenNomination);
+    }
+
+    [Theory]
+    [InlineData(DirectorNominationStatus.Approved)]
+    [InlineData(DirectorNominationStatus.InTraining)]
+    [InlineData(DirectorNominationStatus.Trained)]
+    public async Task Cancel_ApprovedOrInTraining_MovesToCancelled_Async(DirectorNominationStatus status)
+    {
+        ActAs(RoleNames.ParishPriest, _priestId);
+        var nomination = Store(status);
+
+        var result = await _sut.CancelAsync(
+            nomination.Id, new ReviewDirectorNominationRequest { Note = " Not appointed " }, _ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(DirectorNominationStatus.Cancelled, nomination.Status);
+        Assert.Equal("Not appointed", nomination.ReviewNote);
+    }
+
+    [Theory]
+    [InlineData(DirectorNominationStatus.Pending)]
+    [InlineData(DirectorNominationStatus.Appointed)]
+    public async Task Cancel_OtherStatus_ReturnsInvalidStatus_Async(DirectorNominationStatus status)
+    {
+        var nomination = Store(status);
+
+        var result = await _sut.CancelAsync(
+            nomination.Id, new ReviewDirectorNominationRequest { Note = "x" }, _ct);
+
+        Assert.Equal(ErrorCodes.DirectorNominationInvalidStatus, result.Code);
+    }
+
     [Fact]
     public async Task Approve_Pending_SetsReviewer_AndNotifiesNominatorAndMember_Async()
     {

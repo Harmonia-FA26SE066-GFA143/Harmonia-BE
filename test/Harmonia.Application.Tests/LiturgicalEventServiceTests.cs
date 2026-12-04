@@ -118,6 +118,31 @@ public class LiturgicalEventServiceTests
     }
 
     [Fact]
+    public async Task Update_MovedEarlierBeforeARehearsalEnds_ReturnsRehearsalAfterEvent_Async()
+    {
+        var request = UpdateRequest();
+        request.EventDate = _event.EventDate.AddDays(-1);
+        var newStartUtc = VietnamTime.ToUtc(request.EventDate.ToDateTime(request.Time));
+        _rehearsals.HasEndingAfterAsync(_event.Id, newStartUtc, _ct).Returns(true);
+
+        var result = await _sut.UpdateAsync(_event.Id, request, _ct);
+
+        Assert.Equal(ErrorCodes.RehearsalAfterEvent, result.Code);
+        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Update_MovedLater_DoesNotCheckRehearsals_Async()
+    {
+        _rehearsals.HasEndingAfterAsync(default, default, default).ReturnsForAnyArgs(true);
+
+        var result = await _sut.UpdateAsync(_event.Id, UpdateRequest(), _ct);
+
+        Assert.True(result.IsSuccess);
+        await _rehearsals.DidNotReceiveWithAnyArgs().HasEndingAfterAsync(default, default, default);
+    }
+
+    [Fact]
     public async Task Update_PublishedEventMovedToAnotherDate_ResetsAnswers_ReopensRoster_AndNotifies_Async()
     {
         var confirmed = new EventParticipation { Id = Guid.NewGuid(), Status = ParticipationStatus.Confirmed, RespondedAt = DateTime.UtcNow };

@@ -109,24 +109,35 @@ public class UsersEndpointsTests(HarmoniaApiFactory factory) : IClassFixture<Har
         var admin = await factory.CreateClientAsAsync("admin@test.com", _ct);
 
         var response = await admin.PostAsJsonAsync(
-            "api/users", new { email = "users-nogender@test.com", roleName = RoleNames.ChoirMember }, _ct);
+            "api/users", new { email = "users-nogender@test.com", fullName = "No Gender", roleName = RoleNames.ChoirMember }, _ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
-    public async Task Create_WithoutFullName_StoresEmptyNameAndPhone_EmailsPassword_Async()
+    public async Task Create_WithoutFullName_ReturnsValidationFailed_Async()
+    {
+        var admin = await factory.CreateClientAsAsync("admin@test.com", _ct);
+
+        var response = await admin.PostAsJsonAsync(
+            "api/users", new { email = "users-blankname@test.com", fullName = "  ", gender = "Male", roleName = RoleNames.ChoirMember }, _ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(ErrorCodes.ValidationFailed, await response.Content.ReadAsStringAsync(_ct));
+    }
+
+    [Fact]
+    public async Task Create_TrimsPhone_EmailsPassword_Async()
     {
         var admin = await factory.CreateClientAsAsync("admin@test.com", _ct);
 
         var response = await admin.PostAsJsonAsync(
             "api/users",
-            new { email = "users-noname@test.com", phone = " 0901234567 ", gender = "Male", roleName = RoleNames.ChoirMember },
+            new { email = "users-noname@test.com", fullName = "Phone Owner", phone = " 0901234567 ", gender = "Male", roleName = RoleNames.ChoirMember },
             _ct);
         var created = (await response.Content.ReadFromJsonAsync<UserDto>(TestJson.Options, _ct))!;
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(string.Empty, created.FullName);
         Assert.Equal("0901234567", created.Phone);
         Assert.True(created.IsPasswordChangeRequired);
         Assert.Matches("^[A-Za-z2-9]{12}$", EmailedPassword("users-noname@test.com"));
@@ -138,7 +149,7 @@ public class UsersEndpointsTests(HarmoniaApiFactory factory) : IClassFixture<Har
         var admin = await factory.CreateClientAsAsync("admin@test.com", _ct);
         await admin.PostAsJsonAsync(
             "api/users",
-            new { email = "users-firstlogin@test.com", gender = "Male", roleName = RoleNames.ParishPriest },
+            new { email = "users-firstlogin@test.com", fullName = "First Login", gender = "Male", roleName = RoleNames.ParishPriest },
             _ct);
 
         var emailed = EmailedPassword("users-firstlogin@test.com");

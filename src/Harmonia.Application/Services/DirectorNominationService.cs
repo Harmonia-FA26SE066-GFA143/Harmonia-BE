@@ -27,9 +27,14 @@ public class DirectorNominationService(
         Guid memberId, CancellationToken cancellationToken)
     {
         var (_, error) = await GetNominatableMemberAsync(memberId, cancellationToken);
-        return error is not null
-            ? Result<DirectorNominationStatsDto>.Failure(error)
-            : Result<DirectorNominationStatsDto>.Success(await GetStatsAsync(memberId, cancellationToken));
+        if (error is not null)
+        {
+            return Result<DirectorNominationStatsDto>.Failure(error);
+        }
+
+        var stats = await GetStatsAsync(memberId, cancellationToken);
+        stats.HasOpenNomination = await nominationRepository.HasOpenAsync(memberId, cancellationToken);
+        return Result<DirectorNominationStatsDto>.Success(stats);
     }
 
     public async Task<Result<DirectorNominationDetailDto>> CreateAsync(
@@ -182,12 +187,19 @@ public class DirectorNominationService(
         Guid id, ReviewDirectorNominationRequest request, CancellationToken cancellationToken)
     {
         var nomination = await nominationRepository.GetByIdAsync(id, cancellationToken);
-        if (CheckStatus(nomination, DirectorNominationStatus.Approved) is { } error)
+        if (nomination is null)
         {
-            return Result<DirectorNominationDetailDto>.Failure(error);
+            return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.DirectorNominationNotFound);
         }
 
-        nomination!.Status = DirectorNominationStatus.Cancelled;
+        // Training does not oblige the Admin to appoint; without a way out the member could never be nominated again.
+        if (nomination.Status is not (DirectorNominationStatus.Approved or DirectorNominationStatus.InTraining
+            or DirectorNominationStatus.Trained))
+        {
+            return Result<DirectorNominationDetailDto>.Failure(ErrorCodes.DirectorNominationInvalidStatus);
+        }
+
+        nomination.Status = DirectorNominationStatus.Cancelled;
         nomination.ReviewNote = request.Note.Trim();
         await nominationRepository.SaveChangesAsync(cancellationToken);
 

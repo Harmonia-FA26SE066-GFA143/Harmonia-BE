@@ -177,6 +177,9 @@ public class RehearsalRepository(HarmoniaDbContext dbContext)
             x => x.LocationId == locationId && x.StartTime < end && start < x.EndTime && x.Id != excludeId,
             cancellationToken);
 
+    public Task<bool> HasEndingAfterAsync(Guid eventId, DateTime utc, CancellationToken cancellationToken) =>
+        DbContext.Rehearsals.AnyAsync(x => x.EventId == eventId && x.EndTime > utc, cancellationToken);
+
     public Task<List<Rehearsal>> GetOverlappingAsync(
         DateTime fromUtc, DateTime toUtc, CancellationToken cancellationToken) =>
         DbContext.Rehearsals.AsNoTracking()

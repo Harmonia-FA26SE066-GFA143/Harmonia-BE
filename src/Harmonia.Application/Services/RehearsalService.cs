@@ -46,7 +46,7 @@ public class RehearsalService(
     public async Task<Result<RehearsalDto>> CreateAsync(
         CreateRehearsalRequest request, CancellationToken cancellationToken)
     {
-        if (await CheckEventAsync(request.EventId, cancellationToken) is { } eventError)
+        if (await CheckEventAsync(request.EventId, request.EndTime, cancellationToken) is { } eventError)
         {
             return Result<RehearsalDto>.Failure(eventError);
         }
@@ -151,7 +151,13 @@ public class RehearsalService(
             return Result<RehearsalDto>.Failure(ErrorCodes.RehearsalJointEventLocked);
         }
 
-        if (await CheckEventAsync(request.EventId, cancellationToken) is { } eventError)
+        // Mirrors the create rule; a session under way keeps its saved start.
+        if (request.StartTime != rehearsal.StartTime && request.StartTime <= DateTime.UtcNow)
+        {
+            return Result<RehearsalDto>.Failure(ErrorCodes.RehearsalStartInPast);
+        }
+
+        if (await CheckEventAsync(request.EventId, request.EndTime, cancellationToken) is { } eventError)
         {
             return Result<RehearsalDto>.Failure(eventError);
         }
@@ -311,8 +317,11 @@ public class RehearsalService(
     private static string FormatTime(DateTime utc) =>
         string.Create(CultureInfo.InvariantCulture, $"{VietnamTime.FromUtc(utc):HH:mm dd/MM/yyyy}");
 
-    /// <summary>Error code when the linked event is missing or cancelled; null when there is no event or it is usable.</summary>
-    private async Task<string?> CheckEventAsync(Guid? eventId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Error code when the linked event is missing or cancelled, or the rehearsal ends after the event starts;
+    /// null when there is no event or it is usable.
+    /// </summary>
+    private async Task<string?> CheckEventAsync(Guid? eventId, DateTime endTime, CancellationToken cancellationToken)
     {
         if (eventId is null)
         {
@@ -325,6 +334,13 @@ public class RehearsalService(
             return ErrorCodes.LiturgicalEventNotFound;
         }
 
-        return liturgicalEvent.Status == EventStatus.Cancelled ? ErrorCodes.LiturgicalEventCancelled : null;
+        if (liturgicalEvent.Status == EventStatus.Cancelled)
+        {
+            return ErrorCodes.LiturgicalEventCancelled;
+        }
+
+        return endTime > VietnamTime.ToUtc(liturgicalEvent.EventDate.ToDateTime(liturgicalEvent.Time))
+            ? ErrorCodes.RehearsalAfterEvent
+            : null;
     }
 }

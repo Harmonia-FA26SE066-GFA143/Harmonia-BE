@@ -199,7 +199,7 @@ Thành công thì mọi thiết bị bị đăng xuất — client phải đăng
 
 ### `GET /api/auth/me` · `PUT /api/auth/me` — đã đăng nhập, mọi role
 
-Tài khoản của chính người gọi. `GET` trả `UserDto` (mục 3). `PUT` nhận `{ "fullName", "phone", "saintName", "gender" }`, đều tuỳ chọn
+Tài khoản của chính người gọi. `GET` trả `UserDto` (mục 3). `PUT` nhận `{ "fullName", "phone", "saintName", "gender" }`; `fullName` bắt buộc, còn lại tuỳ chọn
 (`fullName` ≤ 100, `phone` ≤ 20, `saintName` ≤ 50 ký tự, cắt khoảng trắng; gửi rỗng / `null` là xoá) và trả `UserDto`.
 `gender`: `Male` | `Female`; bỏ trống / `null` thì **giữ nguyên** (không xoá).
 Gửi đủ cả hai trường — trường bỏ trống bị xoá. Email và role không đổi được ở đây.
@@ -267,8 +267,8 @@ hiển thị email thay tên. `phone`, `saintName` (tên thánh), `gender` (`Mal
 |---|---|---|---|---|
 | GET | `/api/users` | query `keyword`, `roleName`, `isActive`, `pageNumber`, `pageSize` | 200 `PagedList<UserDto>` | — |
 | GET | `/api/users/{id}` | — | 200 `UserDto` | 404 `USER_NOT_FOUND` |
-| POST | `/api/users` | `{ "email", "fullName?", "phone?", "saintName?", "gender", "roleName", "preferredChoirId?" }` | 200 `UserDto` | 400 `VALIDATION_FAILED` · 404 `ROLE_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS`, `CHOIR_INACTIVE` |
-| PUT | `/api/users/{id}` | `{ "email", "fullName?", "phone?", "saintName?", "gender?" }` | 200 `UserDto` | 400 `VALIDATION_FAILED` · 404 `USER_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` |
+| POST | `/api/users` | `{ "email", "fullName", "phone?", "saintName?", "gender", "roleName", "preferredChoirId?" }` | 200 `UserDto` | 400 `VALIDATION_FAILED` · 404 `ROLE_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS`, `CHOIR_INACTIVE` |
+| PUT | `/api/users/{id}` | `{ "email", "fullName", "phone?", "saintName?", "gender?" }` | 200 `UserDto` | 400 `VALIDATION_FAILED` · 404 `USER_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` |
 | PATCH | `/api/users/{id}/activate` | — | 204 | 404 `USER_NOT_FOUND` · 409 `USER_ALREADY_ACTIVE` |
 | PATCH | `/api/users/{id}/deactivate` | — | 204 | 404 `USER_NOT_FOUND` · 409 `USER_CANNOT_MODIFY_SELF`, `USER_ALREADY_INACTIVE`, `USER_LAST_ADMIN`, `USER_STILL_DIRECTING` |
 | PUT | `/api/users/{id}/role` | `{ "roleName" }` | 200 `UserDto` | 400 `VALIDATION_FAILED` · 404 `USER_NOT_FOUND`, `ROLE_NOT_FOUND` · 409 `USER_CANNOT_MODIFY_SELF`, `USER_LAST_ADMIN`, `USER_STILL_DIRECTING` |
@@ -571,7 +571,7 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
 | GET | `/api/liturgical-events?fromDate=&toDate=&status=&pageNumber=&pageSize=` · `ParishPriest`, `ChoirDirector` | — | 200 `PagedList<LiturgicalEventListItemDto>` | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) |
 | GET | `/api/liturgical-events/{id}` · `ParishPriest`, `ChoirDirector` (ca trưởng: sự kiện `Published` / `Cancelled` của ca đoàn mình; nháp hoặc ngoài phạm vi → 404) | — | 200 `LiturgicalEventDto` | 404 `LITURGICAL_EVENT_NOT_FOUND` |
 | POST | `/api/liturgical-events` | `{ "eventDate", "time", "liturgicalSeasonId?", "massTypeId?", "ceremonyTypeId?", "categoryId?", "locationId", "title?", "specialRequirements?", "choirIds": ["guid"], "leadChoirId", "isPublished?" }` | 200 `LiturgicalEventDto` | 400 `VALIDATION_FAILED` (`LITURGICAL_EVENT_TYPE_REQUIRED`, `LITURGICAL_EVENT_CHOIR_REQUIRED`, `CHOIR_LEAD_INVALID`), `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON`, `LITURGICAL_EVENT_TYPE_REQUIRED`, `LITURGICAL_EVENT_SEASON_REQUIRED` (khi `isPublished`) · 404 `LOOKUP_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_ALREADY_PASSED` (khi `isPublished`), `LITURGICAL_EVENT_SLOT_TAKEN`, `LOOKUP_INACTIVE`, `CHOIR_INACTIVE` |
-| PUT | `/api/liturgical-events/{id}` | như `POST`, trừ `choirIds`, `leadChoirId` (sửa qua `PUT .../choirs`) | 200 `LiturgicalEventDto` | 400 `VALIDATION_FAILED` (`LITURGICAL_EVENT_TYPE_REQUIRED`), `LITURGICAL_EVENT_SEASON_REQUIRED`, `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_SLOT_TAKEN`, `LOOKUP_INACTIVE`, `ROSTER_MEMBER_TIME_CONFLICT` |
+| PUT | `/api/liturgical-events/{id}` | như `POST`, trừ `choirIds`, `leadChoirId` (sửa qua `PUT .../choirs`) | 200 `LiturgicalEventDto` | 400 `VALIDATION_FAILED` (`LITURGICAL_EVENT_TYPE_REQUIRED`), `LITURGICAL_EVENT_SEASON_REQUIRED`, `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_SLOT_TAKEN`, `LOOKUP_INACTIVE`, `ROSTER_MEMBER_TIME_CONFLICT`, `REHEARSAL_AFTER_EVENT` (dời lễ sớm hơn mà còn buổi tập kết thúc sau giờ lễ mới — dời buổi tập trước) |
 | POST | `/api/liturgical-events/generation` | `{ "fromDate", "toDate", "choirIds?": ["guid"], "leadChoirId?" }` — có `choirIds` thì mọi bản nháp vừa tạo được gán các ca đoàn đó, `leadChoirId` bắt buộc và phải nằm trong `choirIds`; bỏ trống thì bản nháp chưa có ca đoàn | 200 `LiturgicalEventDto[]` (các sự kiện vừa tạo) | 400 `VALIDATION_FAILED` (`LITURGICAL_EVENT_GENERATION_RANGE_INVALID`, `CHOIR_LEAD_INVALID`) · 404 `CHOIR_NOT_FOUND` · 409 `CHOIR_INACTIVE` |
 | PATCH | `/api/liturgical-events/{id}/publish` | — | 200 `LiturgicalEventDto` | 400 `LITURGICAL_EVENT_TYPE_REQUIRED`, `LITURGICAL_EVENT_SEASON_REQUIRED`, `LITURGICAL_EVENT_CHOIR_REQUIRED`, `LITURGICAL_EVENT_DATE_OUTSIDE_LITURGICAL_SEASON` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `LITURGICAL_EVENT_ALREADY_PUBLISHED`, `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `LITURGICAL_EVENT_SLOT_TAKEN`, `LOOKUP_INACTIVE`, `CHOIR_INACTIVE` (có ca đoàn phục vụ đã ngừng hoạt động) |
 | PATCH | `/api/liturgical-events/{id}/cancel` | `{ "reason?" }` (tối đa 500 ký tự; bỏ trống body được) — lưu ở `cancelReason`, kèm `cancelledAt`; có lý do thì thông báo huỷ ghi thêm "Lý do: …" | 200 `LiturgicalEventDto` | 400 `VALIDATION_FAILED` · 404 `LITURGICAL_EVENT_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED` |
@@ -1200,12 +1200,15 @@ endpoint khoá học ở cuối mục này đổi.
     "firstJoinedDate": "2023-05-01", "tenureMonths": 42, "minTenureMonths": 24, "meetsTenure": true,
     "attendanceRecorded": 40, "attendancePresent": 35, "attendancePercent": 87, "minAttendancePercent": 80, "meetsAttendance": true,
     "servedEventCount": 31, "minServedEvents": 20, "meetsServedEvents": true,
-    "hasConductingSkill": true, "isConductingSkillRequired": true, "meetsConductingSkill": true, "meetsAll": true
+    "hasConductingSkill": true, "isConductingSkillRequired": true, "meetsConductingSkill": true, "meetsAll": true,
+    "hasOpenNomination": false
   }
 }
 ```
 
-`stats` chỉ có ở `DetailDto` (chi tiết và kết quả mọi thao tác ghi), tính lúc đọc. `GET eligibility` trả riêng `stats`.
+`stats` chỉ có ở `DetailDto` (chi tiết và kết quả mọi thao tác ghi), tính lúc đọc. `GET eligibility` trả riêng `stats`, kèm
+`hasOpenNomination`: ca viên đã có đề cử `Pending` / `Approved` / `InTraining` / `Trained` của bất kỳ ai (gửi đề cử mới sẽ
+409 `DIRECTOR_NOMINATION_ALREADY_OPEN`). Trong `DetailDto` trường này luôn `false`.
 
 | Method | Route | Quyền | Body / Query | Thành công | Lỗi |
 |---|---|---|---|---|---|
@@ -1216,7 +1219,7 @@ endpoint khoá học ở cuối mục này đổi.
 | POST | `/api/director-nominations/{id}/withdraw` | người tạo | — | 200 `DirectorNominationDetailDto` | 403 `FORBIDDEN` · 404 `DIRECTOR_NOMINATION_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS` |
 | POST | `/api/director-nominations/{id}/approve` | `ParishPriest` | — | 200 `DirectorNominationDetailDto` | 404 `DIRECTOR_NOMINATION_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS` |
 | POST | `/api/director-nominations/{id}/reject` | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | 400 `DIRECTOR_NOMINATION_NOTE_REQUIRED` · 404 `DIRECTOR_NOMINATION_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS` |
-| POST | `/api/director-nominations/{id}/cancel` | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | như `reject` |
+| POST | `/api/director-nominations/{id}/cancel` — từ `Approved`, `InTraining` hoặc `Trained` (không bổ nhiệm) | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | như `reject` |
 | POST | `/api/director-nominations/{id}/waive-training` | `ParishPriest` | `{ "note" }` | 200 `DirectorNominationDetailDto` | như `reject` |
 | POST | `/api/director-nominations/{id}/appoint` | `Admin` | — | 200 `DirectorNominationDetailDto` | 404 `DIRECTOR_NOMINATION_NOT_FOUND`, `MEMBER_NOT_FOUND` · 409 `DIRECTOR_NOMINATION_INVALID_STATUS`, `MEMBER_NOT_ACTIVE` (hồ sơ hoặc tài khoản ca viên không còn hoạt động — kiểm trước khi đổi role) + lỗi của `PUT /api/users/{id}/role` |
 
@@ -1742,7 +1745,7 @@ Danh sách `/mine` sắp theo tên bài hát, rồi `materialType`, rồi `title
 ```json
 {
   "id": "guid", "eventId": "guid", "version": 2, "status": "Submitted",
-  "proposedBy": "guid", "previousVersionId": "guid",
+  "proposedBy": "guid", "proposedByFullName": "Nguyễn Văn A", "previousVersionId": "guid",
   "submittedAt": "2026-10-10T08:00:00Z", "decidedAt": null,
   "items": [
     { "id": "guid", "songId": "guid", "songTitle": "Kinh Hòa Bình", "slotId": "guid", "slotName": "Nhập lễ", "displayOrder": 1, "note": null }
@@ -1894,6 +1897,7 @@ phút, buổi tập ở nơi khác thì nới thêm `Roster.DifferentLocationExt
 mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay trước lễ) không tính. Chỉ là cảnh báo: thêm tay vẫn được, còn
 `suggestions` bỏ người đó khỏi ứng viên.
 `hasApprovedSkill = false` khi ca trưởng xếp tay ca viên chưa được duyệt skill của dòng đó. Chỉ là cảnh báo, không chặn thêm / thay / chốt.
+`notifiedAt`: lần cuối ca viên được báo dòng này; `null` = chưa báo.
 `note` là ghi chú vai ("Thuật giả", "câu 2"), tối đa 200 ký tự; `replacement` không gửi `note` thì giữ ghi chú của dòng cũ,
 `PUT .../note` gửi rỗng để xoá. `MyAssignmentDto` của ca viên cũng có `note`.
 
@@ -2028,6 +2032,9 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
   và vẫn **xác nhận tham gia**. Dòng nào hỏng → 409 với mã tương ứng và `details.assignmentId` = id dòng đó (cũng có trong `message`); bảng **không** bị chốt.
   Ca trưởng thay / xoá dòng đó rồi chốt lại.
 - `assignments` chỉ gồm dòng còn hiệu lực, sắp như `suggestions`.
+- Chốt xong thì **tự gửi thông báo phân công** cho mọi ca viên còn dòng chưa được báo (như `notifications` với `memberIds`
+  rỗng); `assignments` trả về đã có `notifiedAt`. Gửi lỗi thì bảng vẫn chốt, gửi lại bằng `notifications`. Chốt sớm vai cả
+  buổi lễ (`whole-service-finalization`) **không** tự gửi.
 
 **Gửi thông báo phân công (`notifications`, UC-27)**
 
@@ -2068,7 +2075,7 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 | Method | Path | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | GET | `/api/practice-assignments?eventId=&songId=&pageNumber=&pageSize=` | — | 200 `PagedList<PracticeAssignmentDto>` | — |
-| PUT | `/api/practice-assignments/{id}` — chỉ sửa tiêu đề, hướng dẫn, hạn nộp; người nhận và tài liệu giữ nguyên; sửa được cả khi đã có bài nộp | `{ "title", "instruction?", "dueDate" }` | 200 `PracticeAssignmentDto` | 400 `VALIDATION_FAILED` (`PRACTICE_DUE_DATE_IN_PAST`), `PRACTICE_DUE_DATE_AFTER_EVENT` (chỉ kiểm khi đổi `dueDate`) · 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` (cả bài của ca đoàn khác) |
+| PUT | `/api/practice-assignments/{id}` — chỉ sửa tiêu đề, hướng dẫn, hạn nộp; người nhận và tài liệu giữ nguyên; sửa được cả khi đã có bài nộp | `{ "title", "instruction?", "dueDate" }` | 200 `PracticeAssignmentDto` | 400 `PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_DUE_DATE_AFTER_EVENT` (cả hai chỉ kiểm khi đổi `dueDate`; bài quá hạn vẫn sửa được tiêu đề) · 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` (cả bài của ca đoàn khác) |
 | DELETE | `/api/practice-assignments/{id}` — huỷ bài khi chưa ai nộp; không gửi thông báo (thông báo cũ mở ra 404) | — | 204 | 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` · 409 `PRACTICE_ASSIGNMENT_HAS_SUBMISSIONS` |
 | POST | `/api/practice-assignments` | `{ "choirId", "title", "instruction?", "scope", "dueDate", "eventId?", "songId?", "materialIds?", "materialId?", "skillIds?", "memberIds?" }` | 200 `PracticeAssignmentDto` | 400 `VALIDATION_FAILED` (`PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_TARGET_REQUIRED`), `PRACTICE_DUE_DATE_AFTER_EVENT` (có `eventId` mà hạn nộp sau giờ bắt đầu lễ) · 404 `LITURGICAL_EVENT_NOT_FOUND`, `SONG_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `SKILL_NOT_FOUND`, `MEMBER_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `SONG_INACTIVE`, `SKILL_INACTIVE` · 422 `PRACTICE_ASSIGNMENT_NO_RECIPIENTS` |
 
@@ -2327,9 +2334,9 @@ phục vụ, không phụ trách sự kiện (sửa sẽ trả 403 `CHOIR_NOT_LE
 
 | Method | Route | Body | Thành công | Lỗi |
 |---|---|---|---|---|
-| POST | `/api/rehearsals` · `ChoirDirector` | `{ "choirId?", "isJoint?", "eventId?", "locationId?", "startTime", "endTime", "note?", "songs": [{ "songId", "note" }] }` | 200 `RehearsalDto` | 400 `VALIDATION_FAILED` (`REHEARSAL_TIME_INVALID`, `REHEARSAL_START_IN_PAST`, `REHEARSAL_SONG_DUPLICATE`) · 403 `CHOIR_NOT_LEAD` (buổi tập chung) · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND`, `SONG_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `LOOKUP_INACTIVE`, `REHEARSAL_TIME_CONFLICT`, `SONG_INACTIVE` |
+| POST | `/api/rehearsals` · `ChoirDirector` | `{ "choirId?", "isJoint?", "eventId?", "locationId?", "startTime", "endTime", "note?", "songs": [{ "songId", "note" }] }` | 200 `RehearsalDto` | 400 `VALIDATION_FAILED` (`REHEARSAL_TIME_INVALID`, `REHEARSAL_START_IN_PAST`, `REHEARSAL_SONG_DUPLICATE`) · 403 `CHOIR_NOT_LEAD` (buổi tập chung) · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND`, `SONG_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `LOOKUP_INACTIVE`, `REHEARSAL_TIME_CONFLICT`, `SONG_INACTIVE`, `REHEARSAL_AFTER_EVENT` |
 | GET | `/api/rehearsals?eventId=&fromDate=&toDate=&pageNumber=&pageSize=` · `ChoirDirector` | — | 200 `PagedList<RehearsalDto>` | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) |
-| PUT | `/api/rehearsals/{id}` · `ChoirDirector` | `{ "eventId?", "locationId?", "startTime", "endTime", "note?" }` | 200 `RehearsalDto` | 400 `VALIDATION_FAILED` (`REHEARSAL_TIME_INVALID`) · 404 `REHEARSAL_NOT_FOUND`, `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `REHEARSAL_ALREADY_PASSED`, `LITURGICAL_EVENT_CANCELLED`, `LOOKUP_INACTIVE`, `REHEARSAL_TIME_CONFLICT`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT` (đổi sự kiện), `REHEARSAL_JOINT_EVENT_LOCKED` · 403 `CHOIR_NOT_LEAD` (buổi tập chung) |
+| PUT | `/api/rehearsals/{id}` · `ChoirDirector` | `{ "eventId?", "locationId?", "startTime", "endTime", "note?" }` | 200 `RehearsalDto` | 400 `VALIDATION_FAILED` (`REHEARSAL_TIME_INVALID`), `REHEARSAL_START_IN_PAST` · 404 `REHEARSAL_NOT_FOUND`, `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `REHEARSAL_ALREADY_PASSED`, `LITURGICAL_EVENT_CANCELLED`, `LOOKUP_INACTIVE`, `REHEARSAL_TIME_CONFLICT`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT` (đổi sự kiện), `REHEARSAL_JOINT_EVENT_LOCKED`, `REHEARSAL_AFTER_EVENT` · 403 `CHOIR_NOT_LEAD` (buổi tập chung) |
 | DELETE | `/api/rehearsals/{id}` · `ChoirDirector` | — | 204 | 404 `REHEARSAL_NOT_FOUND` · 409 `REHEARSAL_HAS_ATTENDANCE` |
 | GET | `/api/rehearsals/default-songs?eventId=` · `ChoirDirector` | — | 200 `RehearsalSongDto[]` | 404 `LITURGICAL_EVENT_NOT_FOUND` |
 
@@ -2343,7 +2350,9 @@ phục vụ, không phụ trách sự kiện (sửa sẽ trả 403 `CHOIR_NOT_LE
 - `eventId` tuỳ chọn: có thì buổi tập là buổi chuẩn bị cho sự kiện đó (sự kiện đã huỷ → 409 `LITURGICAL_EVENT_CANCELLED`);
   bỏ trống là buổi tập thường. `locationId` tuỳ chọn, lấy từ `GET /api/lookups/worship-locations`.
 - `endTime` phải sau `startTime` (`REHEARSAL_TIME_INVALID`). `note` tối đa 500 ký tự.
-- Khi tạo, `startTime` phải ở tương lai (`REHEARSAL_START_IN_PAST`).
+- `startTime` phải ở tương lai (`REHEARSAL_START_IN_PAST`): khi tạo luôn kiểm; khi sửa chỉ kiểm nếu đổi `startTime` (buổi đang
+  diễn ra giữ giờ bắt đầu cũ vẫn sửa được).
+- Có `eventId` thì `endTime` không được sau giờ lễ (409 `REHEARSAL_AFTER_EVENT`); kết thúc đúng giờ lễ thì được.
 - 409 `REHEARSAL_TIME_CONFLICT`: nơi tập đã có buổi tập khác trùng giờ. Không chọn `locationId` thì không kiểm trùng.
 - `songs` bắt buộc gửi (có thể `[]`), không trùng `songId`; thứ tự trong mảng là thứ tự hiển thị — server tự đánh
   `displayOrder` từ 1. `note` của từng bài tối đa 500 ký tự.

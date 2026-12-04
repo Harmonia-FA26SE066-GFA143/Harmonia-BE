@@ -41,4 +41,11 @@ public class DirectorNominationStatsDto
     public bool MeetsConductingSkill { get; set; }
 
     public bool MeetsAll { get; set; }
+
+    /// <summary>
+    /// The member already has a nomination that is pending, approved or in training, by anyone; a new one would be
+    /// refused with DIRECTOR_NOMINATION_ALREADY_OPEN. Set on the eligibility answer only; always false inside a
+    /// nomination's detail.
+    /// </summary>
+    public bool HasOpenNomination { get; set; }
 }

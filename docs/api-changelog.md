@@ -11,6 +11,37 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-12-04
+
+### Phá vỡ
+
+- **[Phá vỡ]** `POST api/users`, `PUT api/users/{id}` và `PUT api/auth/me`: `fullName` bắt buộc (rỗng / chỉ khoảng trắng → 400
+  `VALIDATION_FAILED`), như `PUT api/member-profiles/me`.
+- **[Phá vỡ]** Buổi tập có `eventId` không được kết thúc sau giờ lễ: `POST` / `PUT api/rehearsals` → 409
+  `REHEARSAL_AFTER_EVENT` (mã mới). `PUT api/liturgical-events/{id}` dời lễ sớm hơn mà còn buổi tập kết thúc sau giờ lễ mới
+  → cùng mã; ca trưởng dời buổi tập trước.
+- **[Phá vỡ]** `PUT api/rehearsals/{id}`: đổi `startTime` sang quá khứ → 400 `REHEARSAL_START_IN_PAST` (trước đây chỉ kiểm khi
+  tạo). Giữ nguyên `startTime` thì buổi đang diễn ra vẫn sửa được. Mã đi thẳng, không bọc trong `VALIDATION_FAILED`.
+- **[Phá vỡ]** `PUT api/practice-assignments/{id}`: `PRACTICE_DUE_DATE_IN_PAST` chỉ kiểm khi đổi `dueDate` — bài quá hạn sửa được
+  tiêu đề / hướng dẫn. Mã nay trả thẳng ở `code` (400), không còn nằm trong `VALIDATION_FAILED`.
+
+- **[Phá vỡ]** `POST api/songs` / `PUT api/songs/{id}`: trùng tên bài nay **không phân biệt hoa
+  thường nhưng phân biệt dấu** (`Latin1_General_100_CI_AS`), cố định thay vì theo collation mặc định của server. "Xin Vâng" trùng
+  "xin vâng", không trùng "Xin Vang". Tác giả so cùng cách.
+
+### Không phá vỡ
+
+- `POST api/service-rosters/{id}/finalization` tự gửi thông báo phân công cho ca viên còn dòng chưa được báo (quyết định owner
+  2026-12-03). Web đang gọi thêm `notifications` với `memberIds: []` ngay sau đó: vẫn an toàn (không ai nhận hai lần), có thể
+  bỏ lời gọi này.
+- `RosterAssignmentDto` thêm `notifiedAt` (lần cuối báo ca viên dòng đó; `null` = chưa báo).
+- `POST api/director-nominations/{id}/cancel` nhận thêm đề cử `InTraining` và `Trained` (kết thúc không bổ nhiệm, ca viên đề cử
+  lại được).
+- `GET api/director-nominations/eligibility` thêm `hasOpenNomination`.
+- `SongListDto` thêm `proposedByFullName` (mọi API trả danh sách bài hát, kể cả `GET api/song-lists/pending`).
+- Lỗi chốt phân công do một dòng không còn hợp lệ đã có `details.assignmentId` từ trước (`042e2ac`); FE đọc trường này thay vì
+  tách id từ `message`.
+
 ## 2026-12-03
 
 ### Phá vỡ

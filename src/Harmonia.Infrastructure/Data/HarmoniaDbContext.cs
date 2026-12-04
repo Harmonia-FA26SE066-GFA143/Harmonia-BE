@@ -13,6 +13,12 @@ public class HarmoniaDbContext(DbContextOptions<HarmoniaDbContext> options) : Db
     /// </summary>
     public const string SearchCollation = "Latin1_General_100_CI_AI";
 
+    /// <summary>
+    /// Collation duplicate song titles compare under: ignores case but keeps diacritics, so "Xin Vâng" matches
+    /// "xin vâng" and not "Xin Vang" ("Mẹ" and "Me" are different songs).
+    /// </summary>
+    public const string TitleCollation = "Latin1_General_100_CI_AS";
+
     public DbSet<User> Users => Set<User>();
 
     public DbSet<Role> Roles => Set<Role>();

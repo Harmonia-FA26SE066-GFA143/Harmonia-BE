@@ -187,6 +187,13 @@ public class RosterService(
         roster.FinalizedBy = currentUser.UserId;
         await rosterRepository.SaveChangesAsync(cancellationToken);
 
+        // Owner decision 2026-12-03: finalizing announces at once, to members not told yet; the roster stays finalized
+        // if this fails, and the director can still send from POST .../notifications.
+        if ((await SendNotificationsAsync(roster.Id, new SendRosterNotificationsRequest(), cancellationToken)).IsSuccess)
+        {
+            assignments = await rosterRepository.GetAssignmentsWithEligibilityAsync(roster.Id, roster.EventId, cancellationToken);
+        }
+
         var dto = mapper.Map<ServiceRosterDto>(roster);
         dto.Assignments = await ToAssignmentDtosAsync(roster.LiturgicalEvent, assignments, cancellationToken);
         dto.Shortages = ComputeShortages(roster.LiturgicalEvent, songList, assignments);

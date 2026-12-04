@@ -16,6 +16,8 @@ public class SongListDto
 
     public Guid ProposedBy { get; set; }
 
+    public string ProposedByFullName { get; set; } = string.Empty;
+
     public Guid? PreviousVersionId { get; set; }
 
     public DateTime? SubmittedAt { get; set; }

@@ -863,6 +863,25 @@ public class RosterServiceTests
     }
 
     [Fact]
+    public async Task Finalize_NotifiesMembersNotToldYet_AndReturnsTheirStampedLines_Async()
+    {
+        var told = NotifiableLine(_an, notifiedAt: DateTime.UtcNow.AddDays(-1));
+        var newcomer = NotifiableLine(_binh);
+        var roster = FinalizableRoster(RosterStatus.Suggested, told, newcomer);
+        foreach (var line in new[] { told, newcomer }) roster.Assignments.Add(line);
+        _repository.GetRosterForNotificationAsync(roster.Id, _ct).Returns(roster);
+
+        var result = await _sut.FinalizeAsync(roster.Id, _ct);
+
+        Assert.True(result.IsSuccess);
+        await _notifications.Received(1).SendAsync(
+            Arg.Is<SendNotificationRequest>(x => x.Type == NotificationType.AssignmentNotice
+                && x.RecipientUserIds.Single() == newcomer.Member.UserId),
+            _ct);
+        Assert.All(result.Value!.Assignments, x => Assert.NotNull(x.NotifiedAt));
+    }
+
+    [Fact]
     public async Task Finalize_MissingRoster_ReturnsRosterNotFound_Async()
     {
         Assert.Equal(ErrorCodes.RosterNotFound, (await _sut.FinalizeAsync(Guid.NewGuid(), _ct)).Code);

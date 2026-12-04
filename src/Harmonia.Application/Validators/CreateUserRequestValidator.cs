@@ -9,7 +9,7 @@ public class CreateUserRequestValidator : AbstractValidator<CreateUserRequest>
     public CreateUserRequestValidator()
     {
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
-        RuleFor(x => x.FullName).MaximumLength(100);
+        RuleFor(x => x.FullName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Phone).MaximumLength(20);
         RuleFor(x => x.SaintName).MaximumLength(50);
         RuleFor(x => x.Gender).NotNull().IsInEnum();

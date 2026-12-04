@@ -192,6 +192,14 @@ public class LiturgicalEventService(
             return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventSlotTaken);
         }
 
+        // A rehearsal prepares the Mass, so moving the Mass earlier may not leave one ending after it.
+        var newStart = request.EventDate.ToDateTime(request.Time);
+        if (newStart < liturgicalEvent.EventDate.ToDateTime(liturgicalEvent.Time)
+            && await rehearsalRepository.HasEndingAfterAsync(id, VietnamTime.ToUtc(newStart), cancellationToken))
+        {
+            return Result<LiturgicalEventDto>.Failure(ErrorCodes.RehearsalAfterEvent);
+        }
+
         var dateChanged = liturgicalEvent.EventDate != request.EventDate;
         var rescheduled = isPublished
             && (dateChanged || liturgicalEvent.Time != request.Time || liturgicalEvent.LocationId != request.LocationId);

@@ -264,6 +264,31 @@ public class PracticeAssignmentServiceTests
     }
 
     [Fact]
+    public async Task Update_OverdueAssignmentKeepingItsDueDate_CanBeRetitled_Async()
+    {
+        var assignment = Existing();
+        assignment.DueDate = DateTime.UtcNow.AddDays(-2);
+
+        var result = await _sut.UpdateAsync(
+            assignment.Id, new UpdatePracticeAssignmentRequest { Title = "Renamed", DueDate = assignment.DueDate }, _ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Renamed", assignment.Title);
+    }
+
+    [Fact]
+    public async Task Update_DueDateMovedIntoThePast_ReturnsDueDateInPast_Async()
+    {
+        var assignment = Existing();
+
+        var result = await _sut.UpdateAsync(
+            assignment.Id, new UpdatePracticeAssignmentRequest { Title = "New", DueDate = DateTime.UtcNow.AddDays(-1) }, _ct);
+
+        Assert.Equal(ErrorCodes.PracticeDueDateInPast, result.Code);
+        await _assignments.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
     public async Task Update_AssignmentOfAnotherDirectorsChoir_ReturnsNotFound_Async()
     {
         var assignment = Existing();

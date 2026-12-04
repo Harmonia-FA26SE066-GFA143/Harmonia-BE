@@ -159,6 +159,12 @@ public class PracticeAssignmentService(
             return Result<PracticeAssignmentDto>.Failure(ErrorCodes.PracticeAssignmentNotFound);
         }
 
+        // Checked only when the date moves, so an overdue assignment can still be retitled.
+        if (request.DueDate != assignment.DueDate && request.DueDate <= DateTime.UtcNow)
+        {
+            return Result<PracticeAssignmentDto>.Failure(ErrorCodes.PracticeDueDateInPast);
+        }
+
         // Checked only when the date moves, so an older assignment due after its event can still be retitled.
         if (request.DueDate != assignment.DueDate && assignment.EventId is { } eventId
             && await liturgicalEventRepository.GetByIdAsync(eventId, cancellationToken) is { } liturgicalEvent

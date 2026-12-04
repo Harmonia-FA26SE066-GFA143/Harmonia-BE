@@ -20,6 +20,7 @@ public class SongListRepository(HarmoniaDbContext dbContext)
             .Include(x => x.Items).ThenInclude(i => i.Song)
             .Include(x => x.Items).ThenInclude(i => i.Slot)
             .Include(x => x.Reviews)
+            .Include(x => x.Proposer)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public Task<SongList?> GetLatestVersionAsync(Guid eventId, CancellationToken cancellationToken) =>
@@ -34,6 +35,7 @@ public class SongListRepository(HarmoniaDbContext dbContext)
             .Include(x => x.Items).ThenInclude(i => i.Song)
             .Include(x => x.Items).ThenInclude(i => i.Slot)
             .Include(x => x.Reviews)
+            .Include(x => x.Proposer)
             .FirstOrDefaultAsync(x => x.EventId == eventId && x.Status == SongListStatus.Approved, cancellationToken);
 
     public Task<SongList?> GetLatestWithDetailsAsync(Guid eventId, bool includeDraft, CancellationToken cancellationToken) =>
@@ -43,6 +45,7 @@ public class SongListRepository(HarmoniaDbContext dbContext)
             .Include(x => x.Items).ThenInclude(i => i.Song)
             .Include(x => x.Items).ThenInclude(i => i.Slot)
             .Include(x => x.Reviews)
+            .Include(x => x.Proposer)
             .Where(x => x.EventId == eventId && (includeDraft || x.Status != SongListStatus.Draft))
             .OrderByDescending(x => x.Version)
             .FirstOrDefaultAsync(cancellationToken);
@@ -54,6 +57,7 @@ public class SongListRepository(HarmoniaDbContext dbContext)
             .Include(x => x.Items).ThenInclude(i => i.Song)
             .Include(x => x.Items).ThenInclude(i => i.Slot)
             .Include(x => x.Reviews)
+            .Include(x => x.Proposer)
             .Where(x => x.EventId == eventId && (includeDraft || x.Status != SongListStatus.Draft))
             .OrderByDescending(x => x.Version)
             .ToListAsync(cancellationToken);
@@ -61,6 +65,7 @@ public class SongListRepository(HarmoniaDbContext dbContext)
     public Task<List<SongList>> GetByStatusAsync(SongListStatus status, CancellationToken cancellationToken) =>
         DbContext.SongLists
             .Include(x => x.LiturgicalEvent)
+            .Include(x => x.Proposer)
             .Where(x => x.Status == status)
             .OrderBy(x => x.SubmittedAt)
             .ToListAsync(cancellationToken);
