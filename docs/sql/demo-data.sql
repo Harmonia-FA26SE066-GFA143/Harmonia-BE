@@ -6,7 +6,7 @@
         demo dừng với lỗi "Run the API once". Trỏ connection string vào DB này, chạy API một lần để DataSeeder tạo
         role, Admin đầu tiên, loại lễ, nghi thức, vị trí trong lễ, mùa phụng vụ, system settings. File có lệnh GO:
         chạy bằng SSMS, Azure Data Studio hoặc sqlcmd.
-     2. Kho nhạc (86 bài, 16 tư liệu) chép từ HarmoniaDb; file nằm trên Cloudinary nên DB mới
+     2. Kho nhạc (88 bài, 30 tư liệu) chép từ HarmoniaDb_Demo_1 ngày 2026-12-07; file nằm trên Cloudinary nên DB mới
         phải dùng cùng tài khoản Cloudinary. Chỉ chép khi bảng Songs trống; reset GIỮ kho nhạc, kể cả file nhóm thêm tay.
      3. SỬA @DefenseDate rồi chạy file này lần 2. Mọi ngày giờ được tính theo ngày bảo vệ:
           @Sun0 = Chúa nhật đầu tiên SAU ngày bảo vệ (lễ 8:00 ở Demo 4)
@@ -3459,7 +3459,7 @@ GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
-DECLARE @DefenseDate date = '2026-12-03';   -- <<< SỬA: ngày bảo vệ, ví dụ '2027-03-15'
+DECLARE @DefenseDate date = '2026-12-07';   -- <<< SỬA: ngày bảo vệ, ví dụ '2027-03-15'
 IF @DefenseDate IS NULL THROW 50000, 'Set @DefenseDate at the top of the file first.', 1;
 DECLARE @Sun0 date = DATEADD(day, 7 - DATEDIFF(day, '19000107', @DefenseDate) % 7, @DefenseDate);
 DECLARE @Xmas date = DATEFROMPARTS(YEAR(@DefenseDate) + IIF(@DefenseDate > DATEFROMPARTS(YEAR(@DefenseDate), 12, 24), 1, 0), 12, 25);
@@ -3571,50 +3571,50 @@ WHEN NOT MATCHED THEN INSERT ([Id], [CategoryId], [Name], [Description], [IsActi
 
 IF NOT EXISTS (SELECT 1 FROM Songs)
 BEGIN
-    -- Songs: 86 rows
+    -- Songs: 88 rows
     INSERT INTO [Songs] ([Id], [Title], [Composer], [Lyricist], [MusicalKey], [Tempo], [Notes], [IsActive], [CreatedAt], [CreatedBy], [UpdatedAt], [UpdatedBy]) VALUES
       (N'1C624761-A3FB-499C-9AB5-AEFC2D28C119', N'The Orphan’s Prayer', N'Abrams, Harriett', N'M. G. Lewis', NULL, NULL, NULL, 1, N'2026-11-17T05:28:04.4681846', @AdminId, NULL, NULL),
-      (N'CB34FE5C-245F-4E73-904F-040BA3A67766', N'Nhập lễ (1-10)', NULL, NULL, NULL, NULL, NULL, 1, N'2026-11-17T05:41:47.1703364', @AdminId, NULL, NULL),
+      (N'CB34FE5C-245F-4E73-904F-040BA3A67766', N'Nhập lễ (1-10)', NULL, NULL, NULL, NULL, NULL, 0, N'2026-11-17T05:41:47.1703364', @AdminId, N'2026-12-02T08:41:17.0839981', N'DE010000-0000-4000-8000-000000000002'),
       (N'F451EF25-F2B9-4905-ACDB-D1665350441E', N'Hãy đến mừng Xuân', N'Lm. La Thập Tự', NULL, NULL, NULL, N'Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/1-nhap-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T02:56:45.3000932', @AdminId, N'2026-11-29T09:19:34.2120291', NULL),
-      (N'F1B35707-151A-4A54-BDFE-2FA8387E372C', N'Vui lên nào', N'Lm. Giang Tâm', NULL, NULL, NULL, NULL, 1, N'2026-11-18T03:02:16.6802265', @AdminId, N'2026-11-27T10:15:47.4749751', NULL),
+      (N'F1B35707-151A-4A54-BDFE-2FA8387E372C', N'Vui lên nào', N'Lm. Giang Tâm', NULL, NULL, NULL, NULL, 1, N'2026-11-18T03:02:16.6802265', @AdminId, N'2026-12-02T09:32:53.3465578', N'DE010000-0000-4000-8000-000000000002'),
       (N'BDD76CAF-5509-47D5-BB69-D1C5DF6B8388', N'Mừng Các Thánh', N'Lm. Hoài Đức', NULL, NULL, NULL, N'Thể loại: Nhập lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/1-nhap-le/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:03:16.0295922', @AdminId, NULL, NULL),
-      (N'FAE64581-A589-49BB-9980-20049146507E', N'Lên đường về Nhà Cha', N'Mai Nguyên Vũ', NULL, NULL, NULL, N'Thể loại: Nhập lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/1-nhap-le/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:03:25.2607173', @AdminId, NULL, NULL),
+      (N'FAE64581-A589-49BB-9980-20049146507E', N'Lên đường về Nhà Cha', N'Mai Nguyên Vũ', NULL, NULL, NULL, N'Thể loại: Nhập lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/1-nhap-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:03:25.2607173', @AdminId, N'2026-12-02T08:29:52.7158876', N'DE010000-0000-4000-8000-000000000002'),
       (N'6D77BEC7-AFBB-4603-98D1-9F7575D9D3D3', N'Hãy lắng nghe', N'Lm. Mi Trầm', NULL, NULL, NULL, N'Thể loại: Nhập lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/1-nhap-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:03:34.3721578', @AdminId, N'2026-11-29T09:19:40.3755604', NULL),
       (N'FE55EB63-4ACC-4253-A430-ED7CB6A5D429', N'Lễ dâng đầu năm', N'Xuân Đàn', NULL, NULL, NULL, N'Thể loại: Dâng lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/2-dang-le/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:03:53.6222967', @AdminId, NULL, NULL),
       (N'4850E9E9-CE5E-4C07-A3AC-F14880EF28A0', N'Dâng lời tạ ơn', N'Phanxicô', NULL, NULL, NULL, N'Thể loại: Dâng lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/2-dang-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:04:02.7560383', @AdminId, N'2026-11-29T09:20:02.9842789', NULL),
       (N'43C1DE1A-8C2D-472F-AA3B-AF537E897A89', N'Lễ dâng tạ ơn', N'Phạm Đức Huyến', NULL, NULL, NULL, N'Thể loại: Dâng lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/2-dang-le/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:04:11.8006175', @AdminId, NULL, NULL),
       (N'B125CF25-36B0-4A2E-8AEE-B9D63D86F50C', N'Dâng tuổi xuân', N'Lm. Mi Trầm', NULL, NULL, NULL, N'Thể loại: Dâng lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/2-dang-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:04:20.8861409', @AdminId, N'2026-11-29T09:18:59.4610802', NULL),
       (N'EFB10093-903A-47B5-86CF-244B19205B0F', N'Tấm bánh với ly rượu', N'Lm. Nguyễn Duy', NULL, NULL, NULL, N'Thể loại: Dâng lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/a-theo-thanh-le/2-dang-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:04:30.0643363', @AdminId, N'2026-11-29T09:20:17.4107677', NULL),
-      (N'282D8C8C-25AE-48B6-A211-41C0F9E86185', N'Con vững tin nơi Ngài', N'Viễn Xứ', NULL, NULL, NULL, N'Thể loại: Hiệp lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/03/02/thanh-ca-imprimatur-hiep-le/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:04:46.8635642', @AdminId, NULL, NULL),
+      (N'282D8C8C-25AE-48B6-A211-41C0F9E86185', N'Con vững tin nơi Ngài', N'Viễn Xứ', NULL, NULL, NULL, N'Thể loại: Hiệp lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/03/02/thanh-ca-imprimatur-hiep-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:04:46.8635642', @AdminId, N'2026-12-02T08:26:41.3168826', N'DE010000-0000-4000-8000-000000000002'),
       (N'F3CAF0D6-499A-4109-9B56-B8874AF6EA81', N'Tình Ngài 1', N'Viễn Xứ', NULL, NULL, NULL, N'Thể loại: Hiệp lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/03/02/thanh-ca-imprimatur-hiep-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:04:55.9294723', @AdminId, N'2026-11-29T09:19:28.2048282', NULL),
-      (N'7F3F3EF3-ECE2-414A-895A-9617797D629D', N'Bánh Hằng Sống', N'Thế Thông', NULL, NULL, NULL, N'Thể loại: Hiệp lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/03/02/thanh-ca-imprimatur-hiep-le/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:05:05.0241132', @AdminId, N'2026-11-25T11:21:12.0751069', NULL),
+      (N'7F3F3EF3-ECE2-414A-895A-9617797D629D', N'Bánh Hằng Sống', N'Thế Thông', NULL, NULL, NULL, N'Thể loại: Hiệp lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/03/02/thanh-ca-imprimatur-hiep-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:05:05.0241132', @AdminId, N'2026-12-02T08:26:50.6851354', N'DE010000-0000-4000-8000-000000000002'),
       (N'D6CDBC79-23BD-4B99-B936-5971F86DA1AF', N'Dẫn con từng bước', N'Lm. Nguyễn Duy', NULL, NULL, NULL, N'Thể loại: Hiệp lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/03/02/thanh-ca-imprimatur-hiep-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:05:14.1648094', @AdminId, N'2026-11-27T10:26:01.7353271', NULL),
       (N'32355F61-3EA3-48E8-9E4D-C62C3A8E89B7', N'Bỏ Ngài con biết theo ai?', N'Sr. Hiền Hòa', NULL, NULL, NULL, N'Thể loại: Hiệp lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/03/02/thanh-ca-imprimatur-hiep-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:05:26.9176007', @AdminId, N'2026-11-29T09:20:22.6482763', NULL),
       (N'BD7377A0-5D05-4709-B9DF-E7794B254701', N'Ra về trong an bình', N'Lm. Kim Long', NULL, NULL, NULL, N'Thể loại: Kết lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/02/24/thanh-ca-imprimatur-ket-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:05:44.8408065', @AdminId, N'2026-11-27T10:26:27.9811429', NULL),
-      (N'71E504B1-CA27-495E-8EA5-D19B227E0243', N'Ta ra về', N'Lm. Kim Long', NULL, NULL, NULL, N'Thể loại: Kết lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/02/24/thanh-ca-imprimatur-ket-le/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:05:54.0521054', @AdminId, NULL, NULL),
-      (N'2EE6F07F-6F4C-4285-8FB0-EEC380D8AA87', N'Thánh lễ đã hết', N'Lm. Kim Long', NULL, NULL, NULL, N'Thể loại: Kết lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/02/24/thanh-ca-imprimatur-ket-le/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:06:03.2726232', @AdminId, NULL, NULL),
+      (N'71E504B1-CA27-495E-8EA5-D19B227E0243', N'Ta ra về', N'Lm. Kim Long', NULL, NULL, NULL, N'Thể loại: Kết lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/02/24/thanh-ca-imprimatur-ket-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:05:54.0521054', @AdminId, N'2026-12-02T08:42:12.8575278', N'DE010000-0000-4000-8000-000000000002'),
+      (N'2EE6F07F-6F4C-4285-8FB0-EEC380D8AA87', N'Thánh lễ đã hết', N'Lm. Kim Long', NULL, NULL, NULL, N'Thể loại: Kết lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/02/24/thanh-ca-imprimatur-ket-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:06:03.2726232', @AdminId, N'2026-12-02T08:39:28.7020172', N'DE010000-0000-4000-8000-000000000002'),
       (N'E5530952-1C71-4311-A506-BE461023F398', N'Đi gieo Tin Mừng', N'Lm. Nguyễn Duy', NULL, NULL, NULL, N'Thể loại: Kết lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/02/24/thanh-ca-imprimatur-ket-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:06:12.4853921', @AdminId, N'2026-11-27T10:25:36.9316702', NULL),
-      (N'8ED4BA7F-C443-4940-8DDF-AA9F70A99415', N'Nhân chứng Phúc Âm', N'Lm. Thành Tâm', NULL, NULL, NULL, N'Thể loại: Kết lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/02/24/thanh-ca-imprimatur-ket-le/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:06:21.6910904', @AdminId, NULL, NULL),
+      (N'8ED4BA7F-C443-4940-8DDF-AA9F70A99415', N'Nhân chứng Phúc Âm', N'Lm. Thành Tâm', NULL, NULL, NULL, N'Thể loại: Kết lễ | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/2025/02/24/thanh-ca-imprimatur-ket-le/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:06:21.6910904', @AdminId, N'2026-12-02T08:41:33.9638091', N'DE010000-0000-4000-8000-000000000002'),
       (N'7DAD2B70-6A97-4F27-A7CC-BDE2308E060C', N'Hãy tỉnh thức', N'Lm. Thành Tâm', NULL, NULL, NULL, N'Thể loại: Mùa Vọng | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/1-mua-vong/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:06:40.2001195', @AdminId, N'2026-11-29T09:19:52.4561097', NULL),
       (N'A3C5D4A9-659E-4EA1-8D30-42E6C52EC7ED', N'Đợi trông', N'Thanh Lâm (Song Mộc)', NULL, NULL, NULL, N'Thể loại: Mùa Vọng | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/1-mua-vong/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:07:17.6506355', @AdminId, N'2026-11-29T09:17:29.2177290', NULL),
-      (N'2055F179-2C9A-4327-90FD-AA174B7B9A07', N'Kìa Chúa ngự đến', N'Lm. Kim Long', NULL, NULL, NULL, N'Thể loại: Mùa Vọng | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/1-mua-vong/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:07:34.2608447', @AdminId, NULL, NULL),
-      (N'CE196A43-FC6C-498E-85AC-83B95FE81794', N'Nguyện trời cao', N'Lm. Kim Long', NULL, NULL, NULL, N'Thể loại: Mùa Vọng | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/1-mua-vong/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:07:50.8711258', @AdminId, NULL, NULL),
-      (N'D4760DD9-17F4-4ED6-878F-C082B02DB419', N'Nước trời đã gần', N'Lm. Thành Tâm', NULL, NULL, NULL, N'Thể loại: Mùa Vọng | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/1-mua-vong/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:08:07.4431988', @AdminId, NULL, NULL),
+      (N'2055F179-2C9A-4327-90FD-AA174B7B9A07', N'Kìa Chúa ngự đến', N'Lm. Kim Long', NULL, NULL, NULL, N'Thể loại: Mùa Vọng | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/1-mua-vong/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:07:34.2608447', @AdminId, N'2026-12-02T08:30:13.5895777', N'DE010000-0000-4000-8000-000000000002'),
+      (N'CE196A43-FC6C-498E-85AC-83B95FE81794', N'Nguyện trời cao', N'Lm. Kim Long', NULL, NULL, NULL, N'Thể loại: Mùa Vọng | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/1-mua-vong/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:07:50.8711258', @AdminId, N'2026-12-02T08:41:51.5343588', N'DE010000-0000-4000-8000-000000000002'),
+      (N'D4760DD9-17F4-4ED6-878F-C082B02DB419', N'Nước trời đã gần', N'Lm. Thành Tâm', NULL, NULL, NULL, N'Thể loại: Mùa Vọng | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/1-mua-vong/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:08:07.4431988', @AdminId, N'2026-12-02T08:39:46.8208028', N'DE010000-0000-4000-8000-000000000002'),
       (N'291C637C-5442-437A-BBD9-6621D3009B13', N'Đêm tình thương', N'Lm. Thái Nguyên', NULL, NULL, NULL, N'Thể loại: Mùa Giáng Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/2-mua-giang-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:08:32.1039494', @AdminId, N'2026-11-29T09:17:37.3818292', NULL),
       (N'2E28AC1A-3A7D-4689-AA12-564757E9823F', N'Xin Ngài ở giữa chúng con', N'Sr. Trầm Hương', NULL, NULL, NULL, N'Thể loại: Mùa Giáng Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/2-mua-giang-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:08:48.7099334', @AdminId, N'2026-11-29T09:19:21.7359583', NULL),
       (N'55D1A736-9F8C-4077-BE67-B2DADB8D0BA0', N'Đêm hồng ân', N'Phùng Minh Mẫn', NULL, NULL, NULL, N'Thể loại: Mùa Giáng Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/2-mua-giang-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:09:05.3140872', @AdminId, N'2026-11-29T09:17:21.8659687', NULL),
       (N'6530FC1F-6C17-4F52-B94E-DEE640E6C807', N'Trong đêm hồng phúc', N'Phùng Minh Mẫn', NULL, NULL, NULL, N'Thể loại: Mùa Giáng Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/2-mua-giang-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:09:21.9008128', @AdminId, N'2026-11-29T09:19:12.0582016', NULL),
       (N'233C436B-308E-4DFD-9BBF-C1323D367D6D', N'Dâng Chúa trong đền thờ', N'Lm. Bùi Ninh', NULL, NULL, NULL, N'Thể loại: Mùa Giáng Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/2-mua-giang-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:09:38.4526424', @AdminId, N'2026-11-29T09:20:07.7360374', NULL),
       (N'A53FF4B9-6A2F-428E-BA8C-F5EBFAECDC09', N'Luật yêu thương', N'Lm. Nguyễn Duy', NULL, NULL, NULL, N'Thể loại: Mùa Chay | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/3-mua-chay/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:10:57.4213343', @AdminId, N'2026-11-29T09:17:03.4234248', NULL),
-      (N'0AEB58A5-410D-4950-8756-4558F84B2204', N'Mẹ Sầu Bi', N'Lm. Giang Tâm', NULL, NULL, NULL, N'Thể loại: Mùa Chay | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/3-mua-chay/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:11:14.0034922', @AdminId, NULL, NULL),
-      (N'1B41AC86-70A2-463F-83DB-FD88AEFE4902', N'Chút lòng son', N'Hồng Trần Phạm Đình Đài', NULL, NULL, NULL, N'Thể loại: Mùa Chay | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/3-mua-chay/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:11:30.5648624', @AdminId, NULL, NULL),
+      (N'0AEB58A5-410D-4950-8756-4558F84B2204', N'Mẹ Sầu Bi', N'Lm. Giang Tâm', NULL, NULL, NULL, N'Thể loại: Mùa Chay | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/3-mua-chay/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:11:14.0034922', @AdminId, N'2026-12-02T08:30:57.1038928', N'DE010000-0000-4000-8000-000000000002'),
+      (N'1B41AC86-70A2-463F-83DB-FD88AEFE4902', N'Chút lòng son', N'Hồng Trần Phạm Đình Đài', NULL, NULL, NULL, N'Thể loại: Mùa Chay | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/3-mua-chay/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:11:30.5648624', @AdminId, N'2026-12-02T08:27:30.7768812', N'DE010000-0000-4000-8000-000000000002'),
       (N'98FCC3A9-B4A2-4CB7-A72C-6840E13792C3', N'Hãy quay về', N'Xuân Hoàng, O.Cist.', NULL, NULL, NULL, N'Thể loại: Mùa Chay | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/3-mua-chay/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:11:47.1090575', @AdminId, N'2026-11-29T09:19:46.1539879', NULL),
-      (N'8DE45EB7-6CB7-476D-823C-52927E55B0A7', N'Thánh Giá hiên ngang', N'Hải Triều', NULL, NULL, NULL, N'Thể loại: Mùa Chay | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/3-mua-chay/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:12:03.6558893', @AdminId, NULL, NULL),
-      (N'96550E4C-F2D7-4572-8D8D-2F1AD514EF61', N'Tín thác Lòng Thương Xót Chúa', N'Dấu Chân', NULL, NULL, NULL, N'Thể loại: Mùa Phục Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/4-mua-phuc-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:12:29.4515821', @AdminId, NULL, NULL),
+      (N'8DE45EB7-6CB7-476D-823C-52927E55B0A7', N'Thánh Giá hiên ngang', N'Hải Triều', NULL, NULL, NULL, N'Thể loại: Mùa Chay | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/3-mua-chay/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:12:03.6558893', @AdminId, N'2026-12-02T08:40:57.7041945', N'DE010000-0000-4000-8000-000000000002'),
+      (N'96550E4C-F2D7-4572-8D8D-2F1AD514EF61', N'Tín thác Lòng Thương Xót Chúa', N'Dấu Chân', NULL, NULL, NULL, N'Thể loại: Mùa Phục Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/4-mua-phuc-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:12:29.4515821', @AdminId, N'2026-12-02T08:25:48.1594635', N'DE010000-0000-4000-8000-000000000002'),
       (N'59577B89-73BA-4905-9D56-5C52E6A1FC5E', N'Bài ca đức tin', N'Ngọc Linh', NULL, NULL, NULL, N'Thể loại: Mùa Phục Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/4-mua-phuc-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:12:46.0421005', @AdminId, N'2026-11-29T09:17:12.0608377', NULL),
-      (N'2EFB1F99-F30F-4D95-A66C-D82D4BAEDCE7', N'Alleluia Chúa sống lại', N'Phạm Liên Hùng', NULL, NULL, NULL, N'Nguồn : https://www.dieuca.net/2026/04/alleluia-chua-da-song-lai-pham-lien-hung.html', 1, N'2026-11-18T03:13:02.6551793', @AdminId, N'2026-11-27T10:00:55.5661011', NULL),
-      (N'D5C32C2A-CE03-4A6E-89EE-F2B1C9D88297', N'Này chị Maria Mađalêna', N'Lm. Xuân Thảo', NULL, NULL, NULL, N'Thể loại: Mùa Phục Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/4-mua-phuc-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:13:19.2551428', @AdminId, NULL, NULL),
-      (N'390E53D1-695E-40C5-A6DB-4D509D69079F', N'Toàn thể địa cầu (Tv. 99)', N'Lm. Bùi Ninh', NULL, NULL, NULL, N'Thể loại: Mùa Phục Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/4-mua-phuc-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 1, N'2026-11-18T03:13:35.8395772', @AdminId, NULL, NULL),
+      (N'2EFB1F99-F30F-4D95-A66C-D82D4BAEDCE7', N'Alleluia Chúa sống lại', N'Phạm Liên Hùng', NULL, NULL, NULL, N'Nguồn : https://www.dieuca.net/2026/04/alleluia-chua-da-song-lai-pham-lien-hung.html', 1, N'2026-11-18T03:13:02.6551793', @AdminId, N'2026-12-03T04:50:33.9544229', N'DE010000-0000-4000-8000-000000000002'),
+      (N'D5C32C2A-CE03-4A6E-89EE-F2B1C9D88297', N'Này chị Maria Mađalêna', N'Lm. Xuân Thảo', NULL, NULL, NULL, N'Thể loại: Mùa Phục Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/4-mua-phuc-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:13:19.2551428', @AdminId, N'2026-12-02T08:30:42.8813099', N'DE010000-0000-4000-8000-000000000002'),
+      (N'390E53D1-695E-40C5-A6DB-4D509D69079F', N'Toàn thể địa cầu (Tv. 99)', N'Lm. Bùi Ninh', NULL, NULL, NULL, N'Thể loại: Mùa Phục Sinh | Nguồn chính: https://equable-orangutan-b42.notion.site/Th-nh-Ca-Imprimatur-2d8bd488e640826c8c0b818477202b39 | Đối chiếu PDF + audio: https://loinhacthanhcablog.wordpress.com/category/b-theo-mua-phung-vu/4-mua-phuc-sinh/ | Phân loại tham khảo: https://www.dieuca.net/', 0, N'2026-11-18T03:13:35.8395772', @AdminId, N'2026-12-02T08:29:16.1786540', N'DE010000-0000-4000-8000-000000000002'),
       (N'1E1D7ADC-2689-4981-9CE3-B593E62A8629', N'Xin Vâng', NULL, NULL, N'Sol trưởng', NULL, N'Nguồn MuseScore:
 https://musescore.com/user/128006933/scores/39816953', 1, N'2026-11-26T11:15:02.2987700', @AdminId, NULL, NULL),
       (N'72EB6209-FC05-4425-9684-64D8B60CF104', N'Đáp ca CN XIV Thường Niên – Năm B (Tv 122)', N'Ngọc Diệp', NULL, NULL, NULL, N'Đáp ca Chúa nhật XIV Thường Niên – Năm B, Thánh Vịnh 122.
@@ -3624,51 +3624,53 @@ Bản tham khảo gồm 53 ô nhịp, thời lượng khoảng 2:27.
 
 Nguồn MuseScore:
 https://musescore.com/user/1185421/scores/6849526', 1, N'2026-11-26T11:16:00.8952011', @AdminId, N'2026-11-26T13:37:15.0307692', NULL),
-      (N'C7C5DCD0-1D82-4CEF-9839-35FB0AFF826E', N'Đấng Lạ Lùng – Đấng Mưu Luận', N'Nguyễn Chung', NULL, N'Đô trưởng', NULL, NULL, 1, N'2026-11-26T11:28:51.8436358', @AdminId, N'2026-11-26T13:37:15.0307692', NULL),
+      (N'C7C5DCD0-1D82-4CEF-9839-35FB0AFF826E', N'Đấng Lạ Lùng – Đấng Mưu Luận', N'Nguyễn Chung', NULL, N'Đô trưởng', NULL, NULL, 1, N'2026-11-26T11:28:51.8436358', @AdminId, N'2026-12-02T09:35:16.4908535', N'DE010000-0000-4000-8000-000000000002'),
       (N'6B954313-667E-4233-8121-E09065CC8AB7', N'Máng Rơm Lòng Con', N'Nguyễn Chung', NULL, N'Sol trưởng', NULL, N'Thánh ca suy niệm về máng cỏ và việc đón Chúa ngự vào tâm hồn.
 Nguồn MuseScore:
-https://musescore.com/user/3893441/scores/40302183', 1, N'2026-11-26T11:33:24.7130628', @AdminId, NULL, NULL),
-      (N'257B451F-6347-4D86-A521-0680026BFB46', N'Mừng Ngôi Hai Hạ Sinh', N'Bạch Vân', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Mùa Giáng Sinh. Nguồn Điệu Ca: https://www.dieuca.net/2025/10/mung-ngoi-hai-ha-sinh-bach-van.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Mừng%20Ngôi%20Hai%20Hạ%20Sinh. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF đúng tên bài', 1, N'2026-11-27T11:06:01.7686620', @AdminId, NULL, NULL),
-      (N'33F6191B-BAE0-4107-A478-CF7CEECF4905', N'Hoan Ca Phục Sinh', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Mùa Phục Sinh. Nguồn Điệu Ca: https://www.dieuca.net/2021/03/hoan-ca-phuc-sinh-nguyen-duy.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Hoan%20Ca%20Phục%20Sinh. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:08:34.4831877', @AdminId, NULL, NULL),
+https://musescore.com/user/3893441/scores/40302183', 1, N'2026-11-26T11:33:24.7130628', @AdminId, N'2026-12-02T08:23:22.4070942', N'DE010000-0000-4000-8000-000000000002'),
+      (N'257B451F-6347-4D86-A521-0680026BFB46', N'Mừng Ngôi Hai Hạ Sinh', N'Bạch Vân', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Mùa Giáng Sinh. Nguồn Điệu Ca: https://www.dieuca.net/2025/10/mung-ngoi-hai-ha-sinh-bach-van.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Mừng%20Ngôi%20Hai%20Hạ%20Sinh. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF đúng tên bài', 1, N'2026-11-27T11:06:01.7686620', @AdminId, N'2026-12-02T08:23:22.4070942', N'DE010000-0000-4000-8000-000000000002'),
+      (N'33F6191B-BAE0-4107-A478-CF7CEECF4905', N'Hoan Ca Phục Sinh', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Mùa Phục Sinh. Nguồn Điệu Ca: https://www.dieuca.net/2021/03/hoan-ca-phuc-sinh-nguyen-duy.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Hoan%20Ca%20Phục%20Sinh. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 0, N'2026-11-27T11:08:34.4831877', @AdminId, N'2026-12-02T08:25:56.2234284', N'DE010000-0000-4000-8000-000000000002'),
       (N'8158236D-C492-46DD-A315-EF771F299C28', N'Mừng Các Thánh', N'Hoài Đức', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Lễ Các Thánh. Nguồn Điệu Ca: https://www.dieuca.net/2017/10/mungcacthanh-hd.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Mừng%20Các%20Thánh. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:08:40.0475106', @AdminId, NULL, NULL),
-      (N'87A6007C-CE65-4089-BF7B-E26229AA0DC1', N'Ave Maria', N'Thành Tâm', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Lễ Đức Mẹ. Nguồn Điệu Ca: https://www.dieuca.net/2017/09/avemaria-tt.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Ave%20Maria. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Chọn đúng bản Thành Tâm; Ca Đoàn có MP3 + PDF', 1, N'2026-11-27T11:08:58.8478363', @AdminId, NULL, NULL),
-      (N'656F0170-45B4-4B9D-B0A4-D4ECB436346E', N'Đêm Thánh Vô Cùng', N'Franz Gruber; lời Việt: Hùng Lân', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Mùa Giáng Sinh. Nguồn Điệu Ca: https://www.dieuca.net/2017/11/demthanhvocung.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Đêm%20Thánh%20Vô%20Cùng. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Chọn đúng lời Việt Hùng Lân; Ca Đoàn có MP3 + PDF', 1, N'2026-11-27T11:09:03.7725132', @AdminId, NULL, NULL),
+      (N'87A6007C-CE65-4089-BF7B-E26229AA0DC1', N'Ave Maria', N'Thành Tâm', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Lễ Đức Mẹ. Nguồn Điệu Ca: https://www.dieuca.net/2017/09/avemaria-tt.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Ave%20Maria. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Chọn đúng bản Thành Tâm; Ca Đoàn có MP3 + PDF', 0, N'2026-11-27T11:08:58.8478363', @AdminId, N'2026-12-02T08:27:22.2999041', N'DE010000-0000-4000-8000-000000000002'),
+      (N'656F0170-45B4-4B9D-B0A4-D4ECB436346E', N'Đêm Thánh Vô Cùng', N'Franz Gruber; lời Việt: Hùng Lân', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Mùa Giáng Sinh. Nguồn Điệu Ca: https://www.dieuca.net/2017/11/demthanhvocung.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Đêm%20Thánh%20Vô%20Cùng. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Chọn đúng lời Việt Hùng Lân; Ca Đoàn có MP3 + PDF', 1, N'2026-11-27T11:09:03.7725132', @AdminId, N'2026-12-02T09:35:16.4908535', N'DE010000-0000-4000-8000-000000000002'),
       (N'3D0DE48E-BB1A-4965-85D0-E924CB4D2B80', N'Khi Nâng Chén Tạ Ơn (Tv 115)', N'Cát Minh', NULL, NULL, NULL, N'Phần phụng vụ: Đáp ca. Phân loại bổ sung: Lễ Tạ Ơn. Nguồn Điệu Ca: https://www.dieuca.net/2020/03/thanh-vinh-115-cat-minh.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Khi%20Nâng%20Chén%20Tạ%20Ơn. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Chọn đúng Tv 115 của Cát Minh; Ca Đoàn có MP3 + PDF', 1, N'2026-11-27T11:09:11.8807750', @AdminId, NULL, NULL),
-      (N'1FECCA02-47FB-474D-819E-478EFA52B3AD', N'Thánh Vịnh 120', N'Thanh Lâm', NULL, NULL, NULL, N'Phần phụng vụ: Đáp ca. Phân loại bổ sung: Chúa Nhật 29 Thường Niên C. Nguồn Điệu Ca: https://www.dieuca.net/2024/07/thanh-vinh-120-thanh-lam.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Thánh%20Vịnh%20120%20Thanh%20Lâm. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Bản Thanh Lâm; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:09:33.3565398', @AdminId, NULL, NULL),
+      (N'1FECCA02-47FB-474D-819E-478EFA52B3AD', N'Thánh Vịnh 120', N'Thanh Lâm', NULL, NULL, NULL, N'Phần phụng vụ: Đáp ca. Phân loại bổ sung: Chúa Nhật 29 Thường Niên C. Nguồn Điệu Ca: https://www.dieuca.net/2024/07/thanh-vinh-120-thanh-lam.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Thánh%20Vịnh%20120%20Thanh%20Lâm. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Bản Thanh Lâm; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:09:33.3565398', @AdminId, N'2026-12-02T08:23:22.4070942', N'DE010000-0000-4000-8000-000000000002'),
       (N'AA10319B-BB23-4FF9-838E-771DDB758DC5', N'Thánh Vịnh 79', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Đáp ca. Phân loại bổ sung: Chúa Nhật 27 Thường Niên A. Nguồn Điệu Ca: https://www.dieuca.net/2023/08/thanh-vinh-79-cn27tna-kim-long.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Thánh%20Vịnh%2079%20Kim%20Long. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Ca Đoàn: MP3 + PDF đúng tác giả Kim Long', 1, N'2026-11-27T11:10:59.6882962', @AdminId, NULL, NULL),
       (N'3650002C-0E65-4996-930D-DBE0DA0CD34E', N'THTM CN26 TNA', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Tung hô Tin Mừng. Phân loại bổ sung: Chúa Nhật 26 Thường Niên A. Nguồn Điệu Ca: https://www.dieuca.net/2023/08/thanh-vinh-24-cn26tna-kim-long.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=THTM%20CN%2026%20TN%20A. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Câu xướng nằm trong bản Tv 24 Kim Long; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:11:17.1040270', @AdminId, NULL, NULL),
       (N'B8DCB221-9783-4087-B300-C063298895E1', N'THTM CN28 TNA', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Tung hô Tin Mừng. Phân loại bổ sung: Chúa Nhật 28 Thường Niên A. Nguồn Điệu Ca: https://www.dieuca.net/2023/08/thanh-vinh-22-cn28tna-kim-long.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=THTM%20CN%2028%20TN%20A. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Câu xướng nằm trong bản Tv 22 Kim Long; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:11:34.4542124', @AdminId, NULL, NULL),
       (N'FC5BD1E4-1046-414C-ADD1-F100EFC852AF', N'Thánh Vịnh 121 (CN1MVA)', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Đáp ca. Phân loại bổ sung: Chúa Nhật 1 Mùa Vọng A. Nguồn Điệu Ca: https://www.dieuca.net/2022/07/thanh-vinh-121-cn1mva-kim-long.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Thánh%20Vịnh%20121%20CN%201%20Mùa%20Vọng%20A. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Ca Đoàn: MP3 + PDF đúng tác giả Kim Long', 1, N'2026-11-27T11:12:09.4631548', @AdminId, NULL, NULL),
       (N'412B26C2-FB36-4796-B60E-51E2BD334C45', N'THTM CN30 TNA', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Tung hô Tin Mừng. Phân loại bổ sung: Chúa Nhật 30 Thường Niên A. Nguồn Điệu Ca: https://www.dieuca.net/2023/10/tcpv-chua-nhat-30-thuong-nien-a.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=THTM%20CN%2030%20TN%20A. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Câu xướng nằm trong bản Tv 17 Kim Long; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:13:14.8157890', @AdminId, NULL, NULL),
-      (N'1767E087-B5AF-4A53-8D0F-103893644DCB', N'Con Chỉ Là Tạo Vật', N'Phanxicô', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2016/06/con-chi-la-tao-vat-phanxico.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Con%20Chỉ%20Là%20Tạo%20Vật. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:13:20.0323314', @AdminId, NULL, NULL),
-      (N'90DB26B9-1B84-4BC5-A082-136E8B9CB488', N'Của Lễ Con Dâng', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2017/08/cualecondang-nd.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Của%20Lễ%20Con%20Dâng. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:13:25.2423742', @AdminId, NULL, NULL),
-      (N'771820AE-E8A3-45EF-A2ED-770335C202AA', N'Dâng 1', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2015/06/dang-1-nguyen-duy.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Dâng%201%20Nguyễn%20Duy. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:13:30.6977858', @AdminId, NULL, NULL),
+      (N'1767E087-B5AF-4A53-8D0F-103893644DCB', N'Con Chỉ Là Tạo Vật', N'Phanxicô', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2016/06/con-chi-la-tao-vat-phanxico.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Con%20Chỉ%20Là%20Tạo%20Vật. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:13:20.0323314', @AdminId, N'2026-12-03T04:50:33.9544229', N'DE010000-0000-4000-8000-000000000002'),
+      (N'90DB26B9-1B84-4BC5-A082-136E8B9CB488', N'Của Lễ Con Dâng', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2017/08/cualecondang-nd.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Của%20Lễ%20Con%20Dâng. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:13:25.2423742', @AdminId, N'2026-12-02T09:35:16.4908535', N'DE010000-0000-4000-8000-000000000002'),
+      (N'771820AE-E8A3-45EF-A2ED-770335C202AA', N'Dâng 1', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2015/06/dang-1-nguyen-duy.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Dâng%201%20Nguyễn%20Duy. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 0, N'2026-11-27T11:13:30.6977858', @AdminId, N'2026-12-02T08:27:54.5823010', N'DE010000-0000-4000-8000-000000000002'),
       (N'DED0C22D-601D-43A0-994F-6E3983BF0239', N'Lời Dâng 1', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2015/06/loi-dang-1-nguyen-duy.html. Nguồn PDF/audio: https://www.cadoanthanhlinh.com.au/2021/08/?m=0. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: PDF: Điệu Ca; audio MP3: lịch hát Ca Đoàn Thánh Linh Perth', 1, N'2026-11-27T11:13:36.0591888', @AdminId, NULL, NULL),
       (N'B37928AE-5A88-4886-BF4A-7BAAC7734AEA', N'Tựa Làn Trầm Hương', N'Đỗ Vy Hạ', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2022/07/tua-lan-tram-huong-do-vy-ha.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Tựa%20Làn%20Trầm%20Hương. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Ca Đoàn có nhiều bản MP3 + PDF', 1, N'2026-11-27T11:13:41.7714159', @AdminId, NULL, NULL),
       (N'5E6A54BD-B4B1-46E2-9B0F-06D3CDAA6272', N'Đôi Tay Này', N'Ân Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2018/06/doitaynay2.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Đôi%20Tay%20Này. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:14:06.1667194', @AdminId, NULL, NULL),
-      (N'3835B90F-98F6-48FF-9788-1715A8BA9FA9', N'Bài Ca Ngàn Trùng', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Lễ Các Thánh Tử Đạo Việt Nam. Nguồn Điệu Ca: https://www.dieuca.net/2017/10/baicangantrung-kl.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Bài%20Ca%20Ngàn%20Trùng. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp ca tiến lễ lễ tử đạo; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:14:11.4149825', @AdminId, NULL, NULL),
+      (N'3835B90F-98F6-48FF-9788-1715A8BA9FA9', N'Bài Ca Ngàn Trùng', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Ca dâng lễ. Phân loại bổ sung: Lễ Các Thánh Tử Đạo Việt Nam. Nguồn Điệu Ca: https://www.dieuca.net/2017/10/baicangantrung-kl.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Bài%20Ca%20Ngàn%20Trùng. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp ca tiến lễ lễ tử đạo; Ca Đoàn: MP3 + PDF', 0, N'2026-11-27T11:14:11.4149825', @AdminId, N'2026-12-02T08:27:04.4510949', N'DE010000-0000-4000-8000-000000000002'),
       (N'CBF5649C-80F2-4C29-B04E-2A706E044BC5', N'Kinh Hòa Bình', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2017/07/kinhhoabinh-kl.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Kinh%20Hòa%20Bình. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Bài rất quen thuộc; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:14:16.1457806', @AdminId, NULL, NULL),
       (N'8DBD4748-BC79-4503-BC12-DF31CE1BF0F9', N'Luật Yêu Thương', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2018/02/luatyeuthuong-nd.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Luật%20Yêu%20Thương. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Ca Đoàn có 2 bản MP3 + PDF', 1, N'2026-11-27T11:14:21.5766320', @AdminId, NULL, NULL),
-      (N'E512DD30-1D3D-474E-BDA0-53F67E50B432', N'Đợi Trông', N'Thanh Lâm', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Mùa Vọng. Nguồn Điệu Ca: https://www.dieuca.net/2017/09/doitrong-tl.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Đợi%20Trông. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca gợi ý ca nguyện Mùa Vọng; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:14:27.0445960', @AdminId, NULL, NULL),
+      (N'E512DD30-1D3D-474E-BDA0-53F67E50B432', N'Đợi Trông', N'Thanh Lâm', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Mùa Vọng. Nguồn Điệu Ca: https://www.dieuca.net/2017/09/doitrong-tl.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Đợi%20Trông. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca gợi ý ca nguyện Mùa Vọng; Ca Đoàn: MP3 + PDF', 0, N'2026-11-27T11:14:27.0445960', @AdminId, N'2026-12-02T08:30:07.0085611', N'DE010000-0000-4000-8000-000000000002'),
       (N'9F1C2BED-B0EB-472D-A8B0-07299BF7CCD9', N'Mây Ơi Mưa Xuống', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Mùa Vọng. Nguồn Điệu Ca: https://www.dieuca.net/2017/11/mayoimuaxuong-nd.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Mây%20Ơi%20Mưa%20Xuống. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca gợi ý ca nguyện Mùa Vọng; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:14:32.4494055', @AdminId, NULL, NULL),
-      (N'F3E39697-4AB7-4303-A83D-84195E07A75F', N'Để Chúa Đến', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Mùa Vọng. Nguồn Điệu Ca: https://www.dieuca.net/2017/09/dechuaden-nd.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Để%20Chúa%20Đến. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:14:56.8139414', @AdminId, NULL, NULL),
-      (N'E77424C1-8A4A-4D8F-8731-E67F526672D7', N'Bao La Tình Chúa', N'Giang Ân', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Lễ Tạ Ơn. Nguồn Điệu Ca: https://www.dieuca.net/2017/08/baolatinhchua-ga.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Bao%20La%20Tình%20Chúa. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp hiệp lễ Tạ Ơn; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:15:02.2736669', @AdminId, NULL, NULL),
-      (N'32F87E16-E746-41BE-9268-A729D10B7245', N'Chúa Là Con Đường', N'Phanxicô', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2017/08/chualaconduong-phanxico.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Chúa%20Là%20Con%20Đường. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Chọn đúng bản Phanxicô; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:15:07.0440739', @AdminId, NULL, NULL),
-      (N'FDCCE3EF-AA3A-4DB0-B6B7-2E9347ECC874', N'Đồng Cỏ Tươi', N'Hùng Lân', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Chúa Chiên Lành / Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2021/04/dong-co-tuoi-hung-lan.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Đồng%20Cỏ%20Tươi. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp hiệp lễ; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:15:12.7761268', @AdminId, NULL, NULL),
+      (N'F3E39697-4AB7-4303-A83D-84195E07A75F', N'Để Chúa Đến', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Mùa Vọng. Nguồn Điệu Ca: https://www.dieuca.net/2017/09/dechuaden-nd.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Để%20Chúa%20Đến. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 0, N'2026-11-27T11:14:56.8139414', @AdminId, N'2026-12-02T08:28:06.2530759', N'DE010000-0000-4000-8000-000000000002'),
+      (N'E77424C1-8A4A-4D8F-8731-E67F526672D7', N'Bao La Tình Chúa', N'Giang Ân', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Lễ Tạ Ơn. Nguồn Điệu Ca: https://www.dieuca.net/2017/08/baolatinhchua-ga.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Bao%20La%20Tình%20Chúa. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp hiệp lễ Tạ Ơn; Ca Đoàn: MP3 + PDF', 0, N'2026-11-27T11:15:02.2736669', @AdminId, N'2026-12-02T08:26:58.4211505', N'DE010000-0000-4000-8000-000000000002'),
+      (N'32F87E16-E746-41BE-9268-A729D10B7245', N'Chúa Là Con Đường', N'Phanxicô', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2017/08/chualaconduong-phanxico.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Chúa%20Là%20Con%20Đường. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Chọn đúng bản Phanxicô; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:15:07.0440739', @AdminId, N'2026-12-03T04:50:33.9544229', N'DE010000-0000-4000-8000-000000000002'),
+      (N'FDCCE3EF-AA3A-4DB0-B6B7-2E9347ECC874', N'Đồng Cỏ Tươi', N'Hùng Lân', NULL, NULL, NULL, N'Phần phụng vụ: Ca hiệp lễ. Phân loại bổ sung: Chúa Chiên Lành / Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2021/04/dong-co-tuoi-hung-lan.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Đồng%20Cỏ%20Tươi. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp hiệp lễ; Ca Đoàn: MP3 + PDF', 0, N'2026-11-27T11:15:12.7761268', @AdminId, N'2026-12-02T08:28:19.4658400', N'DE010000-0000-4000-8000-000000000002'),
       (N'14B29E2E-4166-4F23-B591-001D8D81F512', N'Nguyện Mùa Vọng', N'Hoàng Vũ', NULL, NULL, NULL, N'Phần phụng vụ: Ca kết lễ. Phân loại bổ sung: Mùa Vọng. Nguồn Điệu Ca: https://www.dieuca.net/2023/11/tcpv-chua-nhat-4-mua-vong-abc.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Nguyện%20Mùa%20Vọng. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp Tạ lễ Mùa Vọng; Ca Đoàn: 2 MP3 + PDF', 1, N'2026-11-27T11:15:18.5781129', @AdminId, NULL, NULL),
-      (N'E4C71329-E527-4414-B250-DA525F79B2AC', N'Bài Ca Phục Vụ', N'Mi Trầm', NULL, NULL, NULL, N'Phần phụng vụ: Ca kết lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2022/05/bai-ca-phuc-vu-mi-tram.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Bài%20Ca%20Phục%20Vụ. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:15:24.0379323', @AdminId, NULL, NULL),
+      (N'E4C71329-E527-4414-B250-DA525F79B2AC', N'Bài Ca Phục Vụ', N'Mi Trầm', NULL, NULL, NULL, N'Phần phụng vụ: Ca kết lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2022/05/bai-ca-phuc-vu-mi-tram.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Bài%20Ca%20Phục%20Vụ. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 0, N'2026-11-27T11:15:24.0379323', @AdminId, N'2026-12-02T08:27:11.0322975', N'DE010000-0000-4000-8000-000000000002'),
       (N'A1C6136A-385B-4BED-BD3B-E0E8772B2622', N'Tán Tụng Hồng Ân', N'Hải Linh & Vũ Đình Trác', NULL, NULL, NULL, N'Phần phụng vụ: Ca kết lễ. Phân loại bổ sung: Lễ Tạ Ơn. Nguồn Điệu Ca: https://www.dieuca.net/2017/08/tantunghongan-hlvdt.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Tán%20Tụng%20Hồng%20Ân. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp Tạ lễ; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:15:46.1896437', @AdminId, NULL, NULL),
-      (N'1624B63A-4F11-41AC-B268-C6ED7B3C18D5', N'Khúc Hát Tạ Ơn', N'Thy Yên', NULL, NULL, NULL, N'Phần phụng vụ: Ca kết lễ. Phân loại bổ sung: Lễ Tạ Ơn. Nguồn Điệu Ca: https://www.dieuca.net/2017/07/khuccataon-ty.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Khúc%20Hát%20Tạ%20Ơn. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp Tạ lễ; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:15:50.7079976', @AdminId, NULL, NULL),
+      (N'1624B63A-4F11-41AC-B268-C6ED7B3C18D5', N'Khúc Hát Tạ Ơn', N'Thy Yên', NULL, NULL, NULL, N'Phần phụng vụ: Ca kết lễ. Phân loại bổ sung: Lễ Tạ Ơn. Nguồn Điệu Ca: https://www.dieuca.net/2017/07/khuccataon-ty.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Khúc%20Hát%20Tạ%20Ơn. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca xếp Tạ lễ; Ca Đoàn: MP3 + PDF', 0, N'2026-11-27T11:15:50.7079976', @AdminId, N'2026-12-02T08:26:23.4551662', N'DE010000-0000-4000-8000-000000000002'),
       (N'CB274E75-AAC6-4BD9-AEC5-36910F59B6C4', N'Trong An Bình', N'Nguyễn Duy', NULL, NULL, NULL, N'Phần phụng vụ: Ca kết lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2017/07/tronganbinh-nd.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Trong%20An%20Bình. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:15:55.3913042', @AdminId, NULL, NULL),
       (N'C1A5B7AF-076E-4655-98DB-97F4D5E7CCFF', N'Lễ Hết', N'Mi Trầm', NULL, NULL, NULL, N'Phần phụng vụ: Ca kết lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2017/07/lehet-mt.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Lễ%20Hết. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:16:02.9477935', @AdminId, NULL, NULL),
       (N'EF2787AE-400D-4AF4-898A-214FC76AF03B', N'Thắp Sáng Trong Con', N'Trầm Hương', NULL, NULL, NULL, N'Phần phụng vụ: Ca kết lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2017/03/thap-sang-trong-con-tram-huong.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Thắp%20Sáng%20Trong%20Con. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: nhiều MP3 + PDF', 1, N'2026-11-27T11:16:08.5383067', @AdminId, NULL, NULL),
-      (N'608D383F-DDA8-4D8E-941F-6951C70B56DB', N'Anh Hùng Việt Nam', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Lễ Các Thánh Tử Đạo Việt Nam. Nguồn Điệu Ca: https://www.dieuca.net/2017/10/anhhungvietnam-kl.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Anh%20Hùng%20Việt%20Nam. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:16:42.3884537', @AdminId, NULL, NULL),
+      (N'608D383F-DDA8-4D8E-941F-6951C70B56DB', N'Anh Hùng Việt Nam', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Lễ Các Thánh Tử Đạo Việt Nam. Nguồn Điệu Ca: https://www.dieuca.net/2017/10/anhhungvietnam-kl.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Anh%20Hùng%20Việt%20Nam. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:16:42.3884537', @AdminId, N'2026-12-03T04:50:33.9544229', N'DE010000-0000-4000-8000-000000000002'),
       (N'41E8F493-59FF-4755-AB74-D6612560D26D', N'Khúc Ca Lên Đền', N'Giang Ân', NULL, NULL, NULL, N'Phần phụng vụ: Ca nhập lễ. Phân loại bổ sung: Thường Niên. Nguồn Điệu Ca: https://www.dieuca.net/2024/09/khuc-ca-len-den-giang-an.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Khúc%20Ca%20Lên%20Đền. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Điệu Ca: bản Imprimatur; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:16:47.3351038', @AdminId, NULL, NULL),
       (N'341878F0-581B-41AA-B48D-BF4FEC3BE138', N'Thánh Vịnh 127', N'Thanh Lâm', NULL, NULL, NULL, N'Phần phụng vụ: Đáp ca. Phân loại bổ sung: Hôn phối / Gia đình. Nguồn Điệu Ca: https://www.dieuca.net/2021/09/thanh-vinh-127b-thanh-lam.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Thánh%20Vịnh%20127%20Thanh%20Lâm. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Ca Đoàn ghi rõ nguồn Điệu Ca; MP3 + PDF', 1, N'2026-11-27T11:16:52.6990091', @AdminId, NULL, NULL),
       (N'5A39F403-1657-4255-875C-311C0018F353', N'Thánh Vịnh 17 (CN31TNB)', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Đáp ca. Phân loại bổ sung: Chúa Nhật 31 Thường Niên B. Nguồn Điệu Ca: https://www.dieuca.net/2023/08/thanh-vinh-17-cn31tnb-kim-long.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=Thánh%20Vịnh%2017%20CN%2031%20TN%20B. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Ca Đoàn: MP3 + PDF đúng tác giả Kim Long', 1, N'2026-11-27T11:16:57.4654326', @AdminId, NULL, NULL),
       (N'CEA5BD07-5BFF-4730-BEF9-8FE010C006AE', N'THTM CN27 TNA', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Tung hô Tin Mừng. Phân loại bổ sung: Chúa Nhật 27 Thường Niên A. Nguồn Điệu Ca: https://www.dieuca.net/2023/08/thanh-vinh-79-cn27tna-kim-long.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=THTM%20CN%2027%20TN%20A. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Câu xướng nằm trong bản Tv 79 Kim Long; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:17:03.1204631', @AdminId, NULL, NULL),
-      (N'01019B65-1C4D-4888-B402-EAB8FBF05654', N'THTM CN29 TNA', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Tung hô Tin Mừng. Phân loại bổ sung: Chúa Nhật 29 Thường Niên A. Nguồn Điệu Ca: https://www.dieuca.net/2023/08/thanh-vinh-95-cn29tna-kim-long.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=THTM%20CN%2029%20TN%20A. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Câu xướng nằm trong bản Tv 95 Kim Long; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:17:08.6667149', @AdminId, NULL, NULL);
-    -- MusicMaterials: 16 rows
+      (N'01019B65-1C4D-4888-B402-EAB8FBF05654', N'THTM CN29 TNA', N'Kim Long', NULL, NULL, NULL, N'Phần phụng vụ: Tung hô Tin Mừng. Phân loại bổ sung: Chúa Nhật 29 Thường Niên A. Nguồn Điệu Ca: https://www.dieuca.net/2023/08/thanh-vinh-95-cn29tna-kim-long.html. Nguồn PDF/audio: https://cadoan.net/baihat.php?op=search&sn=on&ss=on&text=THTM%20CN%2029%20TN%20A. MIDI/MusicXML: Chưa xác minh. Ghi chú nguồn: Câu xướng nằm trong bản Tv 95 Kim Long; Ca Đoàn: MP3 + PDF', 1, N'2026-11-27T11:17:08.6667149', @AdminId, NULL, NULL),
+      (N'5C857319-CA55-43DD-801D-15556F2628B8', N'Trời Cao', N'Duy Tân', NULL, NULL, NULL, NULL, 1, N'2026-12-03T15:26:01.6034396', N'DE010000-0000-4000-8000-000000000002', NULL, NULL),
+      (N'CC31DB38-7B62-45C9-982C-3C6A1CC7BBC9', N'Cao Cung Lên', NULL, NULL, NULL, NULL, NULL, 1, N'2026-12-03T15:32:41.7826535', N'DE010000-0000-4000-8000-000000000002', NULL, NULL);
+    -- MusicMaterials: 30 rows
     INSERT INTO [MusicMaterials] ([Id], [SongId], [MaterialType], [Title], [FileName], [FileSizeBytes], [TargetSkillId], [IsActive], [CreatedAt], [CreatedBy], [UpdatedAt], [UpdatedBy], [FilePublicId], [LyricsText], [PlaybackAudioPublicId], [PlaybackDurationSeconds], [PlaybackInstrument], [PlaybackNotesPublicId], [PlaybackAudioSha256], [ScoreRevision], [ScoreSha256], [AudioDurationSeconds], [FileRevision], [PlaybackNotesSha256]) VALUES
       (N'DA048B24-576B-4F1D-8E90-D4661CC875BF', N'1C624761-A3FB-499C-9AB5-AEFC2D28C119', 4, N'lc6583966', N'lc6583966.mxl', 14309, NULL, 1, N'2026-11-17T05:28:36.1748739', @AdminId, NULL, NULL, N'harmonia/music-materials/interactive-score/37851727-4a2b-48d1-a7fc-10730a195944.mxl', NULL, N'harmonia/music-materials/playback/426227b4-ae79-45b8-be05-f8d9fbaa9c79.wav', 158.1956916099773, 0, N'harmonia/music-materials/playback/80727d32-f2f8-450b-a1ff-995e2cb6f8f8.json', N'7124f00215a4b5451499e32192c820486671c135e31b2dc71f0c1ea0697d4223', 1, N'41ca1fa445abcfca7e8351d1509fe7034d4095430c2f37457417a649667e1a0c', NULL, 1, N'5ded6e1e27fbe9720d75ac3925e6975ef465c17ad088048bfcb90098366c25d0'),
       (N'8BB2AD31-C846-405F-A0A1-2B243B86EC7A', N'CB34FE5C-245F-4E73-904F-040BA3A67766', 4, N'Nhap-le-UTF8', N'Nhap-le-UTF8.musicxml', 535200, NULL, 1, N'2026-11-17T05:42:29.8255353', @AdminId, NULL, NULL, N'harmonia/music-materials/interactive-score/88b6f261-6940-4953-90c6-9325512def65.musicxml', NULL, N'harmonia/music-materials/playback/d7a71ede-b198-4b10-a068-efa17dfcc14e.wav', 298.7812698412698, 0, N'harmonia/music-materials/playback/5c68f142-22bc-437e-bfc1-e62b12f5a4fb.json', N'82e8c381fc873974c74a3beca0e7ef536bba88ce7e6387d53b6bb646faaf523a', 1, N'2d301d1ab26de2661d848c3b86f84be37339fde594841fdb6f10543609c8efbb', NULL, 1, N'3ad47c334b697ae7f31f108f58ea341b29b4fe34c85a9724b22e3caf434cb714'),
@@ -3677,93 +3679,195 @@ https://musescore.com/user/3893441/scores/40302183', 1, N'2026-11-26T11:33:24.71
       (N'DB12F436-833A-4F9A-B8A4-5664F40703DB', N'72EB6209-FC05-4425-9684-64D8B60CF104', 4, N'Bản tương tác – Đáp ca Tv 122', N'dap-ca-cnxivtnb-tv-122.mxl', 6041, NULL, 1, N'2026-11-26T11:17:24.5692506', @AdminId, NULL, NULL, N'harmonia/music-materials/interactive-score/34c0f8a7-9aff-45e7-9c9b-a39d725a3b98.mxl', NULL, N'harmonia/music-materials/playback/6b62b107-8c01-4df3-9154-778992a6901c.wav', 147.7143310657596, 0, N'harmonia/music-materials/playback/bd82afc9-bf2f-490f-ab75-3b01acc3a35c.json', N'b276a279ffb80ceea1a82c257bbe263207e1f5d07442252561d09d3f4f6b328e', 1, N'8ef3bbabdb4876667422572d08c3c5fa5459ed7c7c95afbf6bf064e024f29506', NULL, 1, N'5855345e8f2e3f1aac9c4d697b76e11cc36ae1183cc777c0fe29f0ac0bc6d01a'),
       (N'F54736DF-2FBF-41B8-84E6-07B267772D28', N'C7C5DCD0-1D82-4CEF-9839-35FB0AFF826E', 4, N'Bản tương tác piano – Đấng Lạ Lùng', N'dang-la-lung-dang-muu-luan-nguyen-chung.mxl', 4751, NULL, 1, N'2026-11-26T11:29:19.0427225', @AdminId, NULL, NULL, N'harmonia/music-materials/interactive-score/34014f52-da83-4d98-9fc2-8f03c4a0dab7.mxl', NULL, N'harmonia/music-materials/playback/f777f994-6016-4343-8198-cd0ddfe79bbd.wav', 33.75002267573697, 0, N'harmonia/music-materials/playback/7fadd1e9-3922-4e21-aaec-76d53445f2b7.json', N'776afc00352bc720255236567ce99a4f5afc35f6bfda253b12053595f91134d5', 1, N'5e8136c2bacea87ec60daabf60ce87cbbcffc9d668a88babd36e19c12225b333', NULL, 1, N'22322aad1fa01b7c44becaacb4f689500bec70898f32f23b13bfbf8d82641649'),
       (N'E18AD269-DF98-455B-B8FD-47BE4D706B44', N'6B954313-667E-4233-8121-E09065CC8AB7', 4, N'Bản tương tác piano – Máng Rơm Lòng Con', N'mang-rom-long-con-nguyen-chung.mxl', 6242, NULL, 1, N'2026-11-26T11:33:48.7361362', @AdminId, NULL, NULL, N'harmonia/music-materials/interactive-score/35a941ba-dfb9-4d16-b503-c6bf46a85db6.mxl', NULL, N'harmonia/music-materials/playback/78944f39-d095-424d-81d1-7039b6a45ba4.wav', 121.1176870748299, 0, N'harmonia/music-materials/playback/dcd4c3fd-864f-4579-993a-b9c46cb29c5b.json', N'7dcacfe5e72d619a724fdebb2efbc96fb6fd5378c3cbaecefc7678ca1764d92b', 1, N'34516afb8060640748ca869449f3df1121a5f4f7381589043536b34a4f45a656', NULL, 1, N'f616e4df54b35d9ec882833d27b1ff521ebe551dce6c4201b510f3578d57b582'),
-      (N'45F5FC0B-79C1-41EB-9E1E-F841A16597F9', N'2EFB1F99-F30F-4D95-A66C-D82D4BAEDCE7', 1, N'Lời Alleluia Chúa sống lại', NULL, NULL, NULL, 1, N'2026-11-26T11:45:26.3258564', @AdminId, NULL, NULL, NULL, N'ĐK: Al-le-lu-ia, Al-le-lu-ia. Al-le-lu-ia, Al-le-lu-ia. 
-1. Chúa đã sống lại rồi Al-le-lu-ia. Vui lên đoàn dân mới Al-le-lu-ia. 
-
-2. Chúa cứu rỗi mọi người Al-le-lu-ia. Vui lên loài người ơi Al-le-lu-ia. 
-
-3. Ánh sáng đã lên rồi Al-le-lu-ia. Lui xa ngàn đêm tối Al-le-lu-ia. 
-
-4. Chúa hướng dẫn mọi người Al-le-lu-ia. Đi lên đường cứu rỗi Al-le-lu-ia. 
-
-5. Hãy tiến bước theo Người Al-le-lu-ia. Đi lên đường sống mới Al-le-lu-ia. 
-
-6. Tiến bước với dân Người Al-le-lu-ia. Đi xây đời sống mới Al-le-lu-ia. 
-
+      (N'45F5FC0B-79C1-41EB-9E1E-F841A16597F9', N'2EFB1F99-F30F-4D95-A66C-D82D4BAEDCE7', 1, N'Lời Alleluia Chúa sống lại', NULL, NULL, NULL, 1, N'2026-11-26T11:45:26.3258564', @AdminId, NULL, NULL, NULL, N'ĐK: Al-le-lu-ia, Al-le-lu-ia. Al-le-lu-ia, Al-le-lu-ia. 
+
+1. Chúa đã sống lại rồi Al-le-lu-ia. Vui lên đoàn dân mới Al-le-lu-ia. 
+
+
+
+2. Chúa cứu rỗi mọi người Al-le-lu-ia. Vui lên loài người ơi Al-le-lu-ia. 
+
+
+
+3. Ánh sáng đã lên rồi Al-le-lu-ia. Lui xa ngàn đêm tối Al-le-lu-ia. 
+
+
+
+4. Chúa hướng dẫn mọi người Al-le-lu-ia. Đi lên đường cứu rỗi Al-le-lu-ia. 
+
+
+
+5. Hãy tiến bước theo Người Al-le-lu-ia. Đi lên đường sống mới Al-le-lu-ia. 
+
+
+
+6. Tiến bước với dân Người Al-le-lu-ia. Đi xây đời sống mới Al-le-lu-ia. 
+
+
+
 Nguồn: https://www.dieuca.net/2026/04/alleluia-chua-da-song-lai-pham-lien-hung.html', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
       (N'E4E7B3DC-2E1C-4FB1-BB43-A7785FDF2F9C', N'2EFB1F99-F30F-4D95-A66C-D82D4BAEDCE7', 0, N'Alleluia Chua Da Song Lai - Pham Lien Hung', N'Alleluia Chua Da Song Lai - Pham Lien Hung.pdf', 47563, NULL, 1, N'2026-11-27T10:01:15.4321952', @AdminId, NULL, NULL, N'harmonia/music-materials/sheet-music/1999fa8f-c162-46bb-abbe-97a3f20ac474.pdf', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
       (N'4F13ADBB-5AF0-4768-8930-9B5F42F93AF0', N'2EFB1F99-F30F-4D95-A66C-D82D4BAEDCE7', 2, N'Alleluia Chua Da Song Lai - Pham Lien Hung', N'Alleluia Chua Da Song Lai - Pham Lien Hung.mp3', 373929, NULL, 1, N'2026-11-27T10:01:25.7564565', @AdminId, NULL, NULL, N'harmonia/music-materials/sample-audio/46865000-af44-4bbf-b1ef-df8b6dd5c3ed.mp3', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 27.455, 1, NULL),
-      (N'27D02BF6-0941-4B99-8C3A-B9F6C0C23F5C', N'F1B35707-151A-4A54-BDFE-2FA8387E372C', 1, N'Lời Vui lên nào', NULL, NULL, NULL, 1, N'2026-11-27T10:16:24.1899045', @AdminId, NULL, NULL, NULL, N'ĐK: Gaudete! Gaudete! Christus est natus. Ex Maria virgine, gaudete! 
-(Vui lên nào! Đây Đấng Cứu Thế sinh ra làm người. Làm con Nữ Trinh Maria, vui mừng lên!) 
-
-1a. Tempus adest gratiae, hoc quod optabamus; carmina leatitiea devote reddamus. 
-
-1b. Đây đến thời ân sủng vinh quang chúng ta hằng mãi đợi chờ. 
-Nào cùng dâng lời ca hoan hỉ hỡi đoàn tín hữu vui lên! 
-
-2a. Deus homo factus est, natura mirante; mundus renovatus est a Christo regmante. 
-
-2b. Đây Vua Trời đã hoá con người cúi mình hạ sinh lạ lùng, 
-Này trần gian được ơn đổi mới Chúa là Vua đến ngàn đời. 
-
-3a. Ezechi elis porta clausa per transitur; unde lux est orta, salus invenitur. 
-
-3b. Sau bao thời cánh cửa thiên đàng khép chặt giờ đã mở rồi: 
-Để trần gian được ánh sáng mới khơi nguồn cứu thoát muôn đời. 
-
-4a. Ergo nostra contio psallat iam in lustro; Benedicat Domino: salus regi nostro. 
-
-4b. Ta vui mừng cùng đến hát vang muôn khúc nhạc vui rạng ngời 
-Cùng ngợi khen quyền năng Thiên Chúa kính chào Thượng Đế muôn dân! 
-
+      (N'27D02BF6-0941-4B99-8C3A-B9F6C0C23F5C', N'F1B35707-151A-4A54-BDFE-2FA8387E372C', 1, N'Lời Vui lên nào', NULL, NULL, NULL, 1, N'2026-11-27T10:16:24.1899045', @AdminId, NULL, NULL, NULL, N'ĐK: Gaudete! Gaudete! Christus est natus. Ex Maria virgine, gaudete! 
+
+(Vui lên nào! Đây Đấng Cứu Thế sinh ra làm người. Làm con Nữ Trinh Maria, vui mừng lên!) 
+
+
+
+1a. Tempus adest gratiae, hoc quod optabamus; carmina leatitiea devote reddamus. 
+
+
+
+1b. Đây đến thời ân sủng vinh quang chúng ta hằng mãi đợi chờ. 
+
+Nào cùng dâng lời ca hoan hỉ hỡi đoàn tín hữu vui lên! 
+
+
+
+2a. Deus homo factus est, natura mirante; mundus renovatus est a Christo regmante. 
+
+
+
+2b. Đây Vua Trời đã hoá con người cúi mình hạ sinh lạ lùng, 
+
+Này trần gian được ơn đổi mới Chúa là Vua đến ngàn đời. 
+
+
+
+3a. Ezechi elis porta clausa per transitur; unde lux est orta, salus invenitur. 
+
+
+
+3b. Sau bao thời cánh cửa thiên đàng khép chặt giờ đã mở rồi: 
+
+Để trần gian được ánh sáng mới khơi nguồn cứu thoát muôn đời. 
+
+
+
+4a. Ergo nostra contio psallat iam in lustro; Benedicat Domino: salus regi nostro. 
+
+
+
+4b. Ta vui mừng cùng đến hát vang muôn khúc nhạc vui rạng ngời 
+
+Cùng ngợi khen quyền năng Thiên Chúa kính chào Thượng Đế muôn dân! 
+
+
+
 Nguồn: https://www.dieuca.net/2024/10/vui-len-nao-gaudete-giang-tam.html?utm_source=chatgpt.com', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
       (N'51A08C86-FC8A-46D4-B424-BF8681CDF58B', N'F1B35707-151A-4A54-BDFE-2FA8387E372C', 0, N'Vui Len Nao (Gaudete) - Giang Tam', N'Vui Len Nao (Gaudete) - Giang Tam.pdf', 56705, NULL, 1, N'2026-11-27T10:20:06.6861338', @AdminId, NULL, NULL, N'harmonia/music-materials/sheet-music/9fd37dc2-94ee-4e4a-9934-a6994ea6c5c6.pdf', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
-      (N'3286D462-844B-4334-9794-558CC8520013', N'BDD76CAF-5509-47D5-BB69-D1C5DF6B8388', 1, N'Lời Mừng Các Thánh', NULL, NULL, NULL, 1, N'2026-11-27T10:22:22.4959233', @AdminId, NULL, NULL, NULL, N'ĐK: Hào quang Thiên Quốc tươi sáng vô cùng! Nhạc ca Thiên Quốc ngây ngất vô cùng! Bên Chúa vinh quang Thần Thánh vui mừng. Bảo Toà triều thiên chứng minh toàn công. 
-
-1. Trần gian không đường, đàn không tiếng ca, Trần thế không điệu nhạc, không tứ thơ. Mong tượng trưng diễn đạt được nơi trường xuân, Nơi nhạc thơ quyến hồn, đàn ca Thần Thánh ngân. Một nơi không còn thời gian ước mơ, Và hết kinh hoàng sầu bi lắng lo. Các Thánh ngắm chầu nhan Chúa không lúc rời. Đức kính mến nguyên tuyền không còn nhạt phai. 
-
-2. Ngàn dân trên đời cùng vang tiếng lên, Thần Thánh Thiên Đàng ngợi khen Chúa trên. Nơi tòa cao Chúa Trời thưởng công đoàn con, Không kể muôn thế hệ cùng chung lòng sắt son. Vì bao công nghiệp, vì bao hy sinh, Vì chí trung thành thờ Cha chí linh. Thắm nét chữ vàng ghi sách thiêng cõi trời, Với tích thánh gương lành cho người đời soi.
-
+      (N'3286D462-844B-4334-9794-558CC8520013', N'BDD76CAF-5509-47D5-BB69-D1C5DF6B8388', 1, N'Lời Mừng Các Thánh', NULL, NULL, NULL, 1, N'2026-11-27T10:22:22.4959233', @AdminId, NULL, NULL, NULL, N'ĐK: Hào quang Thiên Quốc tươi sáng vô cùng! Nhạc ca Thiên Quốc ngây ngất vô cùng! Bên Chúa vinh quang Thần Thánh vui mừng. Bảo Toà triều thiên chứng minh toàn công. 
+
+
+
+1. Trần gian không đường, đàn không tiếng ca, Trần thế không điệu nhạc, không tứ thơ. Mong tượng trưng diễn đạt được nơi trường xuân, Nơi nhạc thơ quyến hồn, đàn ca Thần Thánh ngân. Một nơi không còn thời gian ước mơ, Và hết kinh hoàng sầu bi lắng lo. Các Thánh ngắm chầu nhan Chúa không lúc rời. Đức kính mến nguyên tuyền không còn nhạt phai. 
+
+
+
+2. Ngàn dân trên đời cùng vang tiếng lên, Thần Thánh Thiên Đàng ngợi khen Chúa trên. Nơi tòa cao Chúa Trời thưởng công đoàn con, Không kể muôn thế hệ cùng chung lòng sắt son. Vì bao công nghiệp, vì bao hy sinh, Vì chí trung thành thờ Cha chí linh. Thắm nét chữ vàng ghi sách thiêng cõi trời, Với tích thánh gương lành cho người đời soi.
+
+
+
 Nguồn: https://www.dieuca.net/2017/10/mungcacthanh-hd.html', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
       (N'D0DF8106-0BC1-4A03-8026-53117714D15A', N'BDD76CAF-5509-47D5-BB69-D1C5DF6B8388', 0, N'430. Mung Cac Thanh - Hoai Duc', N'430. Mung Cac Thanh - Hoai Duc.pdf', 104901, NULL, 1, N'2026-11-27T10:23:04.7958953', @AdminId, NULL, NULL, N'harmonia/music-materials/sheet-music/84420993-e35e-46ae-83f5-23331d34ffe2.pdf', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
-      (N'FF79DA71-EDF2-4420-8E7E-B18DE39115F3', N'6B954313-667E-4233-8121-E09065CC8AB7', 1, N'Lời Máng Rơm Lòng Con', NULL, NULL, NULL, 1, N'2026-11-27T10:29:39.9356467', @AdminId, NULL, NULL, NULL, N'Bết-lê-hem muôn vì sao sáng,
-Chúa giáng sinh nơi máng rơm nghèo.
-Không ngai vàng chẳng lụa là gấm vóc,
-Vua thiên đàng đến giữa chốn nhân gian.
-
-Máng rơm kia đón Vua hiển vinh,
-Chẳng vàng bạc chẳng cao sang,
-Con ngẫm suy lòng mình sao bé nhỏ,
-Ước được Ngài ngự mãi trong tâm linh.
-
-Lòng con đây xin Chúa ngự vào,
-Ban bình an ơn phước dạt dào.
-Như máng rơm đón Ngài đêm thánh ấy,
-Con xin Ngài ở mãi trong tâm con.
-
+      (N'FF79DA71-EDF2-4420-8E7E-B18DE39115F3', N'6B954313-667E-4233-8121-E09065CC8AB7', 1, N'Lời Máng Rơm Lòng Con', NULL, NULL, NULL, 1, N'2026-11-27T10:29:39.9356467', @AdminId, NULL, NULL, NULL, N'Bết-lê-hem muôn vì sao sáng,
+
+Chúa giáng sinh nơi máng rơm nghèo.
+
+Không ngai vàng chẳng lụa là gấm vóc,
+
+Vua thiên đàng đến giữa chốn nhân gian.
+
+
+
+Máng rơm kia đón Vua hiển vinh,
+
+Chẳng vàng bạc chẳng cao sang,
+
+Con ngẫm suy lòng mình sao bé nhỏ,
+
+Ước được Ngài ngự mãi trong tâm linh.
+
+
+
+Lòng con đây xin Chúa ngự vào,
+
+Ban bình an ơn phước dạt dào.
+
+Như máng rơm đón Ngài đêm thánh ấy,
+
+Con xin Ngài ở mãi trong tâm con.
+
+
+
 Con dâng Ngài trọn cả đời con.', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
-      (N'920AA159-AD52-4152-8758-A2FE3520FB20', N'87A6007C-CE65-4089-BF7B-E26229AA0DC1', 1, N'Lời Ave Maria', NULL, NULL, NULL, 1, N'2026-11-29T09:13:34.8685795', @AdminId, NULL, NULL, NULL, N'1. Xin hát dâng Mẹ lời chào xưa khi Thiên Sứ loan tin: 
-Ave Maria! Hãy vui mừng Thiên Chúa thương ở cùng. 
-Vinh phúc cho Bà tràn đầy ơn được Thiên Chúa thương đến. 
-Đấng Bà sẽ sinh ra là Con Chúa chí tôn quyền năng.
-ĐK: Ave Ave Maria! Hãy vui mừng! Hỡi Nữ Trinh. 
-Ave Ave Maria! Hỡi Nữ Trinh đẹp xinh.
-2. Xin hát khen Mẹ là kỳ công của Thiên Chúa uy phong. 
-Không ai trên đời này vết nguyên tội không nhiễm lây lạ lùng. 
-Xin kết dâng Mẹ một tràng hoa “Ave Maria”. 
-Hỡi Mẹ Chúa cao sang nguyện thương giúp chúng con lầm than.
-3. Xưa với Con Mẹ, Mẹ hiệp công dâng lễ tế Chiên Con. 
-Nay chốn thiên cung kia Chúa thưởng công cho hiển vinh xác hồn. 
-Xin hát khen Mẹ ngàn lời ca cùng muôn muôn chư thánh. 
-Kính Mừng Nữ Trinh Vương đầy ơn phúc đến muôn đời luôn.
-
-Nguồn: https://www.dieuca.net/2017/09/avemaria-tt.html', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL);
-    -- SongInstrumentRequirements: 3 rows
+      (N'920AA159-AD52-4152-8758-A2FE3520FB20', N'87A6007C-CE65-4089-BF7B-E26229AA0DC1', 1, N'Lời Ave Maria', NULL, NULL, NULL, 1, N'2026-11-29T09:13:34.8685795', @AdminId, NULL, NULL, NULL, N'1. Xin hát dâng Mẹ lời chào xưa khi Thiên Sứ loan tin: 
+
+Ave Maria! Hãy vui mừng Thiên Chúa thương ở cùng. 
+
+Vinh phúc cho Bà tràn đầy ơn được Thiên Chúa thương đến. 
+
+Đấng Bà sẽ sinh ra là Con Chúa chí tôn quyền năng.
+
+ĐK: Ave Ave Maria! Hãy vui mừng! Hỡi Nữ Trinh. 
+
+Ave Ave Maria! Hỡi Nữ Trinh đẹp xinh.
+
+2. Xin hát khen Mẹ là kỳ công của Thiên Chúa uy phong. 
+
+Không ai trên đời này vết nguyên tội không nhiễm lây lạ lùng. 
+
+Xin kết dâng Mẹ một tràng hoa “Ave Maria”. 
+
+Hỡi Mẹ Chúa cao sang nguyện thương giúp chúng con lầm than.
+
+3. Xưa với Con Mẹ, Mẹ hiệp công dâng lễ tế Chiên Con. 
+
+Nay chốn thiên cung kia Chúa thưởng công cho hiển vinh xác hồn. 
+
+Xin hát khen Mẹ ngàn lời ca cùng muôn muôn chư thánh. 
+
+Kính Mừng Nữ Trinh Vương đầy ơn phúc đến muôn đời luôn.
+
+
+
+Nguồn: https://www.dieuca.net/2017/09/avemaria-tt.html', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
+      (N'E14C806B-79AF-42DB-A4E7-378CD2D12FD2', N'9F1C2BED-B0EB-472D-A8B0-07299BF7CCD9', 0, N'Mây Ơi Mưa Xuống', N'MayOiMuaXuong_nd_(1).pdf', 43880, NULL, 1, N'2026-12-02T08:32:22.9185901', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sheet-music/418aaa32-94c9-43c9-bdcd-2a47ab9ad7b5.pdf', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
+      (N'1AFA60A5-66A5-42AF-B6BC-B7993A569F95', N'9F1C2BED-B0EB-472D-A8B0-07299BF7CCD9', 2, N'Mây_Ơi_Mưa_Xuống_Lm_Nguyễn_Duy', N'Mây_Ơi_Mưa_Xuống_Lm_Nguyễn_Duy.mp3', 5147362, NULL, 1, N'2026-12-02T08:32:34.3672128', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sample-audio/b62d9eda-de42-405c-b3d0-f985a4e24c03.mp3', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 303.029, 1, NULL),
+      (N'8466374E-2665-4C5F-9561-7BF33E359FC7', N'9F1C2BED-B0EB-472D-A8B0-07299BF7CCD9', 1, N'Lời Mây Ơi Mưa Xuống', NULL, NULL, NULL, 1, N'2026-12-02T08:33:42.1732981', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, NULL, N'1. Ngàn mây ơi! Xin đổ mưa xuống. Từ trời cao tuôn tràn nguồn thánh ân. 
+Mỗi tháng năm từng giây ngóng chờ. Gieo mưa đi mây mây ơi! Trần đời khấn xin.
+
+ĐK: Lạy Trời thương đoái mưa xuống cho đời. Lạy Trời thương xót mưa xuống cho con người. 
+
+Đấng Cứu Tinh Ngài hãy giáng sinh. Xuống ơn an bình ngàn dân tôn kính. 
+Đừng trì hoãn nữa xin đến cứu độ. Mỏi mòn trông Chúa đôi mắt hoen lệ mờ. 
+Chúa, Chúa ơi! Tình con thiết tha. Vững tin nơi Ngài ngàn năm chẳng phai.
+
+2. Đường thương đau rã rời chân bước. Lần trong đêm mong ngày bừng sáng lên. 
+Chúa, Chúa ơi! Tội con ngất trời. Cha, Cha ơi! Xin thương yêu một lần thứ tha.
+
+3. Niềm tin yêu trong lòng sám hối. Là câu kinh khấn nguyện cùng Chúa thôi. 
+Thắp sáng lên bình minh chói ngời. Cho say mê đưa con đi về đời thánh ân.
+
+Nguồn: https://www.dieuca.net/2017/11/mayoimuaxuong-nd.html', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
+      (N'8BA91FED-3DCA-4159-96F1-5FFA6C0300E4', N'90DB26B9-1B84-4BC5-A082-136E8B9CB488', 0, N'Của Lễ Con Dâng', N'279. Cua Le Con Dang - Nguyen Duy.pdf', 109264, NULL, 1, N'2026-12-02T08:35:45.6005726', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sheet-music/ecc371f8-2f27-43d6-a68a-614dd910f501.pdf', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
+      (N'0DF01AA6-26A6-4D1F-9274-5EC30B87C0CE', N'90DB26B9-1B84-4BC5-A082-136E8B9CB488', 2, N'Cua_Le_Con_Dang_(Nguyen_Duy)', N'Cua_Le_Con_Dang_(Nguyen_Duy).mp3', 3655053, NULL, 1, N'2026-12-02T08:35:58.5693176', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sample-audio/32cf14c9-d76a-4324-9bf0-78d669c8c7c6.mp3', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 228.464, 1, NULL),
+      (N'AE869AAF-E373-4086-A10C-4236E64296A3', N'656F0170-45B4-4B9D-B0A4-D4ECB436346E', 0, N'Đêm Thánh Vô Cùng', N'DemThanhVoCung_F.pdf', 40659, NULL, 1, N'2026-12-02T08:37:08.0776807', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sheet-music/ddfdf74f-3043-4ec4-938f-9a32088413d8.pdf', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
+      (N'F91294A3-8629-478B-A4C7-7416F2E0159B', N'656F0170-45B4-4B9D-B0A4-D4ECB436346E', 2, N'Đêm Thánh Vô Cùng', N'09.mp3', 4096113, NULL, 1, N'2026-12-02T08:37:58.7874570', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sample-audio/c348ec87-751f-4c03-850e-5cddfad7f679.mp3', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 255.856, 1, NULL),
+      (N'58C7222A-BCA1-4EBD-A3C3-73DE9509C5CC', N'CEA5BD07-5BFF-4730-BEF9-8FE010C006AE', 0, N'Tuyen_Tap_Thanh_Vinh_-_Dap_Ca_-_Kim_Long_1', N'Tuyen_Tap_Thanh_Vinh_-_Dap_Ca_-_Kim_Long_1.pdf', 88643, NULL, 1, N'2026-12-02T08:43:32.9026424', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sheet-music/406f5a88-a59e-4feb-9067-94f1d3d79bc9.pdf', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
+      (N'D851555B-77B2-454D-9AB5-DE28EE031057', N'CEA5BD07-5BFF-4730-BEF9-8FE010C006AE', 2, N'THTM_-_Chúa_Nhật_27_Thường_Niên_Năm_A', N'THTM_-_Chúa_Nhật_27_Thường_Niên_Năm_A.mp3', 723948, NULL, 1, N'2026-12-02T08:43:44.4697892', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sample-audio/e6507f9d-a1af-4d34-b201-0d2e593e6920.mp3', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 45.244, 1, NULL),
+      (N'ED082451-9359-476A-B33D-29A17231046D', N'5C857319-CA55-43DD-801D-15556F2628B8', 0, N'Trời cao', N'troi-cao-duy-tan.pdf', 43764, NULL, 1, N'2026-12-03T15:26:25.9408750', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sheet-music/f56d2bc9-2e82-47b5-826f-1fccd910b5b5.pdf', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
+      (N'1C6D915D-24AC-4C19-8AF4-173E57698663', N'5C857319-CA55-43DD-801D-15556F2628B8', 3, N'troi-cao-duy-tan', N'troi-cao-duy-tan.mid', 2895, NULL, 1, N'2026-12-03T15:27:00.4209013', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/rehearsal-material/0ee3aced-70c5-4964-8e45-1ae6d945f157.mid', NULL, N'harmonia/music-materials/playback/97158a68-39b5-41f4-8b79-93d11393debb.wav', 50.00013605442177, 0, N'harmonia/music-materials/playback/92eb6719-c18d-4f88-a142-c9c7469789a9.json', NULL, NULL, NULL, NULL, 1, N'896778d74efd90404a89dbf2ea8be52ddb376b68e3c4a2503d66044e8221a3f1'),
+      (N'91247C80-5DAB-44DD-8904-26F8195E6D4B', N'5C857319-CA55-43DD-801D-15556F2628B8', 4, N'troi-cao-duy-tan', N'troi-cao-duy-tan.mxl', 4720, NULL, 1, N'2026-12-03T15:27:11.6611380', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/interactive-score/fc67e61c-86f5-4d7c-83cf-cf5bb572788b.mxl', NULL, N'harmonia/music-materials/playback/d2b1cf63-73e8-4e10-b5cb-c92056dd2622.wav', 50.0, 0, N'harmonia/music-materials/playback/8f8548f1-78e4-46cb-a6bd-92a2161a718a.json', N'c7d8ead9b10ddc2c8ff7e066c7ff37aacb5c4b216a2b2e13e95e618a9a1dc608', 1, N'a66091fbb2d2616e5489f3874e2f0da73801d1b969bf4e9d328b4f7a05061d6c', NULL, 1, N'435f4da4b6fee5577bcd19abbd091cdd3885f7f0b8ba10d943390bf464b8ca58'),
+      (N'FC6C58C5-CF5A-4CE3-B02E-2FCFFB570F97', N'CC31DB38-7B62-45C9-982C-3C6A1CC7BBC9', 0, N'Cao Cung Lên', N'cao-cung-len.pdf', 39833, NULL, 1, N'2026-12-03T15:32:57.2681243', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/sheet-music/07fdd02f-1827-44b5-ae51-e7e732516bc1.pdf', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, NULL),
+      (N'CC04C577-25A6-40CF-9B3C-184DE97C634D', N'CC31DB38-7B62-45C9-982C-3C6A1CC7BBC9', 4, N'Cao Cung Lên', N'cao-cung-len.mxl', 6326, NULL, 1, N'2026-12-03T15:33:21.8085764', N'DE010000-0000-4000-8000-000000000002', NULL, NULL, N'harmonia/music-materials/interactive-score/7a2942c2-2f17-417b-8d7c-eb59d4681f04.mxl', NULL, N'harmonia/music-materials/playback/f459158d-2bce-49e0-9670-16d71b4daa90.wav', 100.0, 0, N'harmonia/music-materials/playback/ceb746de-460b-4b1e-b6d8-7558431dabc4.json', N'27364063658029c665c355bda2e7bfc2bcc728c1d97ac5e7bc5e7785a053ef1a', 1, N'778a9657ce8a343557dfdcd40a28b6b2a1be996c8b9d8d53413370673c432149', NULL, 1, N'f8260f44deca94bedbe8e303eabd262f9904bf7ee2ca7100f532ed1d1415564c');
+    -- SongInstrumentRequirements: 4 rows
     INSERT INTO [SongInstrumentRequirements] ([Id], [SongId], [SkillId], [IsMandatory], [RequiredCount]) VALUES
-      (N'F2A48400-60CA-43F8-C98D-08DF4BAF1971', N'72EB6209-FC05-4425-9684-64D8B60CF104', N'de210000-0000-4000-8000-000000000006', 0, 1),
-      (N'52FB7683-80A6-41E7-C98E-08DF4BAF1971', N'C7C5DCD0-1D82-4CEF-9839-35FB0AFF826E', N'de210000-0000-4000-8000-000000000006', 1, 1),
-      (N'5022062A-5F23-4188-C98F-08DF4BAF1971', N'6B954313-667E-4233-8121-E09065CC8AB7', N'de210000-0000-4000-8000-000000000006', 0, 1);
-    -- SongClassifications: 83 rows
+      (N'635CA5AE-83F4-4AE0-BE9E-08DF5151FBD2', N'5C857319-CA55-43DD-801D-15556F2628B8', N'DE210000-0000-4000-8000-000000000006', 0, 1),
+      (N'52FB7683-80A6-41E7-C98E-08DF4BAF1971', N'C7C5DCD0-1D82-4CEF-9839-35FB0AFF826E', N'DE210000-0000-4000-8000-000000000006', 1, 1),
+      (N'F2A48400-60CA-43F8-C98D-08DF4BAF1971', N'72EB6209-FC05-4425-9684-64D8B60CF104', N'DE210000-0000-4000-8000-000000000006', 0, 1),
+      (N'5022062A-5F23-4188-C98F-08DF4BAF1971', N'6B954313-667E-4233-8121-E09065CC8AB7', N'DE210000-0000-4000-8000-000000000006', 0, 1);
+    -- SongClassifications: 87 rows
     INSERT INTO [SongClassifications] ([Id], [SongId], [TargetType], [TargetId]) VALUES
       (N'C7BC0DAB-80C0-4E70-56D2-08DF4C6F96A0', N'14B29E2E-4166-4F23-B591-001D8D81F512', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'Advent' AND IsActive = 1)),
       (N'CDE104CF-9443-4EA7-570E-08DF4C6F96A0', N'14B29E2E-4166-4F23-B591-001D8D81F512', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Kết lễ')),
@@ -3777,6 +3881,8 @@ Nguồn: https://www.dieuca.net/2017/09/avemaria-tt.html', NULL, NULL, NULL, NUL
       (N'262B7F19-1407-40D5-56F6-08DF4C6F96A0', N'1767E087-B5AF-4A53-8D0F-103893644DCB', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Dâng lễ')),
       (N'1113CA18-2B31-449D-56F7-08DF4C6F96A0', N'90DB26B9-1B84-4BC5-A082-136E8B9CB488', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'OrdinaryTime' AND IsActive = 1)),
       (N'CD2D04C1-889D-4A50-56F8-08DF4C6F96A0', N'90DB26B9-1B84-4BC5-A082-136E8B9CB488', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Dâng lễ')),
+      (N'469A5089-4C3E-47AA-3D24-08DF5151FBD1', N'5C857319-CA55-43DD-801D-15556F2628B8', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'Advent' AND IsActive = 1)),
+      (N'6A877B48-ADA6-4846-3D25-08DF5151FBD1', N'5C857319-CA55-43DD-801D-15556F2628B8', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Nhập lễ')),
       (N'62B24B64-4D05-44C2-5701-08DF4C6F96A0', N'3835B90F-98F6-48FF-9788-1715A8BA9FA9', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Dâng lễ')),
       (N'BC9B2B39-115F-4B05-5717-08DF4C6F96A0', N'EF2787AE-400D-4AF4-898A-214FC76AF03B', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'OrdinaryTime' AND IsActive = 1)),
       (N'84C21365-F991-496A-5718-08DF4C6F96A0', N'EF2787AE-400D-4AF4-898A-214FC76AF03B', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Kết lễ')),
@@ -3794,6 +3900,8 @@ Nguồn: https://www.dieuca.net/2017/09/avemaria-tt.html', NULL, NULL, NULL, NUL
       (N'3596BD1B-E9E4-48BB-5BC8-08DF4BAF1970', N'C7C5DCD0-1D82-4CEF-9839-35FB0AFF826E', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Kết lễ')),
       (N'C1F76AF7-DF80-45FD-5713-08DF4C6F96A0', N'CB274E75-AAC6-4BD9-AEC5-36910F59B6C4', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'OrdinaryTime' AND IsActive = 1)),
       (N'31A6C740-3050-4B3F-5714-08DF4C6F96A0', N'CB274E75-AAC6-4BD9-AEC5-36910F59B6C4', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Kết lễ')),
+      (N'345DE154-493E-4503-3D26-08DF5151FBD1', N'CC31DB38-7B62-45C9-982C-3C6A1CC7BBC9', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'Christmas' AND IsActive = 1)),
+      (N'10E0D274-3FAB-499A-3D27-08DF5151FBD1', N'CC31DB38-7B62-45C9-982C-3C6A1CC7BBC9', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Nhập lễ')),
       (N'4ECBAA77-2228-444F-571A-08DF4C6F96A0', N'1FECCA02-47FB-474D-819E-478EFA52B3AD', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'OrdinaryTime' AND IsActive = 1)),
       (N'42045D63-F6B5-4FBE-56AB-08DF4C6F96A0', N'1FECCA02-47FB-474D-819E-478EFA52B3AD', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Đáp ca')),
       (N'2792C816-37A1-45E6-56F3-08DF4C6F96A0', N'412B26C2-FB36-4796-B60E-51E2BD334C45', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'OrdinaryTime' AND IsActive = 1)),
@@ -3837,8 +3945,8 @@ Nguồn: https://www.dieuca.net/2017/09/avemaria-tt.html', NULL, NULL, NULL, NUL
       (N'5A38AB08-D4CF-49DE-5704-08DF4C6F96A0', N'8DBD4748-BC79-4503-BC12-DF31CE1BF0F9', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'OrdinaryTime' AND IsActive = 1)),
       (N'BBBCF997-BB89-4516-5705-08DF4C6F96A0', N'8DBD4748-BC79-4503-BC12-DF31CE1BF0F9', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Hiệp lễ')),
       (N'0D2721AC-4B4D-4419-5BC9-08DF4BAF1970', N'6B954313-667E-4233-8121-E09065CC8AB7', 0, (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = N'Christmas' AND IsActive = 1)),
-      (N'F0F0E6EC-2CA2-4DDA-5BCC-08DF4BAF1970', N'6B954313-667E-4233-8121-E09065CC8AB7', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Hiệp lễ')),
       (N'88309AD3-B045-4673-5BCB-08DF4BAF1970', N'6B954313-667E-4233-8121-E09065CC8AB7', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Dâng lễ')),
+      (N'F0F0E6EC-2CA2-4DDA-5BCC-08DF4BAF1970', N'6B954313-667E-4233-8121-E09065CC8AB7', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Hiệp lễ')),
       (N'EEF1FB22-8542-48FA-5711-08DF4C6F96A0', N'A1C6136A-385B-4BED-BD3B-E0E8772B2622', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Kết lễ')),
       (N'F2174A67-3F15-44DD-56A6-08DF4C6F96A0', N'87A6007C-CE65-4089-BF7B-E26229AA0DC1', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Nhập lễ')),
       (N'16C49F21-942A-46A3-5709-08DF4C6F96A0', N'E77424C1-8A4A-4D8F-8731-E67F526672D7', 4, (SELECT Id FROM LiturgicalSlots WHERE Name = N'Hiệp lễ')),
