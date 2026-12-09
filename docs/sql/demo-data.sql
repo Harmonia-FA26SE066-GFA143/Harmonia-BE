@@ -8,7 +8,7 @@
         chạy bằng SSMS, Azure Data Studio hoặc sqlcmd.
      2. Kho nhạc (88 bài, 30 tư liệu) chép từ HarmoniaDb_Demo_1 ngày 2026-12-07; file nằm trên Cloudinary nên DB mới
         phải dùng cùng tài khoản Cloudinary. Chỉ chép khi bảng Songs trống; reset GIỮ kho nhạc, kể cả file nhóm thêm tay.
-     3. SỬA @DefenseDate rồi chạy file này lần 2. Mọi ngày giờ được tính theo ngày bảo vệ:
+     3. Chạy file này lần 2 (@DefenseDate mặc định là hôm nay theo giờ VN). Mọi ngày giờ được tính theo ngày đó:
           @Sun0 = Chúa nhật đầu tiên SAU ngày bảo vệ (lễ 8:00 ở Demo 4)
           @Xmas = 25/12 sắp tới (sau 24/12 thì sang năm sau)
      4. Đồng bộ lịch phụng vụ trên web (cha xứ) một lần trước giờ demo.
@@ -3459,7 +3459,7 @@ GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
-DECLARE @DefenseDate date = '2026-12-07';   -- <<< SỬA: ngày bảo vệ, ví dụ '2027-03-15'
+DECLARE @DefenseDate date = CAST(SWITCHOFFSET(SYSDATETIMEOFFSET(), '+07:00') AS date);   -- hôm nay giờ VN; muốn cố định thì ghi ngày, ví dụ '2027-03-15'
 IF @DefenseDate IS NULL THROW 50000, 'Set @DefenseDate at the top of the file first.', 1;
 DECLARE @Sun0 date = DATEADD(day, 7 - DATEDIFF(day, '19000107', @DefenseDate) % 7, @DefenseDate);
 DECLARE @Xmas date = DATEFROMPARTS(YEAR(@DefenseDate) + IIF(@DefenseDate > DATEFROMPARTS(YEAR(@DefenseDate), 12, 24), 1, 0), 12, 25);

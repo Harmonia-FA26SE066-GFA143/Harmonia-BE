@@ -730,7 +730,7 @@ public class RosterServiceTests
         Assert.Equal(AssignmentSource.Manual, replacement.Source);
         Assert.Equal((old.SkillId, old.SongListItemId), (replacement.SkillId, replacement.SongListItemId));
         Assert.Equal(RosterAssignmentStatus.Replaced, old.Status);
-        Assert.Equal(replacement.Id, old.ReplacedByAssignmentId);
+        Assert.Same(replacement, old.ReplacedByAssignment);
         Assert.Equal(replacement.Id, result.Value!.Id);
     }
 

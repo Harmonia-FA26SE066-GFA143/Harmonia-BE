@@ -1845,6 +1845,33 @@ public sealed class RepositoryTests : IDisposable
         return new RosterSeed(upcoming.Id, soprano.Id, confirmed.Id, declined.Id, inactive.Id, pending.Id, unsure.Id);
     }
 
+    [Fact]
+    public async Task GetEventWithRoster_LineAddedToExistingRoster_IsInserted_Async()
+    {
+        // Mirrors RosterService manual add after the roster exists (e.g. finalized): the new line has no preset Id.
+        var seed = await SeedRosterAsync();
+        await using (var context = _db.NewContext())
+        {
+            context.Add(new ServiceRoster { Id = Guid.NewGuid(), EventId = seed.EventId, Status = RosterStatus.Finalized });
+            await context.SaveChangesAsync(_ct);
+        }
+
+        await using (var context = _db.NewContext())
+        {
+            var repository = new ServiceRosterRepository(context);
+            var roster = (await repository.GetEventWithRosterAsync(seed.EventId, _ct))!.ServiceRoster!;
+            roster.Assignments.Add(new RosterAssignment
+            {
+                RosterId = roster.Id, MemberId = seed.ConfirmedId, SkillId = seed.SopranoId, Source = AssignmentSource.Manual,
+            });
+            await repository.SaveChangesAsync(_ct);
+        }
+
+        await using var verify = _db.NewContext();
+        Assert.True(await verify.RosterAssignments.AnyAsync(
+            x => x.Roster.EventId == seed.EventId && x.MemberId == seed.ConfirmedId, _ct));
+    }
+
     [Theory]
     [InlineData("confirmed", true)]
     [InlineData("unsure", true)]

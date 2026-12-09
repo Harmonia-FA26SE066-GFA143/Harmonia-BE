@@ -453,7 +453,7 @@ public class RosterService(
         replacement.Note = request.Note is null ? old.Note : NormalizeNote(request.Note);
         roster.Assignments.Add(replacement);
         old.Status = RosterAssignmentStatus.Replaced;
-        old.ReplacedByAssignmentId = replacement.Id;
+        old.ReplacedByAssignment = replacement; // Its Id is generated only when EF starts tracking it.
         await rosterRepository.SaveChangesAsync(cancellationToken);
         if (notice is not null) await notificationService.SendAsync(notice, cancellationToken);
 
@@ -703,9 +703,9 @@ public class RosterService(
             start + margin >= TimeSpan.FromDays(1) ? TimeOnly.MaxValue : TimeOnly.FromTimeSpan(start + margin));
     }
 
+    // No Id: EF generates it. A preset key on a line added to a tracked roster makes EF issue an UPDATE instead of an INSERT.
     private static RosterAssignment NewManualAssignment(Guid rosterId, Guid? songListItemId, Guid skillId, Guid memberId) => new()
     {
-        Id = Guid.NewGuid(),
         RosterId = rosterId,
         MemberId = memberId,
         SkillId = skillId,
