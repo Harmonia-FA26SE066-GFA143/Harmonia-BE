@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using System.Text;
 using Harmonia.Application.DTOs;
+using Harmonia.Application.Interfaces.IServices;
 using Harmonia.Domain.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -51,7 +53,21 @@ public static class JwtAuthenticationExtensions
                         return Task.CompletedTask;
                     },
 
-                    // Default JwtBearer challenge doesn't match doc/error-codes.md's {code,message} contract.
+                    // A role change or a deactivated account signs out every device at once: the token stops working
+                    // here instead of living on until it expires.
+                    OnTokenValidated = async context =>
+                    {
+                        var authService = context.HttpContext.RequestServices.GetRequiredService<IAuthService>();
+                        if (!await authService.IsActiveInRoleAsync(
+                                context.Principal!.GetUserId(),
+                                context.Principal!.FindFirstValue(ClaimTypes.Role)!,
+                                context.HttpContext.RequestAborted))
+                        {
+                            context.Fail("The account was deactivated or its role changed since this token was issued.");
+                        }
+                    },
+
+                    // Default JwtBearer challenge doesn't match docs/error-codes.md's {code,message} contract.
                     OnChallenge = async context =>
                     {
                         context.HandleResponse();
