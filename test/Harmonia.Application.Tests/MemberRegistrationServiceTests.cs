@@ -62,13 +62,14 @@ public class MemberRegistrationServiceTests
     }
 
     [Fact]
-    public async Task Submit_EmailWithAccount_SucceedsWithoutStoringOrNotifying_Async()
+    public async Task Submit_EmailWithAccount_ReturnsEmailAlreadyExists_WithoutStoringOrNotifying_Async()
     {
         _users.ExistsByEmailAsync("a@example.com", null, _ct).Returns(true);
 
         var result = await _sut.SubmitAsync(NewRequest(), _ct);
 
-        Assert.True(result.IsSuccess);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(ErrorCodes.UserEmailAlreadyExists, result.Code);
         Assert.Empty(_added);
         await _registrations.DidNotReceive().SaveChangesAsync(_ct);
         await _notifications.DidNotReceive().SendAsync(Arg.Any<SendNotificationRequest>(), _ct);

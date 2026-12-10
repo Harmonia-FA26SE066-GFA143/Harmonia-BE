@@ -41,8 +41,9 @@
   chốt 2026-10-25; `choirs/public`: form đăng ký chọn ca đoàn muốn vào, chỉ trả tên + mô tả ca đoàn đang hoạt động,
   policy `public-read` 30 lần / phút / IP, chốt 2026-11-18).
 - Đăng ký gia nhập (`POST api/member-registrations`, chốt 2026-11-09) chỉ lưu một `MemberRegistration` để Admin xem;
-  Admin bấm tạo tài khoản thì mới có `User`. Luôn trả 204 kể cả khi email đã có tài khoản — không tiết lộ email nào
-  đã đăng ký. Giới hạn 5 lần / 10 phút / IP (policy `member-registration`, quá thì 429 `RATE_LIMIT_EXCEEDED`).
+  Admin bấm tạo tài khoản thì mới có `User`. Email đã có tài khoản trả 409 `USER_EMAIL_ALREADY_EXISTS`, không lưu đơn
+  (chốt 2026-12-10, thay cho "luôn trả 204" — chấp nhận lộ email nào đã có tài khoản để người dùng biết mà đăng nhập).
+  Email đã có đơn đang chờ thì ghi đè đơn cũ, vẫn 204. Giới hạn 5 lần / 10 phút / IP (policy `member-registration`, quá thì 429 `RATE_LIMIT_EXCEEDED`).
   Endpoint ẩn danh mới phải có rate limit tương tự.
   Đơn có `PreferredChoirId` (tuỳ chọn) thì lúc Admin tạo tài khoản, hệ thống sinh `ChoirJoinRequest` gửi ca trưởng ca
   đoàn đó duyệt — Admin không xếp thẳng (D9, chốt 2026-11-18).

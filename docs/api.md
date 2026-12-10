@@ -306,7 +306,7 @@ hiển thị email thay tên. `phone`, `saintName` (tên thánh), `gender` (`Mal
 
 | Method | Route | Quyền | Body / Query | Thành công | Lỗi |
 |---|---|---|---|---|---|
-| POST | `/api/member-registrations` | anonymous | `{ "fullName", "email", "phone?", "saintName?", "gender", "note?", "preferredChoirId?" }` | 204 | 400 `VALIDATION_FAILED` · 404 `CHOIR_NOT_FOUND` · 429 `RATE_LIMIT_EXCEEDED` |
+| POST | `/api/member-registrations` | anonymous | `{ "fullName", "email", "phone?", "saintName?", "gender", "note?", "preferredChoirId?" }` | 204 | 400 `VALIDATION_FAILED` · 404 `CHOIR_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` · 429 `RATE_LIMIT_EXCEEDED` |
 | GET | `/api/member-registrations` | `Admin` | query `keyword`, `pageNumber`, `pageSize` | 200 `PagedList<MemberRegistrationDto>` | — |
 | POST | `/api/member-registrations/{id}/accept` | `Admin` | — | 200 `UserDto` | 404 `MEMBER_REGISTRATION_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` |
 | DELETE | `/api/member-registrations/{id}` | `Admin` | `{ "reason" }` | 204 | 400 `VALIDATION_FAILED` · 404 `MEMBER_REGISTRATION_NOT_FOUND` |

@@ -77,7 +77,7 @@ Ai được làm gì:
 | Mã | Luật | Mã lỗi |
 |---|---|---|
 | BR-REG-01 | Nộp đơn không cần đăng nhập và không tạo tài khoản. Bắt buộc họ tên, email, giới tính | `VALIDATION_FAILED` |
-| BR-REG-02 | Email đã có tài khoản vẫn trả 204 nhưng không lưu đơn | — |
+| BR-REG-02 | Email đã có tài khoản thì báo lỗi, không lưu đơn | `USER_EMAIL_ALREADY_EXISTS` |
 | BR-REG-03 | Nộp lại cùng email thì cập nhật đơn cũ, không tạo đơn mới và không báo Admin lần nữa | — |
 | BR-REG-04 | Ca đoàn muốn vào là tuỳ chọn; nếu chọn thì phải đang hoạt động | `CHOIR_NOT_FOUND` |
 | BR-REG-05 | Đơn được gắn cờ "có thể trùng" khi trùng số điện thoại, hoặc trùng cả họ tên lẫn tên thánh (không phân biệt dấu) với đơn khác hay tài khoản. Chỉ cảnh báo | — |

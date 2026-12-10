@@ -32,10 +32,10 @@ public class MemberRegistrationService(
 
         var email = request.Email.Trim();
 
-        // Same answer as a new registration, so the public form cannot be used to probe for accounts.
+        // Tells the person to sign in instead; this reveals which emails have accounts (accepted 2026-12-10).
         if (await userRepository.ExistsByEmailAsync(email, null, cancellationToken))
         {
-            return Result.Success();
+            return Result.Failure(ErrorCodes.UserEmailAlreadyExists);
         }
 
         var registration = await registrationRepository.GetByEmailAsync(email, cancellationToken);

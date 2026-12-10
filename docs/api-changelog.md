@@ -11,6 +11,14 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-12-10
+
+### Phá vỡ
+
+- **[Phá vỡ]** `POST api/member-registrations`: email đã có tài khoản → 409 `USER_EMAIL_ALREADY_EXISTS` (trước đây 204 và
+  âm thầm bỏ đơn). Form đăng ký trang chủ hiển thị lỗi và gợi ý đăng nhập / quên mật khẩu. Email đã có đơn đang chờ vẫn 204
+  (ghi đè đơn cũ).
+
 ## 2026-12-04
 
 ### Phá vỡ
