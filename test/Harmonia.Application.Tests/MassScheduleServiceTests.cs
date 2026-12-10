@@ -57,6 +57,8 @@ public class MassScheduleServiceTests
         _days.GetRangeAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), _ct)
             .Returns(call => _dayRows.Where(d => d.Date >= call.ArgAt<DateOnly>(0) && d.Date <= call.ArgAt<DateOnly>(1)).ToList());
         _massTypes.GetByIdAsync(_massType.Id, _ct).Returns(_massType);
+        _massTypes.ListAsync(Arg.Any<Expression<Func<MassType, bool>>>(), _ct)
+            .Returns(call => new[] { _massType }.Where(call.Arg<Expression<Func<MassType, bool>>>().Compile()).ToList());
         _locations.GetByIdAsync(_location.Id, _ct).Returns(_location);
         _locations.ListAsync(Arg.Any<Expression<Func<WorshipLocation, bool>>>(), _ct)
             .Returns(call => new[] { _location }.Where(call.Arg<Expression<Func<WorshipLocation, bool>>>().Compile()).ToList());
@@ -155,7 +157,7 @@ public class MassScheduleServiceTests
         AddSchedule(DayOfWeek.Sunday, 7);
         AddSchedule(DayOfWeek.Sunday, 15).IsActive = false;
         AddSchedule(DayOfWeek.Monday, 5);
-        var season = new LiturgicalSeason { Id = Guid.NewGuid(), StartDate = sunday, EndDate = sunday };
+        var season = new LiturgicalSeason { Id = Guid.NewGuid(), Name = "Mùa Vọng", StartDate = sunday, EndDate = sunday };
         _seasonRows.Add(season);
         // 07:00 on the first Sunday is already taken; a cancelled event frees its slot.
         _eventRows.Add(new LiturgicalEvent { EventDate = sunday, Time = new TimeOnly(7, 0), LocationId = _location.Id });
@@ -175,6 +177,7 @@ public class MassScheduleServiceTests
         Assert.All(_addedEvents, x => Assert.Equal(EventStatus.Draft, x.Status));
         Assert.Equal(season.Id, _addedEvents[0].LiturgicalSeasonId);
         Assert.Null(_addedEvents[^1].LiturgicalSeasonId);
+        Assert.Equal(("Mùa Vọng", null), (result.Value![0].LiturgicalSeasonName, result.Value[^1].LiturgicalSeasonName));
         await _events.Received(1).SaveChangesAsync(_ct);
     }
 
@@ -189,7 +192,7 @@ public class MassScheduleServiceTests
 
         var generated = Assert.Single(result.Value!);
         Assert.Equal(today.AddDays(7), generated.EventDate);
-        Assert.Equal(_location.Name, generated.LocationName);
+        Assert.Equal((_location.Name, _massType.Name), (generated.LocationName, generated.MassTypeName));
     }
 
     [Fact]

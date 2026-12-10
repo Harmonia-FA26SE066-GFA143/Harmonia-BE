@@ -551,6 +551,10 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
   "massTypeId": "guid",
   "ceremonyTypeId": null,
   "categoryId": "guid",
+  "liturgicalSeasonName": "Mùa Giáng Sinh",
+  "massTypeName": "Lễ trọng",
+  "ceremonyTypeName": null,
+  "categoryName": "Thánh lễ",
   "locationId": "guid",
   "locationName": "Nhà thờ chính",
   "title": "Thánh lễ Giáng Sinh",
@@ -562,7 +566,8 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
 }
 ```
 
-`status`: `Draft` | `Published` | `Cancelled`. `LiturgicalEventSummaryDto` = `{ id, eventDate, time, title, locationName, status }`.
+`status`: `Draft` | `Published` | `Cancelled`. `*Name` của mùa, loại lễ, nghi thức, loại sự kiện đi kèm id, `null` khi
+không chọn; vẫn có tên khi mục đó đã bị Admin tắt (B81). `LiturgicalEventSummaryDto` = `{ id, eventDate, time, title, locationName, status }`.
 `RehearsalSummaryDto` = `{ id, startTime, endTime, locationName, note, isJoint, songs }`.
 
 | Method | Route | Body | Thành công | Lỗi |
@@ -660,8 +665,7 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
 
 **Danh sách sự kiện — `LiturgicalEventListItemDto`**
 
-Gồm mọi trường của `LiturgicalEventDto`, thêm `liturgicalSeasonName`, `massTypeName`, `ceremonyTypeName` (tên danh mục,
-`null` khi không chọn), `latestSongListStatus` (trạng thái phiên bản danh sách bài hát mới nhất, `null` khi chưa có) và
+Gồm mọi trường của `LiturgicalEventDto` (kể cả 4 tên danh mục), thêm `latestSongListStatus` (trạng thái phiên bản danh sách bài hát mới nhất, `null` khi chưa có) và
 `songListDueDate` (= `eventDate` − setting `SongList.LeadDays`; chỉ để nhắc, gửi trễ vẫn được) và `isSongListOverdue`
 (`true` khi đã qua `songListDueDate`, sự kiện chưa diễn ra, chưa huỷ và chưa có phiên bản `Approved`), `canLead` (`true` khi người gọi là ca trưởng hoặc ca trưởng thay thế của ca
 đoàn phụ trách; role khác luôn `false`; không xét trạng thái hay ngày lễ).

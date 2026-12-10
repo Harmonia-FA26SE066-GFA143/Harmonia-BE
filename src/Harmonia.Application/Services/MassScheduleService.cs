@@ -141,12 +141,22 @@ public class MassScheduleService(
             await liturgicalEventRepository.SaveChangesAsync(cancellationToken);
         }
 
-        // New events carry LocationId only, so the names are read here instead of mapping an empty LocationName.
+        // New events carry ids only, so the names are read here instead of mapping empty ones. A generated event has no
+        // ceremony type or category.
         var dtos = mapper.Map<List<LiturgicalEventDto>>(created);
         var locationIds = created.Select(x => x.LocationId).Distinct().ToList();
         var locationNames = (await locationRepository.ListAsync(x => locationIds.Contains(x.Id), cancellationToken))
             .ToDictionary(x => x.Id, x => x.Name);
-        dtos.ForEach(x => x.LocationName = locationNames.GetValueOrDefault(x.LocationId, string.Empty));
+        var massTypeIds = created.Where(x => x.MassTypeId.HasValue).Select(x => x.MassTypeId!.Value).Distinct().ToList();
+        var massTypeNames = (await massTypeRepository.ListAsync(x => massTypeIds.Contains(x.Id), cancellationToken))
+            .ToDictionary(x => x.Id, x => x.Name);
+        var seasonNames = seasons.ToDictionary(x => x.Id, x => x.Name);
+        foreach (var dto in dtos)
+        {
+            dto.LocationName = locationNames.GetValueOrDefault(dto.LocationId, string.Empty);
+            dto.MassTypeName = dto.MassTypeId is { } massTypeId ? massTypeNames.GetValueOrDefault(massTypeId) : null;
+            dto.LiturgicalSeasonName = dto.LiturgicalSeasonId is { } seasonId ? seasonNames.GetValueOrDefault(seasonId) : null;
+        }
 
         return Result<List<LiturgicalEventDto>>.Success(dtos);
     }

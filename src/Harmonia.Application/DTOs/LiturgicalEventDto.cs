@@ -19,6 +19,15 @@ public class LiturgicalEventDto
 
     public Guid? CategoryId { get; set; }
 
+    // Names come with the ids so a client can show an entry switched off since (only the Admin reads inactive lookups).
+    public string? LiturgicalSeasonName { get; set; }
+
+    public string? MassTypeName { get; set; }
+
+    public string? CeremonyTypeName { get; set; }
+
+    public string? CategoryName { get; set; }
+
     public Guid LocationId { get; set; }
 
     public string LocationName { get; set; } = string.Empty;

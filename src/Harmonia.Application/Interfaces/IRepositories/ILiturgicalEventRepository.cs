@@ -41,8 +41,8 @@ public interface ILiturgicalEventRepository : IGenericRepository<LiturgicalEvent
         SearchLiturgicalEventsRequest filter, bool includeDrafts, IReadOnlyCollection<Guid>? choirIds,
         Guid? substituteDirectorId, CancellationToken cancellationToken);
 
-    /// <summary>Tracked event with its Location loaded.</summary>
-    Task<LiturgicalEvent?> GetWithLocationAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary>Tracked event with its Location and catalog entries (season, Mass type, ceremony type, category) loaded.</summary>
+    Task<LiturgicalEvent?> GetWithCatalogsAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
     /// Read-only event with every SongLists version, EventParticipations, Rehearsals and

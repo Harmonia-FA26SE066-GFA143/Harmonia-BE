@@ -112,6 +112,7 @@ public class LiturgicalEventRepository(HarmoniaDbContext dbContext)
             .Include(x => x.LiturgicalSeason)
             .Include(x => x.MassType)
             .Include(x => x.CeremonyType)
+            .Include(x => x.Category)
             .Include(x => x.SongLists)
             .AsSplitQuery()
             .OrderBy(x => x.EventDate)
@@ -124,9 +125,13 @@ public class LiturgicalEventRepository(HarmoniaDbContext dbContext)
         return new PagedList<LiturgicalEvent>(items, filter.PageNumber, filter.PageSize, totalCount);
     }
 
-    public Task<LiturgicalEvent?> GetWithLocationAsync(Guid id, CancellationToken cancellationToken) =>
+    public Task<LiturgicalEvent?> GetWithCatalogsAsync(Guid id, CancellationToken cancellationToken) =>
         DbContext.LiturgicalEvents
             .Include(x => x.Location)
+            .Include(x => x.LiturgicalSeason)
+            .Include(x => x.MassType)
+            .Include(x => x.CeremonyType)
+            .Include(x => x.Category)
             .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public Task<LiturgicalEvent?> GetWithPreparationAsync(Guid id, CancellationToken cancellationToken) =>

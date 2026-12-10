@@ -25,6 +25,9 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   (B80). `false` khi email mật khẩu đầu tiên không gửi được: tài khoản vẫn tạo, Admin báo người dùng dùng "Quên mật khẩu".
 - `NotificationType` thêm `FirstPasswordEmailFailed` (số 16): gửi mọi Admin đang hoạt động khi email trên lỗi,
   `referenceType` `User`, `referenceId` = id tài khoản. Client chưa biết loại này thì hiển thị như thông báo chung.
+- `LiturgicalEventDto` (mọi endpoint `api/liturgical-events` trả sự kiện, kể cả `generation`) thêm `liturgicalSeasonName`,
+  `massTypeName`, `ceremonyTypeName`, `categoryName` (B81): có tên kể cả khi mục danh mục đã bị tắt. Dòng danh sách
+  `GET api/liturgical-events` thêm `categoryName` (3 tên kia đã có).
 
 ## 2026-12-04
 

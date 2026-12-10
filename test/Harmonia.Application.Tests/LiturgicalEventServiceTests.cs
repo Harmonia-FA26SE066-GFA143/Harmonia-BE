@@ -53,11 +53,11 @@ public class LiturgicalEventServiceTests
             .ReturnsForAnyArgs(Result.Success());
         _choirs.ListAsync(default!, default).ReturnsForAnyArgs([_choir]);
         // A reload after CreateAsync returns the event just added, as the tracked context would.
-        _repository.GetWithLocationAsync(Arg.Any<Guid>(), _ct).Returns(call => _repository.ReceivedCalls()
+        _repository.GetWithCatalogsAsync(Arg.Any<Guid>(), _ct).Returns(call => _repository.ReceivedCalls()
             .Where(c => c.GetMethodInfo().Name == nameof(ILiturgicalEventRepository.AddAsync))
             .Select(c => (LiturgicalEvent)c.GetArguments()[0]!)
             .LastOrDefault(x => x.Id == call.Arg<Guid>()));
-        _repository.GetWithLocationAsync(_event.Id, _ct).Returns(_event);
+        _repository.GetWithCatalogsAsync(_event.Id, _ct).Returns(_event);
         _participations.GetRespondedForUpdateAsync(Arg.Any<Guid>(), _ct).Returns([]);
         _rehearsals.ListAsync(default!, default).ReturnsForAnyArgs([]);
         _assignments.ListAsync(default!, default).ReturnsForAnyArgs([]);
@@ -386,6 +386,22 @@ public class LiturgicalEventServiceTests
         var result = await _sut.GetByIdAsync(_event.Id, _ct);
 
         Assert.Equal(EventStatus.Cancelled, result.Value!.Status);
+    }
+
+    [Fact]
+    public async Task GetById_CarriesCatalogNames_EvenOfEntriesSwitchedOff_Async()
+    {
+        _scope.GetDirectedChoirIdsAsync(_ct).Returns((IReadOnlyCollection<Guid>?)null);
+        _event.LiturgicalSeason = new LiturgicalSeason { Name = "Mùa Vọng", IsActive = false };
+        _event.MassType = new MassType { Name = "Lễ Giỗ", IsActive = false };
+        _event.CeremonyType = new CeremonyType { Name = "An táng" };
+        _event.Category = new EventCategory { Name = "Nghi thức" };
+
+        var result = await _sut.GetByIdAsync(_event.Id, _ct);
+
+        Assert.Equal(
+            ("Mùa Vọng", "Lễ Giỗ", "An táng", "Nghi thức"),
+            (result.Value!.LiturgicalSeasonName, result.Value.MassTypeName, result.Value.CeremonyTypeName, result.Value.CategoryName));
     }
 
     [Theory]

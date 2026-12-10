@@ -55,7 +55,7 @@ public class LiturgicalEventService(
 
     public async Task<Result<LiturgicalEventDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
-        var liturgicalEvent = await liturgicalEventRepository.GetWithLocationAsync(id, cancellationToken);
+        var liturgicalEvent = await liturgicalEventRepository.GetWithCatalogsAsync(id, cancellationToken);
         if (liturgicalEvent is null)
         {
             return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventNotFound);
@@ -145,15 +145,15 @@ public class LiturgicalEventService(
             await NotifyPublishedAsync(liturgicalEvent, cancellationToken);
         }
 
-        // Reload so LocationName is filled; the new event carries LocationId only.
-        var created = await liturgicalEventRepository.GetWithLocationAsync(liturgicalEvent.Id, cancellationToken);
+        // Reload so the location and catalog names are filled; the new event carries their ids only.
+        var created = await liturgicalEventRepository.GetWithCatalogsAsync(liturgicalEvent.Id, cancellationToken);
         return Result<LiturgicalEventDto>.Success(mapper.Map<LiturgicalEventDto>(created!));
     }
 
     public async Task<Result<LiturgicalEventDto>> UpdateAsync(
         Guid id, UpdateLiturgicalEventRequest request, CancellationToken cancellationToken)
     {
-        var liturgicalEvent = await liturgicalEventRepository.GetWithLocationAsync(id, cancellationToken);
+        var liturgicalEvent = await liturgicalEventRepository.GetWithCatalogsAsync(id, cancellationToken);
         if (liturgicalEvent is null)
         {
             return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventNotFound);
@@ -226,8 +226,8 @@ public class LiturgicalEventService(
         liturgicalEvent.SpecialRequirements = request.SpecialRequirements;
         await liturgicalEventRepository.SaveChangesAsync(cancellationToken);
 
-        // Reload so LocationName follows a changed LocationId.
-        var updated = await liturgicalEventRepository.GetWithLocationAsync(id, cancellationToken);
+        // Reload so the location and catalog names follow changed ids.
+        var updated = await liturgicalEventRepository.GetWithCatalogsAsync(id, cancellationToken);
         if (rescheduled)
         {
             var reconfirm = dateChanged ? " Vui lòng xác nhận tham gia lại." : string.Empty;
@@ -270,7 +270,7 @@ public class LiturgicalEventService(
 
     public async Task<Result<LiturgicalEventDto>> PublishAsync(Guid id, CancellationToken cancellationToken)
     {
-        var liturgicalEvent = await liturgicalEventRepository.GetWithLocationAsync(id, cancellationToken);
+        var liturgicalEvent = await liturgicalEventRepository.GetWithCatalogsAsync(id, cancellationToken);
         if (liturgicalEvent is null)
         {
             return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventNotFound);
@@ -318,7 +318,7 @@ public class LiturgicalEventService(
     public async Task<Result<LiturgicalEventDto>> CancelAsync(
         Guid id, CancelLiturgicalEventRequest request, CancellationToken cancellationToken)
     {
-        var liturgicalEvent = await liturgicalEventRepository.GetWithLocationAsync(id, cancellationToken);
+        var liturgicalEvent = await liturgicalEventRepository.GetWithCatalogsAsync(id, cancellationToken);
         if (liturgicalEvent is null)
         {
             return Result<LiturgicalEventDto>.Failure(ErrorCodes.LiturgicalEventNotFound);

@@ -12,8 +12,13 @@ public class LiturgicalEventProfile : Profile
         CreateMap<LiturgicalEvent, LiturgicalEventSummaryDto>()
             .ForMember(dest => dest.LocationName, opt => opt.MapFrom(src => src.Location.Name));
 
+        // The "!" member chains are null-safe: AutoMapper maps null when the catalog is not set or not loaded.
         CreateMap<LiturgicalEvent, LiturgicalEventDto>()
-            .ForMember(dest => dest.LocationName, opt => opt.MapFrom(src => src.Location.Name));
+            .ForMember(dest => dest.LocationName, opt => opt.MapFrom(src => src.Location.Name))
+            .ForMember(dest => dest.LiturgicalSeasonName, opt => opt.MapFrom(src => src.LiturgicalSeason!.Name))
+            .ForMember(dest => dest.MassTypeName, opt => opt.MapFrom(src => src.MassType!.Name))
+            .ForMember(dest => dest.CeremonyTypeName, opt => opt.MapFrom(src => src.CeremonyType!.Name))
+            .ForMember(dest => dest.CategoryName, opt => opt.MapFrom(src => src.Category!.Name));
 
         // The repository loads only the member's own rows: their request, their notified roster lines
         // (set only once the roster is Finalized) and their attendance.
@@ -32,12 +37,8 @@ public class LiturgicalEventProfile : Profile
             .ForMember(dest => dest.Assignments, opt => opt.MapFrom(src => src.ServiceRoster!.Assignments))
             .ForMember(dest => dest.Rehearsals, opt => opt.MapFrom(src => src.Rehearsals.OrderBy(r => r.StartTime)));
 
-        // The "!" member chains are null-safe: AutoMapper maps null when the catalog is not set.
         CreateMap<LiturgicalEvent, LiturgicalEventListItemDto>()
             .IncludeBase<LiturgicalEvent, LiturgicalEventDto>()
-            .ForMember(dest => dest.LiturgicalSeasonName, opt => opt.MapFrom(src => src.LiturgicalSeason!.Name))
-            .ForMember(dest => dest.MassTypeName, opt => opt.MapFrom(src => src.MassType!.Name))
-            .ForMember(dest => dest.CeremonyTypeName, opt => opt.MapFrom(src => src.CeremonyType!.Name))
             .ForMember(dest => dest.LatestSongListStatus, opt => opt.MapFrom(src => src.SongLists
                 .OrderByDescending(s => s.Version).Select(s => (SongListStatus?)s.Status).FirstOrDefault()))
             // The service sets it from a system setting.
