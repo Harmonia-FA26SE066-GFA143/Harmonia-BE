@@ -156,6 +156,8 @@ public class UserServiceTests
         await _email.Received(1).SendAsync(
             "new@example.com", Arg.Any<string>(), Arg.Is<string>(body => body.Contains(_hashedPassword)), _ct);
         Assert.Equal((user.Id, RoleNames.ChoirMember, true), (result.Value!.Id, result.Value.RoleName, result.Value.IsPasswordChangeRequired));
+        Assert.True(result.Value.IsFirstPasswordEmailSent);
+        await _notifications.DidNotReceive().SendAsync(Arg.Any<SendNotificationRequest>(), _ct);
     }
 
     [Fact]
@@ -214,15 +216,25 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task Create_EmailFails_StillSucceeds_Async()
+    public async Task Create_EmailFails_StillSucceeds_FlagsIt_AndNotifiesAdmins_Async()
     {
+        var adminIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
+        _users.GetActiveUserIdsByRolesAsync(
+                Arg.Is<IReadOnlyCollection<string>>(r => r.SequenceEqual(new[] { RoleNames.Admin })), _ct)
+            .Returns(adminIds);
         _email.SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), _ct)
             .Returns(Result.Failure(ErrorCodes.ExternalEmailFailed));
 
         var result = await _sut.CreateAsync(NewUser(RoleNames.ChoirMember), _ct);
 
         Assert.True(result.IsSuccess);
-        Assert.Single(_added);
+        Assert.False(result.Value!.IsFirstPasswordEmailSent);
+        var user = Assert.Single(_added);
+        await _notifications.Received(1).SendAsync(
+            Arg.Is<SendNotificationRequest>(n => n.Type == NotificationType.FirstPasswordEmailFailed
+                && n.RecipientUserIds.SequenceEqual(adminIds)
+                && n.ReferenceType == nameof(User) && n.ReferenceId == user.Id),
+            _ct);
     }
 
     [Fact]

@@ -98,8 +98,8 @@ public class MemberRegistrationServiceTests
             Id = Guid.NewGuid(), Email = "a@example.com", FullName = "Nguyen Van A", Phone = "0900000000", Gender = Gender.Male,
         };
         _registrations.GetByIdAsync(registration.Id, _ct).Returns(registration);
-        var user = new UserDto { Email = registration.Email };
-        _userService.CreateAsync(Arg.Any<CreateUserRequest>(), _ct).Returns(Result<UserDto>.Success(user));
+        var user = new CreatedUserDto { Email = registration.Email };
+        _userService.CreateAsync(Arg.Any<CreateUserRequest>(), _ct).Returns(Result<CreatedUserDto>.Success(user));
 
         var result = await _sut.AcceptAsync(registration.Id, _ct);
 
@@ -160,7 +160,7 @@ public class MemberRegistrationServiceTests
             Id = Guid.NewGuid(), Email = "a@example.com", FullName = "A", PreferredChoirId = choir.Id,
         };
         _registrations.GetByIdAsync(registration.Id, _ct).Returns(registration);
-        _userService.CreateAsync(Arg.Any<CreateUserRequest>(), _ct).Returns(Result<UserDto>.Success(new UserDto()));
+        _userService.CreateAsync(Arg.Any<CreateUserRequest>(), _ct).Returns(Result<CreatedUserDto>.Success(new CreatedUserDto()));
 
         await _sut.AcceptAsync(registration.Id, _ct);
 
@@ -174,7 +174,7 @@ public class MemberRegistrationServiceTests
         var registration = new MemberRegistration { Id = Guid.NewGuid(), Email = "a@example.com", FullName = "A" };
         _registrations.GetByIdAsync(registration.Id, _ct).Returns(registration);
         _userService.CreateAsync(Arg.Any<CreateUserRequest>(), _ct)
-            .Returns(Result<UserDto>.Failure(ErrorCodes.UserEmailAlreadyExists));
+            .Returns(Result<CreatedUserDto>.Failure(ErrorCodes.UserEmailAlreadyExists));
 
         var result = await _sut.AcceptAsync(registration.Id, _ct);
 

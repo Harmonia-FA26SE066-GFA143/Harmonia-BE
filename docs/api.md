@@ -267,7 +267,7 @@ hiển thị email thay tên. `phone`, `saintName` (tên thánh), `gender` (`Mal
 |---|---|---|---|---|
 | GET | `/api/users` | query `keyword`, `roleName`, `isActive`, `pageNumber`, `pageSize` | 200 `PagedList<UserDto>` | — |
 | GET | `/api/users/{id}` | — | 200 `UserDto` | 404 `USER_NOT_FOUND` |
-| POST | `/api/users` | `{ "email", "fullName", "phone?", "saintName?", "gender", "roleName", "preferredChoirId?" }` | 200 `UserDto` | 400 `VALIDATION_FAILED` · 404 `ROLE_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS`, `CHOIR_INACTIVE` |
+| POST | `/api/users` | `{ "email", "fullName", "phone?", "saintName?", "gender", "roleName", "preferredChoirId?" }` | 200 `CreatedUserDto` | 400 `VALIDATION_FAILED` · 404 `ROLE_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS`, `CHOIR_INACTIVE` |
 | PUT | `/api/users/{id}` | `{ "email", "fullName", "phone?", "saintName?", "gender?" }` | 200 `UserDto` | 400 `VALIDATION_FAILED` · 404 `USER_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` |
 | PATCH | `/api/users/{id}/activate` | — | 204 | 404 `USER_NOT_FOUND` · 409 `USER_ALREADY_ACTIVE` |
 | PATCH | `/api/users/{id}/deactivate` | — | 204 | 404 `USER_NOT_FOUND` · 409 `USER_CANNOT_MODIFY_SELF`, `USER_ALREADY_INACTIVE`, `USER_LAST_ADMIN`, `USER_STILL_DIRECTING` |
@@ -279,6 +279,8 @@ hiển thị email thay tên. `phone`, `saintName` (tên thánh), `gender` (`Mal
 - Admin **không** nhập mật khẩu: server tự sinh mật khẩu đầu tiên (12 ký tự ngẫu nhiên), gửi email chứa email đăng
   nhập + mật khẩu tới người dùng và đặt `isPasswordChangeRequired = true`. Mật khẩu không bao giờ có trong response.
   Gửi mail thất bại thì tài khoản **vẫn được tạo** (200) — người dùng lấy lại quyền vào qua `forgot-password`.
+  Response là `CreatedUserDto` = `UserDto` + `isFirstPasswordEmailSent`; mail lỗi thì cờ này `false` và mọi Admin đang
+  hoạt động nhận thông báo `FirstPasswordEmailFailed` (`referenceType` `User`). `accept` đơn đăng ký trả cùng kiểu.
 - `roleName` phải là một trong 4 role. Lỗi validate của nhóm này hiện chỉ trả
   `VALIDATION_FAILED` trong `errors`, chưa có mã riêng theo field.
 - Tạo tài khoản role `ChoirMember` (hoặc đổi role sang `ChoirMember`) → hồ sơ ca viên được tạo
@@ -308,7 +310,7 @@ hiển thị email thay tên. `phone`, `saintName` (tên thánh), `gender` (`Mal
 |---|---|---|---|---|---|
 | POST | `/api/member-registrations` | anonymous | `{ "fullName", "email", "phone?", "saintName?", "gender", "note?", "preferredChoirId?" }` | 204 | 400 `VALIDATION_FAILED` · 404 `CHOIR_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` · 429 `RATE_LIMIT_EXCEEDED` |
 | GET | `/api/member-registrations` | `Admin` | query `keyword`, `pageNumber`, `pageSize` | 200 `PagedList<MemberRegistrationDto>` | — |
-| POST | `/api/member-registrations/{id}/accept` | `Admin` | — | 200 `UserDto` | 404 `MEMBER_REGISTRATION_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` |
+| POST | `/api/member-registrations/{id}/accept` | `Admin` | — | 200 `CreatedUserDto` | 404 `MEMBER_REGISTRATION_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` |
 | DELETE | `/api/member-registrations/{id}` | `Admin` | `{ "reason" }` | 204 | 400 `VALIDATION_FAILED` · 404 `MEMBER_REGISTRATION_NOT_FOUND` |
 
 - `POST` (form trang chủ): `fullName` ≤ 100, `email` ≤ 256, `gender` bắt buộc (`Male` | `Female`), `phone` ≤ 20, `saintName` ≤ 50, `note` ≤ 500; cắt khoảng trắng, bỏ trống →
@@ -1297,7 +1299,7 @@ Chỉ thao tác trên thông báo **của chính người gọi**.
 `type`: `EventPublished` | `SongListDecision` | `ParticipationRequest` | `AssignmentNotice` |
 `PracticeFeedback` | `DirectorNote` | `SkillReview` | `EventCancelled` | `SongListSubmitted` | `RehearsalChanged` |
 `EventChoirChanged` | `MemberRegistrationSubmitted` | `DirectorNomination` | `ChoirChanged` | `EventRescheduled` |
-`LiturgicalCalendarChanged`. `referenceType` + `referenceId` (nullable) cho biết bấm vào
+`LiturgicalCalendarChanged` | `FirstPasswordEmailFailed`. `referenceType` + `referenceId` (nullable) cho biết bấm vào
 thì mở màn nào.
 
 | Method | Route | Thành công | Lỗi |

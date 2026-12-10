@@ -18,5 +18,6 @@ public enum NotificationType
     DirectorNomination,
     ChoirChanged,
     EventRescheduled,
-    LiturgicalCalendarChanged
+    LiturgicalCalendarChanged,
+    FirstPasswordEmailFailed
 }

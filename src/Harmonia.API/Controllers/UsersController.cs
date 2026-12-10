@@ -26,7 +26,7 @@ public class UsersController(IUserService userService) : ApiControllerBase
         ToActionResult(await userService.GetByIdAsync(id, ct));
 
     [HttpPost]
-    [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<CreatedUserDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> CreateAsync([FromBody] CreateUserRequest request, CancellationToken ct) =>
         ToActionResult(await userService.CreateAsync(request, ct));
 

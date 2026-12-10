@@ -19,6 +19,13 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   âm thầm bỏ đơn). Form đăng ký trang chủ hiển thị lỗi và gợi ý đăng nhập / quên mật khẩu. Email đã có đơn đang chờ vẫn 204
   (ghi đè đơn cũ).
 
+### Không phá vỡ
+
+- `POST api/users` và `POST api/member-registrations/{id}/accept` trả `CreatedUserDto` = `UserDto` + `isFirstPasswordEmailSent`
+  (B80). `false` khi email mật khẩu đầu tiên không gửi được: tài khoản vẫn tạo, Admin báo người dùng dùng "Quên mật khẩu".
+- `NotificationType` thêm `FirstPasswordEmailFailed` (số 16): gửi mọi Admin đang hoạt động khi email trên lỗi,
+  `referenceType` `User`, `referenceId` = id tài khoản. Client chưa biết loại này thì hiển thị như thông báo chung.
+
 ## 2026-12-04
 
 ### Phá vỡ

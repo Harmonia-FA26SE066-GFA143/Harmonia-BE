@@ -13,5 +13,9 @@ public class UserProfile : Profile
 
         CreateMap<User, UserDto>()
             .ForMember(dest => dest.RoleName, opt => opt.MapFrom(src => src.Role.Name));
+
+        CreateMap<User, CreatedUserDto>()
+            .IncludeBase<User, UserDto>()
+            .ForMember(dest => dest.IsFirstPasswordEmailSent, opt => opt.Ignore());
     }
 }

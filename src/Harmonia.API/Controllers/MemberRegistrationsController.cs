@@ -32,7 +32,7 @@ public class MemberRegistrationsController(IMemberRegistrationService memberRegi
         ToActionResult(await memberRegistrationService.SearchAsync(request, cancellationToken));
 
     [HttpPost("{id:guid}/accept")]
-    [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<CreatedUserDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> AcceptAsync(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await memberRegistrationService.AcceptAsync(id, cancellationToken));
 

@@ -51,20 +51,20 @@ public class UserService(
 			: Result<UserDto>.Success(mapper.Map<UserDto>(user));
 	}
 
-	public async Task<Result<UserDto>> CreateAsync(CreateUserRequest request, CancellationToken ct)
+	public async Task<Result<CreatedUserDto>> CreateAsync(CreateUserRequest request, CancellationToken ct)
 	{
 		if (await userRepository.ExistsByEmailAsync(request.Email, null, ct))
-			return Result<UserDto>.Failure(ErrorCodes.UserEmailAlreadyExists);
+			return Result<CreatedUserDto>.Failure(ErrorCodes.UserEmailAlreadyExists);
 
 		var role = await userRepository.GetRoleByNameAsync(request.RoleName, ct);
-		if (role is null) return Result<UserDto>.Failure(ErrorCodes.RoleNotFound);
+		if (role is null) return Result<CreatedUserDto>.Failure(ErrorCodes.RoleNotFound);
 
 		Choir? preferredChoir = null;
 		if (request.PreferredChoirId is { } choirId && role.Name == RoleNames.ChoirMember)
 		{
 			preferredChoir = await choirRepository.GetByIdAsync(choirId, ct);
-			if (preferredChoir is null) return Result<UserDto>.Failure(ErrorCodes.ChoirNotFound);
-			if (!preferredChoir.IsActive) return Result<UserDto>.Failure(ErrorCodes.ChoirInactive);
+			if (preferredChoir is null) return Result<CreatedUserDto>.Failure(ErrorCodes.ChoirNotFound);
+			if (!preferredChoir.IsActive) return Result<CreatedUserDto>.Failure(ErrorCodes.ChoirInactive);
 		}
 
 		var user = new User
@@ -99,9 +99,9 @@ public class UserService(
 
 		await userRepository.SaveChangesAsync(ct);
 
-		// The result is ignored on purpose: the account exists, and if the email is lost the user can still get in
-		// through forgot-password; the sender already logs the failure. The password is never logged or returned.
-		await emailSender.SendAsync(
+		// A failed send does not undo the account: the user can still get in through forgot-password, so the Admin is
+		// told instead (flag on the answer and a notification). The password is never logged or returned.
+		var emailResult = await emailSender.SendAsync(
 			user.Email,
 			"Harmonia - Thông báo cấp tài khoản",
 			$"<p>Kính gửi Anh/Chị {WebUtility.HtmlEncode(user.FullName)},</p>"
@@ -123,7 +123,21 @@ public class UserService(
 				ct);
 		}
 
-		return Result<UserDto>.Success(mapper.Map<UserDto>(user));
+		if (!emailResult.IsSuccess)
+		{
+			var adminIds = await userRepository.GetActiveUserIdsByRolesAsync([RoleNames.Admin], ct);
+			await notificationService.SendAsync(
+				new SendNotificationRequest(
+					NotificationType.FirstPasswordEmailFailed, "Không gửi được email mật khẩu",
+					$"Tài khoản {user.Email} đã được tạo nhưng email mật khẩu đầu tiên không gửi được. "
+						+ "Hãy báo người dùng vào bằng \"Quên mật khẩu\".",
+					adminIds, nameof(User), user.Id),
+				ct);
+		}
+
+		var dto = mapper.Map<CreatedUserDto>(user);
+		dto.IsFirstPasswordEmailSent = emailResult.IsSuccess;
+		return Result<CreatedUserDto>.Success(dto);
 	}
 
 	public async Task<Result<UserDto>> UpdateAsync(Guid id, UpdateUserRequest request, CancellationToken ct)

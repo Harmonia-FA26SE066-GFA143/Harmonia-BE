@@ -145,12 +145,12 @@ public class MemberRegistrationService(
         return string.Join(' ', new string(letters.ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
-    public async Task<Result<UserDto>> AcceptAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<Result<CreatedUserDto>> AcceptAsync(Guid id, CancellationToken cancellationToken)
     {
         var registration = await registrationRepository.GetByIdAsync(id, cancellationToken);
         if (registration is null)
         {
-            return Result<UserDto>.Failure(ErrorCodes.MemberRegistrationNotFound);
+            return Result<CreatedUserDto>.Failure(ErrorCodes.MemberRegistrationNotFound);
         }
 
         // A choir closed since the form was sent takes no requests; the member then starts with no choir.
