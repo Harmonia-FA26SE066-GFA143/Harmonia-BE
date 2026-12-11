@@ -1,8 +1,10 @@
+using Harmonia.API.Extensions;
 using Harmonia.Application.DTOs;
 using Harmonia.Application.Interfaces.IServices;
 using Harmonia.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Harmonia.API.Controllers;
 
@@ -172,6 +174,14 @@ public class LookupsController(ILookupService lookupService) : ApiControllerBase
     public async Task<IActionResult> GetSkillsAsync(
         [FromQuery] Guid? categoryId, [FromQuery] bool includeInactive, CancellationToken cancellationToken) =>
         ToActionResult(await lookupService.GetSkillsAsync(categoryId, ShowInactive(includeInactive), cancellationToken));
+
+    /// <summary>Active skills for the anonymous registration form on the public home page.</summary>
+    [HttpGet("skills/public")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitingExtensions.PublicReadPolicy)]
+    [ProducesResponseType<List<SkillDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPublicSkillsAsync(CancellationToken cancellationToken) =>
+        ToActionResult(await lookupService.GetSkillsAsync(null, false, cancellationToken));
 
     [HttpPost("skills")]
     [Authorize(Roles = RoleNames.Admin)]

@@ -1011,6 +1011,28 @@ namespace Harmonia.Infrastructure.Migrations
                     b.ToTable("MemberRegistrations");
                 });
 
+            modelBuilder.Entity("Harmonia.Domain.Entities.MemberRegistrationSkill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RegistrationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SkillId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SkillId");
+
+                    b.HasIndex("RegistrationId", "SkillId")
+                        .IsUnique();
+
+                    b.ToTable("MemberRegistrationSkills");
+                });
+
             modelBuilder.Entity("Harmonia.Domain.Entities.MemberSkill", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2718,6 +2740,25 @@ namespace Harmonia.Infrastructure.Migrations
                     b.Navigation("PreferredChoir");
                 });
 
+            modelBuilder.Entity("Harmonia.Domain.Entities.MemberRegistrationSkill", b =>
+                {
+                    b.HasOne("Harmonia.Domain.Entities.MemberRegistration", "Registration")
+                        .WithMany("Skills")
+                        .HasForeignKey("RegistrationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Harmonia.Domain.Entities.Skill", "Skill")
+                        .WithMany()
+                        .HasForeignKey("SkillId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Registration");
+
+                    b.Navigation("Skill");
+                });
+
             modelBuilder.Entity("Harmonia.Domain.Entities.MemberSkill", b =>
                 {
                     b.HasOne("Harmonia.Domain.Entities.User", "Approver")
@@ -3403,6 +3444,11 @@ namespace Harmonia.Infrastructure.Migrations
                     b.Navigation("RehearsalAttendances");
 
                     b.Navigation("RosterAssignments");
+                });
+
+            modelBuilder.Entity("Harmonia.Domain.Entities.MemberRegistration", b =>
+                {
+                    b.Navigation("Skills");
                 });
 
             modelBuilder.Entity("Harmonia.Domain.Entities.MusicMaterial", b =>

@@ -30,6 +30,12 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   thì chỉ xếp được ca viên đúng giới tính — lệch → 409 `MEMBER_SKILL_GENDER_MISMATCH`, ca viên chưa khai giới tính → 409
   `MEMBER_SKILL_GENDER_REQUIRED` (mã đã có, dùng chung với khai báo kỹ năng). Gợi ý tự động (`POST api/service-rosters/suggestions`)
   cũng bỏ ca viên lệch giới tính. Dòng phân công đã có từ trước giữ nguyên.
+- `POST api/member-registrations`: thêm `skillIds` (tuỳ chọn, mảng Guid, tối đa 10, không trùng) — đăng ký chọn được nhiều
+  kỹ năng một lần. Kỹ năng không có / đã tắt → 404 `SKILL_NOT_FOUND`; lệch giới tính → 409 `MEMBER_SKILL_GENDER_MISMATCH` (mã đã có).
+  Gửi lại cùng email thì thay danh sách kỹ năng.
+- `MemberRegistrationDto` (`GET api/member-registrations`) thêm `skills: SkillDto[]`.
+- `POST api/member-registrations/{id}/accept`: kỹ năng đã chọn thành `MemberSkill` `Pending` của ca viên mới, ca trưởng duyệt như thường.
+- Endpoint mới `GET api/lookups/skills/public` (anonymous, 30 lần / phút / IP): danh sách kỹ năng đang hoạt động cho form đăng ký.
 - Người học upload chứng chỉ xong → gửi thông báo loại `DirectorNomination` cho mọi cha xứ đang hoạt động, `referenceType`
   `DirectorNomination`, `referenceId` = id đề cử.
 

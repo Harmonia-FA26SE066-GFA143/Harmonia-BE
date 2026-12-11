@@ -29,4 +29,7 @@ public class MemberRegistration : BaseAuditableEntity
     public Guid? PreferredChoirId { get; set; }
 
     public Choir? PreferredChoir { get; set; }
+
+    /// <summary>Skills the applicant picked, at most 10; each becomes a pending member skill on acceptance.</summary>
+    public ICollection<MemberRegistrationSkill> Skills { get; set; } = [];
 }

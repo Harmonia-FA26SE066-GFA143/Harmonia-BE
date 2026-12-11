@@ -131,6 +131,8 @@ public class HarmoniaDbContext(DbContextOptions<HarmoniaDbContext> options) : Db
 
     public DbSet<MemberRegistration> MemberRegistrations => Set<MemberRegistration>();
 
+    public DbSet<MemberRegistrationSkill> MemberRegistrationSkills => Set<MemberRegistrationSkill>();
+
     public DbSet<DirectorNomination> DirectorNominations => Set<DirectorNomination>();
 
     public DbSet<DirectorTraining> DirectorTrainings => Set<DirectorTraining>();

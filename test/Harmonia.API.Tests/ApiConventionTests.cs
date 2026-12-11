@@ -25,6 +25,7 @@ public partial class ApiConventionTests
         $"{nameof(SystemSettingsController)}.{nameof(SystemSettingsController.GetPublicAsync)}",
         $"{nameof(MemberRegistrationsController)}.{nameof(MemberRegistrationsController.SubmitAsync)}",
         $"{nameof(ChoirsController)}.{nameof(ChoirsController.GetPublicAsync)}",
+        $"{nameof(LookupsController)}.{nameof(LookupsController.GetPublicSkillsAsync)}",
     ];
 
     private static readonly Assembly ApiAssembly = typeof(AuthController).Assembly;

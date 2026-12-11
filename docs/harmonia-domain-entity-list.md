@@ -1,6 +1,6 @@
 # Harmonia – Domain Entity List & Attributes (for ERD, Report 3/4)
 
-58 entities derived from FE-01→FE-54 (`claude/functional-requirements-by-actor.md`), the canonical use cases (`claude/use-case-list.md`) and the daily liturgical program model (D6). Diagram: `harmonia-erd.mmd`.
+59 entities derived from FE-01→FE-54 (`claude/functional-requirements-by-actor.md`), the canonical use cases (`claude/use-case-list.md`) and the daily liturgical program model (D6). Diagram: `harmonia-erd.mmd`.
 
 Conceptual/logical level: attribute names, types and constraints. No indexes, no migration syntax.
 
@@ -59,6 +59,9 @@ Written once here instead of repeated 47 times:
 
 **52. `MemberRegistration`** — request to join sent from the public home page without signing in; deleted once the Admin creates the account or rejects it ***auditable***
 `fullName` string(100) · `email` string(256) (indexed, not unique) · `phone` string(20)? · `saintName` string(50)? · `gender` Gender? · `note` string(500)? · `preferredChoirId` Guid? → Choir (set null; D9)
+
+**59. `MemberRegistrationSkill`** — a skill the applicant picked on the registration form; becomes a pending `MemberSkill` when the Admin accepts the registration
+`registrationId` Guid → MemberRegistration (cascade) · `skillId` Guid → Skill (restrict) · unique `(registrationId, skillId)` · at most 10 per registration
 
 **53. `DirectorNomination`** — a member put forward to become a Choir Director: nominated by a Choir Director or the Parish Priest, decided by the Parish Priest, appointed by the Admin (UC-46) ***auditable***
 `memberId` Guid → MemberProfile · `nominatedById` Guid → User · `reason` string(1000) · `proposedChoirId` Guid? → Choir · `status` DirectorNominationStatus · `reviewedById` Guid? → User · `reviewedAt` DateTime? · `reviewNote` string(500)? · `trainingWaiverReason` string(500)? · `appointedChoirId` Guid? → Choir · `appointedAt` DateTime? · index `(memberId, status)` · every FK restrict
@@ -288,6 +291,7 @@ Kept (2026-10-11): every export is stored privately and recorded here. `fileUrl`
 **Skills**
 - `SkillCategory` 1 — n `Skill`
 - `MemberProfile` 1 — n `MemberSkill` n — 1 `Skill`
+- `MemberRegistration` 1 — n `MemberRegistrationSkill` n — 1 `Skill`
 - `MemberSkill` n — 1 `User` *(approvedBy)*
 
 **Calendar**
@@ -387,3 +391,4 @@ Sửa: `SongVocalRequirement`, `SongInstrumentRequirement` thêm `requiredCount`
 - 2026-11-18: D9 — one choir per member. `ChoirJoinRequest` + enum `ChoirJoinRequestStatus` added (56 → 57 entities, 28 → 29 enums); `ChoirMembership` gains filtered unique index on `memberId` where active. Needs migration `AddChoirJoinRequest`.
 - 2026-11-18: `MemberRegistration` gains `preferredChoirId` — the choir the applicant would like to join; creating the account turns it into a `ChoirJoinRequest`. Count stays 57. Needs a migration.
 - 2026-11-18: synced with the code — count corrected to 58 entities (the 2026-10-26 change added `EventPersonnelRequirement` + `LiturgicalSlotRequirement` and dropped `RosterShortage`, net +1, never counted) and 30 enums (`PlaybackInstrument` was missing). Attributes already in the code added to their entity: `Skill.gender`, `LiturgicalSeason.calendarKey`, `MemberSkill.revoked*`, `MusicMaterial.playback*`, `LiturgicalEventChoir.substituteDirectorId`/`reason`, `Rehearsal.isJoint`, `EventParticipation.lastReminderAt`, `requiredCount`, `RosterAssignment.note`, `ServiceRoster.wholeServiceFinalizedAt`. No schema change.
+- 2026-12-11: `MemberRegistrationSkill` added — the registration form takes several skills (at most 10); accepting the registration declares each as a pending `MemberSkill` (58 → 59). Needs a migration.

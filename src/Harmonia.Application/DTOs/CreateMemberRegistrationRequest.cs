@@ -19,4 +19,7 @@ public class CreateMemberRegistrationRequest
 
     /// <summary>Optional, from GET api/choirs/public.</summary>
     public Guid? PreferredChoirId { get; set; }
+
+    /// <summary>Optional, at most 10, from GET api/lookups/skills/public.</summary>
+    public List<Guid>? SkillIds { get; set; }
 }
