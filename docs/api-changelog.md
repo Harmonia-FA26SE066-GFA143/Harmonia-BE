@@ -26,6 +26,10 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- `POST api/service-rosters/assignments` và `.../replacement`: kỹ năng có giới tính (Tenor, Bass → nam; Soprano, Alto → nữ)
+  thì chỉ xếp được ca viên đúng giới tính — lệch → 409 `MEMBER_SKILL_GENDER_MISMATCH`, ca viên chưa khai giới tính → 409
+  `MEMBER_SKILL_GENDER_REQUIRED` (mã đã có, dùng chung với khai báo kỹ năng). Gợi ý tự động (`POST api/service-rosters/suggestions`)
+  cũng bỏ ca viên lệch giới tính. Dòng phân công đã có từ trước giữ nguyên.
 - Người học upload chứng chỉ xong → gửi thông báo loại `DirectorNomination` cho mọi cha xứ đang hoạt động, `referenceType`
   `DirectorNomination`, `referenceId` = id đề cử.
 

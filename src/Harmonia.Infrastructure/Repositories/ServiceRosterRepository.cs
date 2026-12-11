@@ -30,6 +30,8 @@ public class ServiceRosterRepository(HarmoniaDbContext dbContext)
             .Where(x => x.Status == ApprovalStatus.Approved
                 && skillIds.Contains(x.SkillId)
                 && x.Member.Status == MemberStatus.Active
+                // The gender may have been edited after the skill was approved.
+                && (x.Skill.Gender == null || x.Skill.Gender == x.Member.User.Gender)
                 && x.Member.EventParticipations.Any(p => p.EventId == eventId && p.Status == ParticipationStatus.Confirmed))
             .ToListAsync(cancellationToken);
 
@@ -76,10 +78,14 @@ public class ServiceRosterRepository(HarmoniaDbContext dbContext)
         Guid memberId, Guid eventId, CancellationToken cancellationToken) =>
         DbContext.MemberProfiles
             .AsNoTracking()
+            .Include(x => x.User)
             // The director may hand-pick an Unsure member; only the suggestion is limited to Confirmed.
             .Include(x => x.EventParticipations.Where(p => p.EventId == eventId
                 && (p.Status == ParticipationStatus.Confirmed || p.Status == ParticipationStatus.Unsure)))
             .FirstOrDefaultAsync(x => x.Id == memberId, cancellationToken);
+
+    public Task<Gender?> GetSkillGenderAsync(Guid skillId, CancellationToken cancellationToken) =>
+        DbContext.Skills.Where(x => x.Id == skillId).Select(x => x.Gender).FirstOrDefaultAsync(cancellationToken);
 
     public Task<ServiceRoster?> GetRosterByAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken) =>
         DbContext.ServiceRosters

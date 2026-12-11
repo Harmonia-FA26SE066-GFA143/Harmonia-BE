@@ -570,6 +570,14 @@ public class RosterService(
             && !eventMemberIds.Contains(memberId))
             return ErrorCodes.MemberNotFound;
         if (member.Status != MemberStatus.Active) return ErrorCodes.MemberNotActive;
+
+        // Same rule as declaring the skill: a hand-picked member need not hold it, but must fit its gender (Tenor → Male).
+        if (await rosterRepository.GetSkillGenderAsync(skillId, cancellationToken) is { } skillGender)
+        {
+            if (member.User.Gender is null) return ErrorCodes.MemberSkillGenderRequired;
+            if (member.User.Gender != skillGender) return ErrorCodes.MemberSkillGenderMismatch;
+        }
+
         if (member.EventParticipations.Count == 0) return ErrorCodes.RosterAssignmentMemberNotConfirmed;
 
         var busy = await FindMembersServingNearAsync([memberId], liturgicalEvent, cancellationToken);

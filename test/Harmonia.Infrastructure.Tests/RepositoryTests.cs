@@ -1923,6 +1923,23 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task GetCandidateSkills_SkipsMembersNotFittingSkillGender_Async()
+    {
+        var seed = await SeedRosterAsync();
+        await using (var context = _db.NewContext())
+        {
+            (await context.Skills.SingleAsync(x => x.Id == seed.SopranoId, _ct)).Gender = Gender.Female;
+            (await context.MemberProfiles.Include(x => x.User).SingleAsync(x => x.Id == seed.ConfirmedId, _ct)).User.Gender = Gender.Male;
+            await context.SaveChangesAsync(_ct);
+        }
+
+        await using var verify = _db.NewContext();
+        var candidates = await new ServiceRosterRepository(verify).GetCandidateSkillsAsync(seed.EventId, [seed.SopranoId], _ct);
+
+        Assert.Empty(candidates);
+    }
+
+    [Fact]
     public async Task CountRecentServices_CountsDistinctEventsInsideTheWindow_Async()
     {
         var seed = await SeedRosterAsync();

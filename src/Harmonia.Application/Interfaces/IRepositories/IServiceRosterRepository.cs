@@ -1,4 +1,5 @@
 using Harmonia.Domain.Entities;
+using Harmonia.Domain.Enums;
 
 namespace Harmonia.Application.Interfaces.IRepositories;
 
@@ -47,9 +48,13 @@ public interface IServiceRosterRepository : IGenericRepository<ServiceRoster>
     Task<List<RosterAssignment>> GetAssignmentsAsync(Guid rosterId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Read-only member with only their Confirmed or Unsure participation in <paramref name="eventId"/> loaded (may be empty).
+    /// Read-only member with User and only their Confirmed or Unsure participation in <paramref name="eventId"/> loaded
+    /// (may be empty).
     /// </summary>
     Task<MemberProfile?> GetMemberForAssignmentAsync(Guid memberId, Guid eventId, CancellationToken cancellationToken);
+
+    /// <summary>The gender the skill is limited to; null when the skill is open to everyone or does not exist.</summary>
+    Task<Gender?> GetSkillGenderAsync(Guid skillId, CancellationToken cancellationToken);
 
     /// <summary>Tracked roster owning the assignment, with its LiturgicalEvent and all its assignments loaded.</summary>
     Task<ServiceRoster?> GetRosterByAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken);

@@ -449,9 +449,9 @@ public class RosterServiceTests
 
     // --- Manual adjustment (UC-25b) ---
 
-    private void MemberIs(Guid memberId, bool confirmed = true, MemberStatus status = MemberStatus.Active)
+    private void MemberIs(Guid memberId, bool confirmed = true, MemberStatus status = MemberStatus.Active, Gender? gender = null)
     {
-        var member = new MemberProfile { Id = memberId, Status = status };
+        var member = new MemberProfile { Id = memberId, Status = status, User = new User { Gender = gender } };
         if (confirmed) member.EventParticipations.Add(new EventParticipation { MemberId = memberId, EventId = _event.Id });
         _repository.GetMemberForAssignmentAsync(memberId, _event.Id, _ct).Returns(member);
     }
@@ -585,6 +585,20 @@ public class RosterServiceTests
         Assert.True(result.IsSuccess);
         Assert.False(result.Value!.HasApprovedSkill);
         Assert.Equal(_an, Assert.Single(roster.Assignments).MemberId);
+    }
+
+    [Theory]
+    [InlineData(Gender.Male, ErrorCodes.MemberSkillGenderMismatch)]
+    [InlineData(null, ErrorCodes.MemberSkillGenderRequired)]
+    public async Task AddAssignment_MemberNotFittingSkillGender_IsRejected_Async(Gender? memberGender, string code)
+    {
+        RosterWith(RosterStatus.Suggested);
+        MemberIs(_an, gender: memberGender);
+        _repository.GetSkillGenderAsync(_soprano.Id, _ct).Returns(Gender.Female);
+
+        var result = await AddAsync(_an);
+
+        Assert.Equal(code, result.Code);
     }
 
     [Fact]
