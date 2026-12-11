@@ -122,4 +122,17 @@ public class SongListRepository(HarmoniaDbContext dbContext)
         DbContext.EventPersonnelRequirements
             .Where(x => x.EventId == eventId)
             .ToDictionaryAsync(x => x.SkillId, x => x.RequiredCount, cancellationToken);
+
+    public Task<Dictionary<Guid, int>> GetSongInstrumentRequirementsAsync(
+        IReadOnlyCollection<Guid> songIds, CancellationToken cancellationToken) =>
+        DbContext.SongInstrumentRequirements
+            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive
+                && x.Skill.CategoryId == SkillCategoryIds.Instrument)
+            .GroupBy(x => x.SkillId)
+            .Select(g => new { SkillId = g.Key, Count = g.Max(x => x.RequiredCount) })
+            .ToDictionaryAsync(x => x.SkillId, x => x.Count, cancellationToken);
+
+    public async Task AddWholeServiceRequirementsAsync(
+        IEnumerable<EventPersonnelRequirement> requirements, CancellationToken cancellationToken) =>
+        await DbContext.EventPersonnelRequirements.AddRangeAsync(requirements, cancellationToken);
 }

@@ -69,6 +69,7 @@ public class SongListServiceTests
         _songLists.GetSongDefaultRequirementsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns([]);
         _songLists.GetSlotDefaultRequirementsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns([]);
         _songLists.GetWholeServiceRequirementsAsync(_eventId, _ct).Returns(new Dictionary<Guid, int>());
+        _songLists.GetSongInstrumentRequirementsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns(new Dictionary<Guid, int>());
     }
 
     private CreateSongListRequest NewCreateRequest() => new() { EventId = _eventId, Items = [NewItem()] };
@@ -623,5 +624,34 @@ public class SongListServiceTests
         Assert.Equal([(_solo, 3)], _addedItems.Single(x => x.SongId == _songId).PersonnelRequirements.Select(x => (x.SkillId, x.RequiredCount)));
         Assert.Empty(_addedItems.Single(x => x.SongId == removedAll.SongId).PersonnelRequirements);
         await _songLists.DidNotReceive().GetSlotDefaultRequirementsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _ct);
+    }
+
+    [Fact]
+    public async Task Create_SongsNeedInstruments_AddsMissingWholeServiceRequirements_Async()
+    {
+        var guitar = Guid.NewGuid();
+        List<EventPersonnelRequirement> addedRequirements = [];
+        _songLists.AddWholeServiceRequirementsAsync(Arg.Do<IEnumerable<EventPersonnelRequirement>>(x => addedRequirements.AddRange(x)), _ct)
+            .Returns(Task.CompletedTask);
+        _songLists.GetSongInstrumentRequirementsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _ct)
+            .Returns(new Dictionary<Guid, int> { [_organ] = 1, [guitar] = 2 });
+
+        await _sut.CreateAsync(NewCreateRequest(), _directorId, _ct);
+
+        var requirement = Assert.Single(addedRequirements.Where(x => x.SkillId == guitar));
+        Assert.Equal((_eventId, 2), (requirement.EventId, requirement.RequiredCount));
+        Assert.Contains(addedRequirements, x => x.SkillId == _organ);
+    }
+
+    [Fact]
+    public async Task Create_InstrumentAlreadyRequiredForWholeService_KeepsDirectorCount_Async()
+    {
+        _songLists.GetWholeServiceRequirementsAsync(_eventId, _ct).Returns(new Dictionary<Guid, int> { [_organ] = 1 });
+        _songLists.GetSongInstrumentRequirementsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _ct)
+            .Returns(new Dictionary<Guid, int> { [_organ] = 3 });
+
+        await _sut.CreateAsync(NewCreateRequest(), _directorId, _ct);
+
+        await _songLists.DidNotReceive().AddWholeServiceRequirementsAsync(Arg.Any<IEnumerable<EventPersonnelRequirement>>(), _ct);
     }
 }

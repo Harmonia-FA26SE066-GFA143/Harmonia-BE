@@ -48,4 +48,14 @@ public interface ISongListRepository : IGenericRepository<SongList>
 
     /// <summary>Skill → count the event already needs for the whole service (EventPersonnelRequirement).</summary>
     Task<Dictionary<Guid, int>> GetWholeServiceRequirementsAsync(Guid eventId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Instrument skill → largest mandatory count among the given songs, for active skills of the Instrument category:
+    /// instruments play the whole service, so these become EventPersonnelRequirement rows.
+    /// </summary>
+    Task<Dictionary<Guid, int>> GetSongInstrumentRequirementsAsync(
+        IReadOnlyCollection<Guid> songIds, CancellationToken cancellationToken);
+
+    Task AddWholeServiceRequirementsAsync(
+        IEnumerable<EventPersonnelRequirement> requirements, CancellationToken cancellationToken);
 }

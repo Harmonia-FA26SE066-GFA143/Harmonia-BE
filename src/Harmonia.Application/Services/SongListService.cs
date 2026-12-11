@@ -363,11 +363,25 @@ public class SongListService(
     /// The same song in the same slot of the earlier version (or of this draft before the edit) keeps the requirements
     /// the director left there, even none. Otherwise: the song's mandatory library requirements outside the Vocal parts,
     /// plus the slot's defaults, the larger count winning; a skill the event staffs for the whole service is added only
-    /// when the song needs more people than the service has.
+    /// when the song needs more people than the service has. Mandatory instruments of the songs become whole-service
+    /// requirements of the event, so the roster shows their slots ready to fill; only skills the event lacks are added,
+    /// never touching a count the director set.
     /// </summary>
     private async Task FillPersonnelRequirementsAsync(
         Guid eventId, ICollection<SongListItem> items, List<SongListItem> earlierItems, CancellationToken cancellationToken)
     {
+        if (items.Count > 0)
+        {
+            var instruments = await songListRepository.GetSongInstrumentRequirementsAsync(
+                items.Select(x => x.SongId).Distinct().ToList(), cancellationToken);
+            var current = await songListRepository.GetWholeServiceRequirementsAsync(eventId, cancellationToken);
+            var missing = instruments.Where(x => !current.ContainsKey(x.Key)).ToList();
+            if (missing.Count > 0)
+                await songListRepository.AddWholeServiceRequirementsAsync(
+                    missing.Select(x => new EventPersonnelRequirement { EventId = eventId, SkillId = x.Key, RequiredCount = x.Value }),
+                    cancellationToken);
+        }
+
         var earlier = earlierItems.GroupBy(x => (x.SongId, x.SlotId)).ToDictionary(g => g.Key, g => g.First().PersonnelRequirements);
         var fresh = items.Where(x => !earlier.ContainsKey((x.SongId, x.SlotId))).ToList();
 

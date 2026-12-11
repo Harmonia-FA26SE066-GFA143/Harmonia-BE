@@ -1886,7 +1886,11 @@ Sự kiện đã huỷ hoặc đã tới giờ lễ (giờ Việt Nam) thì danh
    (kể cả không có gì). Trước đây sửa danh sách làm mất hết yêu cầu đã khai.
 2. Bài mới: lấy yêu cầu `isMandatory` khác bè Vocal ở thư viện + yêu cầu mặc định của vị trí, trùng kỹ năng thì lấy số lớn hơn;
    bỏ kỹ năng sự kiện đã khai cả buổi lễ.
-Ca trưởng vẫn sửa được bằng `PUT /api/song-list-items/{id}/personnel-requirements`.
+3. Nhạc cụ `isMandatory` của các bài trong danh sách → thêm vào yêu cầu **cả buổi lễ** của sự kiện (số lớn nhất giữa các bài),
+   chỉ với nhạc cụ sự kiện chưa khai; không đổi số ca trưởng đã đặt, bỏ bài cũng không tự xoá. Nhờ vậy `shortages` có sẵn ô
+   để ca trưởng chọn người (2026-12-11).
+Ca trưởng vẫn sửa được bằng `PUT /api/song-list-items/{id}/personnel-requirements` và
+`PUT /api/liturgical-events/{id}/personnel-requirements`.
 
 - `PUT` **thay cả bộ**: skill nào không gửi lên thì bị gỡ. Gửi `[]` để gỡ hết.
 - `requiredCount` từ 1 đến 50 (`errors.<field>` chứa `PERSONNEL_REQUIRED_COUNT_INVALID`); skill trùng trong
@@ -1952,7 +1956,7 @@ mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay tr�
 | Tầng | Ví dụ | Khai ở đâu | Phân công |
 |---|---|---|---|
 | Đồng ca | hát bè S/A/T/B | không khai | không — chỉ xác nhận tham gia |
-| Cả buổi lễ | organ, guitar, bắt nhịp | `PUT /api/liturgical-events/{id}/personnel-requirements` | một người giữ cả lễ, `songListItemId = null` |
+| Cả buổi lễ | organ, guitar, bắt nhịp | `PUT /api/liturgical-events/{id}/personnel-requirements` (nhạc cụ được điền sẵn từ bài) | một người giữ cả lễ, `songListItemId = null` |
 | Theo bài | xướng đáp ca, Alleluia, solo, song ca, vai Thương Khó | `PUT /api/song-list-items/{id}/personnel-requirements` (được điền sẵn) | theo từng bài |
 
 - **Nhạc cụ chỉ ở tầng cả buổi lễ** (2026-12-11): kỹ năng nhóm Nhạc cụ không thêm mới được vào yêu cầu của bài (400

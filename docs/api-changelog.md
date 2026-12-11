@@ -48,6 +48,11 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- `POST api/song-lists` và `PUT api/song-lists/{id}/items`: lưu danh sách bài giờ **tự thêm yêu cầu nhân sự cả buổi lễ** cho
+  nhạc cụ bắt buộc của các bài (số lớn nhất giữa các bài), chỉ nhạc cụ sự kiện chưa khai — số ca trưởng đã đặt giữ nguyên.
+  Ô trống hiện sẵn trong `shortages` của `GET api/service-rosters`; ca trưởng chỉ chọn người. Request / response không đổi,
+  `PUT api/liturgical-events/{id}/personnel-requirements` vẫn thêm / sửa tay được.
+
 - `PracticeAudioScoreResponse` (`POST api/practice-assignments/mine/{id}/score`, `POST api/practice-submissions/{id}/score`)
   thêm `issues` (tối đa 5 đoạn lệch: `startSeconds`, `endSeconds`, `kind` = `Flat`/`Sharp`/`Rushing`/`Dragging`, `amount`)
   và `aiComment` (2–3 câu tiếng Việt do Gemini viết từ số liệu chấm; `null` khi AI lỗi / hết lượt — điểm vẫn trả). Chấm có
