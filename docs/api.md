@@ -469,21 +469,26 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
 
 | Method | Route | Role | Body / Query | Thành công | Lỗi |
 |---|---|---|---|---|---|
-| POST | `/api/member-skills` | `ChoirMember` | `{ "skillId" }` | 200 `MemberSkillDto` | 400 `VALIDATION_FAILED` · 404 `MEMBER_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `MEMBER_NOT_ACTIVE`, `SKILL_INACTIVE`, `MEMBER_SKILL_ALREADY_DECLARED`, `MEMBER_SKILL_GENDER_REQUIRED`, `MEMBER_SKILL_GENDER_MISMATCH` |
+| POST | `/api/member-skills` | `ChoirMember` | `{ "skillIds": ["guid"] }` (1–10, không trùng) | 200 `{ "declared": MemberSkillDto[], "failed": [{ "id": skillId, "code" }] }` | 400 `VALIDATION_FAILED` · 404 `MEMBER_NOT_FOUND` · 409 `MEMBER_NOT_ACTIVE` |
 | GET | `/api/member-skills/mine` | `ChoirMember` | query `status`, `pageNumber`, `pageSize` | 200 `PagedList<MemberSkillDto>` | 404 `MEMBER_NOT_FOUND` |
 | GET | `/api/member-skills/{id}` | `ChoirMember` | — | 200 `MemberSkillDto` | 404 `MEMBER_NOT_FOUND`, `MEMBER_SKILL_NOT_FOUND` |
 | PUT | `/api/member-skills/{id}/evidence` | `ChoirMember` | multipart `file` | 200 `MemberSkillDto` | 400 `MEMBER_SKILL_EVIDENCE_REQUIRED`, `MEMBER_SKILL_EVIDENCE_TYPE_NOT_ALLOWED` · 404 `MEMBER_NOT_FOUND`, `MEMBER_SKILL_NOT_FOUND` · 409 `MEMBER_NOT_ACTIVE`, `MEMBER_SKILL_ALREADY_REVIEWED` · 413 `MEMBER_SKILL_EVIDENCE_TOO_LARGE` · 502 `EXTERNAL_STORAGE_FAILED` |
 
 - Minh chứng: mỗi bản khai **một file**, ghi âm `.mp3`, `.m4a`, `.wav` tối đa 20 MB hoặc clip `.mp4`, `.mov` tối đa 100 MB. Chỉ gửi được khi bản khai còn `Pending` của chính mình; gửi lại sẽ thay file cũ. Không bắt buộc để được duyệt.
 - Ca viên luôn khai cho **chính mình** — không có `memberId` trong body. Kỹ năng mới vào trạng thái `Pending`.
-- `skillId` bắt buộc, lấy từ `GET /api/lookups/skills`.
-- Skill bị tắt, hoặc thuộc nhóm kỹ năng bị tắt → 409 `SKILL_INACTIVE`. Ca viên `Inactive` / `Left` → 409 `MEMBER_NOT_ACTIVE`.
-- Đã có bản khai `Pending` hoặc `Approved` cho skill đó → 409 `MEMBER_SKILL_ALREADY_DECLARED`.
-- Skill có `gender` (vd. Soprano/Alto = `Female`) → ca viên chưa khai giới tính 409 `MEMBER_SKILL_GENDER_REQUIRED`, khác giới tính 409 `MEMBER_SKILL_GENDER_MISMATCH`. `gender` null → ai cũng khai được.
+- `skillIds` bắt buộc, 1–10 kỹ năng không trùng, lấy từ `GET /api/lookups/skills`. Khai **nhiều kỹ năng một lần**, mỗi kỹ năng
+  một bản `Pending` riêng (minh chứng vẫn gửi riêng từng bản qua `PUT {id}/evidence`, `id` lấy trong `declared`).
+- Ca viên `Inactive` / `Left` → 409 `MEMBER_NOT_ACTIVE`, cả request lỗi, không ghi gì.
+- Từng kỹ năng xét riêng; kỹ năng lỗi **không chặn** kỹ năng khác và nằm trong `failed` (`id` = skillId), response vẫn 200:
+  - không có → `SKILL_NOT_FOUND`; bị tắt hoặc thuộc nhóm bị tắt → `SKILL_INACTIVE`;
+  - đã có bản khai `Pending` hoặc `Approved` → `MEMBER_SKILL_ALREADY_DECLARED`;
+  - skill có `gender` (vd. Soprano/Alto = `Female`) → ca viên chưa khai giới tính `MEMBER_SKILL_GENDER_REQUIRED`, khác giới
+    tính `MEMBER_SKILL_GENDER_MISMATCH`. `gender` null → ai cũng khai được.
 - `status` (tuỳ chọn): `Pending` | `Approved` | `Rejected` | `Revoked` — bỏ trống thì trả mọi trạng thái.
 - `GET /{id}` chỉ trả bản khai của chính người gọi; bản khai của ca viên khác → 404 `MEMBER_SKILL_NOT_FOUND`.
 - Bị **từ chối** (hoặc bị thu hồi) thì được khai lại: bản cũ giữ nguyên làm lịch sử, hệ thống thêm bản mới `Pending`.
-- Khai xong (kể cả khai lại), ca trưởng nhận `SkillReview` "Kỹ năng chờ duyệt" (`referenceId` = id bản khai), theo thứ tự
+- Khai xong (kể cả khai lại), ca trưởng nhận **một** `SkillReview` "Kỹ năng chờ duyệt" liệt kê các kỹ năng vừa khai
+  (`referenceId` = id bản đầu tiên trong `declared`; không khai được kỹ năng nào thì không gửi), theo thứ tự
   (D9): ca trưởng ca đoàn của ca viên → chưa có ca đoàn thì ca trưởng ca đoàn ca viên đang **xin vào** (lời mời không tính)
   → không có ai thì **mọi** ca trưởng đang hoạt động (ca viên chưa có ca đoàn thì ca trưởng nào cũng duyệt được).
 - `GET .../mine` trả **mọi** bản khai kể cả lịch sử bị từ chối, mới nhất trước.

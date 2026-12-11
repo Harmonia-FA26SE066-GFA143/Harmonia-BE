@@ -249,17 +249,30 @@ public class ValidatorTests
     public void DeclareMemberSkill_Valid_HasNoErrors()
     {
         var result = new DeclareMemberSkillRequestValidator().Validate(
-            new DeclareMemberSkillRequest { SkillId = Guid.NewGuid() });
+            new DeclareMemberSkillRequest { SkillIds = [Guid.NewGuid(), Guid.NewGuid()] });
 
         Assert.True(result.IsValid);
     }
 
     [Fact]
-    public void DeclareMemberSkill_EmptySkillId_IsInvalid()
+    public void DeclareMemberSkill_NoSkill_IsInvalid()
     {
         var result = new DeclareMemberSkillRequestValidator().Validate(new DeclareMemberSkillRequest());
 
-        Assert.Equal(nameof(DeclareMemberSkillRequest.SkillId), Assert.Single(result.Errors).PropertyName);
+        Assert.Equal(nameof(DeclareMemberSkillRequest.SkillIds), Assert.Single(result.Errors).PropertyName);
+    }
+
+    [Fact]
+    public void DeclareMemberSkill_RepeatedOrMoreThanTen_IsInvalid()
+    {
+        var id = Guid.NewGuid();
+        var validator = new DeclareMemberSkillRequestValidator();
+
+        Assert.False(validator.Validate(new DeclareMemberSkillRequest { SkillIds = [id, id] }).IsValid);
+        Assert.False(validator.Validate(new DeclareMemberSkillRequest
+        {
+            SkillIds = Enumerable.Range(0, 11).Select(_ => Guid.NewGuid()).ToList(),
+        }).IsValid);
     }
 
     // ---- Practice assignment ----

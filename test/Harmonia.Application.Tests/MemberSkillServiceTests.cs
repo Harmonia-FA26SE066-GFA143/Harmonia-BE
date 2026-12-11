@@ -78,7 +78,11 @@ public class MemberSkillServiceTests
         });
     }
 
-    private DeclareMemberSkillRequest NewRequest() => new() { SkillId = _tenor.Id };
+    private DeclareMemberSkillRequest NewRequest() => new() { SkillIds = [_tenor.Id] };
+
+    /// <summary>The code of the single skill that could not be declared.</summary>
+    private static string? FailedCode(Result<DeclareMemberSkillsResponse> result) =>
+        Assert.Single(result.Value!.Failed).Code;
 
     [Fact]
     public async Task Declare_NewSkill_AddsPendingRowForCaller_Async()
@@ -86,9 +90,11 @@ public class MemberSkillServiceTests
         var result = await _sut.DeclareAsync(_userId, NewRequest(), _ct);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(ApprovalStatus.Pending, result.Value!.Status);
-        Assert.Equal("Tenor", result.Value.SkillName);
-        Assert.Equal("Vocal", result.Value.CategoryName);
+        var declared = Assert.Single(result.Value!.Declared);
+        Assert.Empty(result.Value.Failed);
+        Assert.Equal(ApprovalStatus.Pending, declared.Status);
+        Assert.Equal("Tenor", declared.SkillName);
+        Assert.Equal("Vocal", declared.CategoryName);
         await _memberSkills.Received(1).TryAddAsync(
             Arg.Is<MemberSkill>(x => x.MemberId == _member.Id && x.SkillId == _tenor.Id
                 && x.Status == ApprovalStatus.Pending
@@ -109,24 +115,24 @@ public class MemberSkillServiceTests
     }
 
     [Fact]
-    public async Task Declare_PendingOrApprovedExists_ReturnsAlreadyDeclared_Async()
+    public async Task Declare_PendingOrApprovedExists_ReportsAlreadyDeclared_Async()
     {
         _memberSkills.HasActiveDeclarationAsync(_member.Id, _tenor.Id, _ct).Returns(true);
 
         var result = await _sut.DeclareAsync(_userId, NewRequest(), _ct);
 
-        Assert.Equal(ErrorCodes.MemberSkillAlreadyDeclared, result.Code);
+        Assert.Equal(ErrorCodes.MemberSkillAlreadyDeclared, FailedCode(result));
         await _memberSkills.DidNotReceive().TryAddAsync(Arg.Any<MemberSkill>(), _ct);
     }
 
     [Fact]
-    public async Task Declare_ConcurrentDuplicateInsert_ReturnsAlreadyDeclared_Async()
+    public async Task Declare_ConcurrentDuplicateInsert_ReportsAlreadyDeclared_Async()
     {
         _memberSkills.TryAddAsync(Arg.Any<MemberSkill>(), _ct).Returns(false);
 
         var result = await _sut.DeclareAsync(_userId, NewRequest(), _ct);
 
-        Assert.Equal(ErrorCodes.MemberSkillAlreadyDeclared, result.Code);
+        Assert.Equal(ErrorCodes.MemberSkillAlreadyDeclared, FailedCode(result));
     }
 
     [Fact]
@@ -151,44 +157,44 @@ public class MemberSkillServiceTests
     }
 
     [Fact]
-    public async Task Declare_UnknownSkill_ReturnsSkillNotFound_Async()
+    public async Task Declare_UnknownSkill_ReportsSkillNotFound_Async()
     {
-        var result = await _sut.DeclareAsync(_userId, new DeclareMemberSkillRequest { SkillId = Guid.NewGuid() }, _ct);
+        var result = await _sut.DeclareAsync(_userId, new DeclareMemberSkillRequest { SkillIds = [Guid.NewGuid()] }, _ct);
 
-        Assert.Equal(ErrorCodes.SkillNotFound, result.Code);
+        Assert.Equal(ErrorCodes.SkillNotFound, FailedCode(result));
     }
 
     [Fact]
-    public async Task Declare_InactiveSkill_ReturnsSkillInactive_Async()
+    public async Task Declare_InactiveSkill_ReportsSkillInactive_Async()
     {
         _tenor.IsActive = false;
 
         var result = await _sut.DeclareAsync(_userId, NewRequest(), _ct);
 
-        Assert.Equal(ErrorCodes.SkillInactive, result.Code);
+        Assert.Equal(ErrorCodes.SkillInactive, FailedCode(result));
     }
 
     [Fact]
-    public async Task Declare_SkillInInactiveCategory_ReturnsSkillInactive_Async()
+    public async Task Declare_SkillInInactiveCategory_ReportsSkillInactive_Async()
     {
         _tenor.Category.IsActive = false;
 
         var result = await _sut.DeclareAsync(_userId, NewRequest(), _ct);
 
-        Assert.Equal(ErrorCodes.SkillInactive, result.Code);
+        Assert.Equal(ErrorCodes.SkillInactive, FailedCode(result));
     }
 
     [Theory]
     [InlineData(Gender.Male, ErrorCodes.MemberSkillGenderMismatch)]
     [InlineData(null, ErrorCodes.MemberSkillGenderRequired)]
-    public async Task Declare_GenderNotAllowed_ReturnsGenderError_Async(Gender? memberGender, string code)
+    public async Task Declare_GenderNotAllowed_ReportsGenderError_Async(Gender? memberGender, string code)
     {
         _tenor.Gender = Gender.Female;
         _member.User = new User { Id = _userId, FullName = "Skill Member", Gender = memberGender };
 
         var result = await _sut.DeclareAsync(_userId, NewRequest(), _ct);
 
-        Assert.Equal(code, result.Code);
+        Assert.Equal(code, FailedCode(result));
         await _memberSkills.DidNotReceive().TryAddAsync(Arg.Any<MemberSkill>(), _ct);
     }
 
@@ -370,8 +376,26 @@ public class MemberSkillServiceTests
 
         var result = await _sut.DeclareAsync(_userId, NewRequest(), _ct);
 
-        Assert.Equal(ErrorCodes.MemberSkillAlreadyDeclared, result.Code);
+        Assert.Equal(ErrorCodes.MemberSkillAlreadyDeclared, FailedCode(result));
         await _notifications.DidNotReceiveWithAnyArgs().SendAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task Declare_SeveralSkills_SavesTheValidOnes_ReportsTheRest_AndNotifiesOnce_Async()
+    {
+        var unknown = Guid.NewGuid();
+        var directorId = Guid.NewGuid();
+        _membershipRows.Add(new ChoirMembership { MemberId = _member.Id, ChoirId = AddChoir(directorId).Id, IsActive = true });
+
+        var result = await _sut.DeclareAsync(
+            _userId, new DeclareMemberSkillRequest { SkillIds = [_tenor.Id, unknown] }, _ct);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(_tenor.Id, Assert.Single(result.Value!.Declared).SkillId);
+        Assert.Equal([(unknown, ErrorCodes.SkillNotFound)], result.Value.Failed.Select(x => (x.Id, x.Code)));
+        await _notifications.Received(1).SendAsync(
+            Arg.Is<SendNotificationRequest>(x => x.Content.Contains("Tenor") && x.RecipientUserIds.Single() == directorId),
+            _ct);
     }
 
     // ---- Bulk approve ----

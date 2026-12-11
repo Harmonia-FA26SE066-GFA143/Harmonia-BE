@@ -7,6 +7,10 @@ public class DeclareMemberSkillRequestValidator : AbstractValidator<DeclareMembe
 {
     public DeclareMemberSkillRequestValidator()
     {
-        RuleFor(x => x.SkillId).NotEmpty();
+        RuleFor(x => x.SkillIds)
+            .NotEmpty()
+            .Must(x => x.Count <= 10).WithMessage("At most 10 skills.")
+            .Must(x => x.Distinct().Count() == x.Count).WithMessage("Skills must not repeat.");
+
     }
 }

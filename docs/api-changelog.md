@@ -15,6 +15,14 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Phá vỡ
 
+- **[Phá vỡ]** `POST api/member-skills` (ca viên khai kỹ năng, Mobile): khai **nhiều kỹ năng một lần**. Request đổi
+  `skillId` → `skillIds: Guid[]` (1–10, không trùng). Response đổi từ `MemberSkillDto` sang
+  `{ declared: MemberSkillDto[], failed: [{ id: skillId, code }] }`. Lỗi theo từng kỹ năng (`SKILL_NOT_FOUND`, `SKILL_INACTIVE`,
+  `MEMBER_SKILL_ALREADY_DECLARED`, `MEMBER_SKILL_GENDER_*`) không còn trả 404/409 mà nằm trong `failed`, vẫn 200; chỉ
+  `MEMBER_NOT_FOUND` (404) và `MEMBER_NOT_ACTIVE` (409) làm lỗi cả request. Ca trưởng nhận **một** thông báo `SkillReview`
+  gộp các kỹ năng. Mobile sửa màn khai kỹ năng (chọn nhiều), đọc `failed`, rồi upload minh chứng theo từng `declared[].id`.
+  Ca trưởng duyệt nhiều bản một lần dùng `POST api/member-skills/bulk-approve` có sẵn — không đổi.
+
 - **[Phá vỡ]** `PUT api/director-nominations/{id}/trainings/{trainingId}/certificate`: chuyển từ `ParishPriest` sang
   `ChoirMember` — chỉ **người được đề cử đang đi học** upload chứng chỉ khi học xong (cha xứ gọi → 403; ca viên khác → 404
   `DIRECTOR_TRAINING_NOT_FOUND`). Chỉ upload khi khoá còn `InProgress`; đã có kết quả → 409

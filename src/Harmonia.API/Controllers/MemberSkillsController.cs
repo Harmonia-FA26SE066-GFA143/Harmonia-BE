@@ -23,7 +23,7 @@ public class MemberSkillsController(IMemberSkillService memberSkillService) : Ap
 
     [HttpPost]
     [Authorize(Roles = RoleNames.ChoirMember)]
-    [ProducesResponseType<MemberSkillDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<DeclareMemberSkillsResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> DeclareAsync(
         [FromBody] DeclareMemberSkillRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await memberSkillService.DeclareAsync(User.GetUserId(), request, cancellationToken));

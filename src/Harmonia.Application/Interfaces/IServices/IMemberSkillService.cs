@@ -8,13 +8,14 @@ namespace Harmonia.Application.Interfaces.IServices;
 public interface IMemberSkillService
 {
     /// <summary>
-    /// The calling member declares a skill, which starts as Pending until the Choir Director reviews it; the directors
-    /// who may review it are notified (D9).
-    /// A skill that was rejected before can be declared again: the rejected row stays as history and
-    /// a new Pending row is added. A Pending or Approved declaration of the same skill fails with
-    /// MEMBER_SKILL_ALREADY_DECLARED.
+    /// The calling member declares several skills at once, each starting as Pending until the Choir Director reviews it;
+    /// the directors who may review them get one notification (D9).
+    /// Each skill is checked on its own and a failing one lands in Failed with its skill id, without holding back the
+    /// others. A skill that was rejected before can be declared again: the rejected row stays as history and a new
+    /// Pending row is added. A Pending or Approved declaration of the same skill fails with MEMBER_SKILL_ALREADY_DECLARED.
+    /// No profile fails the whole call with MEMBER_NOT_FOUND, an inactive member with MEMBER_NOT_ACTIVE.
     /// </summary>
-    Task<Result<MemberSkillDto>> DeclareAsync(
+    Task<Result<DeclareMemberSkillsResponse>> DeclareAsync(
         Guid userId, DeclareMemberSkillRequest request, CancellationToken cancellationToken);
 
     /// <summary>

@@ -32,25 +32,43 @@ public class MemberSkillService(
 
     private const string EvidenceFolder = "member-skill-evidence";
 
-    public async Task<Result<MemberSkillDto>> DeclareAsync(
+    public async Task<Result<DeclareMemberSkillsResponse>> DeclareAsync(
         Guid userId, DeclareMemberSkillRequest request, CancellationToken cancellationToken)
     {
         var member = await memberProfileRepository.GetByUserIdAsync(userId, cancellationToken);
-        if (member is null) return Result<MemberSkillDto>.Failure(ErrorCodes.MemberNotFound);
-
-        var memberSkill = new MemberSkill
+        if (member is null) return Result<DeclareMemberSkillsResponse>.Failure(ErrorCodes.MemberNotFound);
+        if (member.Status != MemberStatus.Active)
         {
-            Id = Guid.NewGuid(), MemberId = member.Id, SkillId = request.SkillId, Status = ApprovalStatus.Pending,
-            DeclaredAt = DateTime.UtcNow,
-        };
-        if (await AddCheckedAsync(member, memberSkill, cancellationToken) is { } error)
-        {
-            return Result<MemberSkillDto>.Failure(error);
+            return Result<DeclareMemberSkillsResponse>.Failure(ErrorCodes.MemberNotActive);
         }
 
-        var saved = await memberSkillRepository.GetWithSkillAsync(memberSkill.Id, cancellationToken);
-        await NotifyReviewersAsync(member, saved!, cancellationToken);
-        return Result<MemberSkillDto>.Success(mapper.Map<MemberSkillDto>(saved));
+        // One save per skill, as a single declaration does: a skill that fails does not hold back the others.
+        var response = new DeclareMemberSkillsResponse();
+        var saved = new List<MemberSkill>();
+        var now = DateTime.UtcNow;
+        foreach (var skillId in request.SkillIds.Distinct())
+        {
+            var memberSkill = new MemberSkill
+            {
+                Id = Guid.NewGuid(), MemberId = member.Id, SkillId = skillId, Status = ApprovalStatus.Pending,
+                DeclaredAt = now,
+            };
+            if (await AddCheckedAsync(member, memberSkill, cancellationToken) is { } error)
+            {
+                response.Failed.Add(new MemberSkillReviewFailureDto { Id = skillId, Code = error });
+                continue;
+            }
+
+            saved.Add((await memberSkillRepository.GetWithSkillAsync(memberSkill.Id, cancellationToken))!);
+        }
+
+        if (saved.Count > 0)
+        {
+            await NotifyReviewersAsync(member, saved, cancellationToken);
+        }
+
+        response.Declared = mapper.Map<List<MemberSkillDto>>(saved);
+        return Result<DeclareMemberSkillsResponse>.Success(response);
     }
 
     public async Task<Result<MemberSkillDetailDto>> AssignAsync(
@@ -144,7 +162,9 @@ public class MemberSkillService(
     /// the choir they asked to join; otherwise every active Choir Director, since any of them may review a member with
     /// no choir.
     /// </summary>
-    private async Task NotifyReviewersAsync(MemberProfile member, MemberSkill memberSkill, CancellationToken cancellationToken)
+    /// <summary>One notification for the whole declaration, pointing at its first row.</summary>
+    private async Task NotifyReviewersAsync(
+        MemberProfile member, List<MemberSkill> memberSkills, CancellationToken cancellationToken)
     {
         var memberId = member.Id;
         var choirIds = (await membershipRepository.ListAsync(x => x.MemberId == memberId && x.IsActive, cancellationToken))
@@ -178,8 +198,9 @@ public class MemberSkillService(
         await notificationService.SendAsync(
             new SendNotificationRequest(
                 NotificationType.SkillReview, "Kỹ năng chờ duyệt",
-                $"{member.User.FullName} khai báo kỹ năng {memberSkill.Skill.Name}, vui lòng xem và duyệt.",
-                directorIds, nameof(MemberSkill), memberSkill.Id),
+                $"{member.User.FullName} khai báo kỹ năng {string.Join(", ", memberSkills.Select(x => x.Skill.Name))}, "
+                    + "vui lòng xem và duyệt.",
+                directorIds, nameof(MemberSkill), memberSkills[0].Id),
             cancellationToken);
     }
 

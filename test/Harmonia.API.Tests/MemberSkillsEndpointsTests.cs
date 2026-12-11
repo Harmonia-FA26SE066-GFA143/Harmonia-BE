@@ -38,34 +38,45 @@ public class MemberSkillsEndpointsTests(HarmoniaApiFactory factory) : IClassFixt
         return skill;
     }
 
+    private static Task<HttpResponseMessage> PostDeclareAsync(
+        HttpClient member, CancellationToken cancellationToken, params Guid[] skillIds) =>
+        member.PostAsJsonAsync("api/member-skills", new { skillIds }, cancellationToken);
+
+    private static async Task<DeclareMemberSkillsResponse> ReadDeclaredAsync(
+        HttpResponseMessage response, CancellationToken cancellationToken) =>
+        (await response.Content.ReadFromJsonAsync<DeclareMemberSkillsResponse>(TestJson.Options, cancellationToken))!;
+
     [Fact]
-    public async Task Member_Declares_ThenSeesPendingInMine_Async()
+    public async Task Member_DeclaresSeveralSkills_ThenSeesThemPendingInMine_Async()
     {
         var member = await CreateMemberClientAsync("ms-declare@test.com", _ct);
         var tenor = await AddSkillAsync("ms-Tenor", cancellationToken: _ct);
+        var flute = await AddSkillAsync("ms-Flute", cancellationToken: _ct);
 
-        var post = await member.PostAsJsonAsync("api/member-skills", new { skillId = tenor.Id }, _ct);
+        var post = await PostDeclareAsync(member, _ct, tenor.Id, flute.Id);
         var mine = (await member.GetFromJsonAsync<Page>("api/member-skills/mine", TestJson.Options, _ct))!;
 
         Assert.Equal(HttpStatusCode.OK, post.StatusCode);
-        var declared = (await post.Content.ReadFromJsonAsync<MemberSkillDto>(TestJson.Options, _ct))!;
-        Assert.Equal(ApprovalStatus.Pending, declared.Status);
-        Assert.Equal("ms-Tenor", declared.SkillName);
-        Assert.Equal(declared.Id, Assert.Single(mine.Items).Id);
+        var body = await ReadDeclaredAsync(post, _ct);
+        Assert.Empty(body.Failed);
+        Assert.Equal(["ms-Flute", "ms-Tenor"], body.Declared.Select(x => x.SkillName).Order());
+        Assert.All(body.Declared, x => Assert.Equal(ApprovalStatus.Pending, x.Status));
+        Assert.Equal(body.Declared.Select(x => x.Id).Order(), mine.Items.Select(x => x.Id).Order());
     }
 
     [Fact]
-    public async Task Member_DeclaresSameSkillTwice_Returns409_Async()
+    public async Task Member_DeclaresSameSkillTwice_ReportsAlreadyDeclared_Async()
     {
         var member = await CreateMemberClientAsync("ms-twice@test.com", _ct);
         var alto = await AddSkillAsync("ms-Alto", cancellationToken: _ct);
 
-        await member.PostAsJsonAsync("api/member-skills", new { skillId = alto.Id }, _ct);
-        var second = await member.PostAsJsonAsync("api/member-skills", new { skillId = alto.Id }, _ct);
+        await PostDeclareAsync(member, _ct, alto.Id);
+        var second = await PostDeclareAsync(member, _ct, alto.Id);
 
-        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
-        var error = (await second.Content.ReadFromJsonAsync<ErrorResponse>(TestJson.Options, _ct))!;
-        Assert.Equal(ErrorCodes.MemberSkillAlreadyDeclared, error.Code);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        var body = await ReadDeclaredAsync(second, _ct);
+        Assert.Empty(body.Declared);
+        Assert.Equal((alto.Id, ErrorCodes.MemberSkillAlreadyDeclared), (body.Failed.Single().Id, body.Failed.Single().Code));
     }
 
     [Fact]
@@ -73,8 +84,7 @@ public class MemberSkillsEndpointsTests(HarmoniaApiFactory factory) : IClassFixt
     {
         var member = await CreateMemberClientAsync("ms-again@test.com", _ct);
         var bass = await AddSkillAsync("ms-Bass", cancellationToken: _ct);
-        var first = (await (await member.PostAsJsonAsync("api/member-skills", new { skillId = bass.Id }, _ct))
-            .Content.ReadFromJsonAsync<MemberSkillDto>(TestJson.Options, _ct))!;
+        var first = (await ReadDeclaredAsync(await PostDeclareAsync(member, _ct, bass.Id), _ct)).Declared.Single();
         await factory.WithDbAsync(async (db, ct) =>
         {
             var row = await db.MemberSkills.SingleAsync(x => x.Id == first.Id, ct);
@@ -83,11 +93,12 @@ public class MemberSkillsEndpointsTests(HarmoniaApiFactory factory) : IClassFixt
             return await db.SaveChangesAsync(ct);
         }, _ct);
 
-        var again = await member.PostAsJsonAsync("api/member-skills", new { skillId = bass.Id }, _ct);
+        var again = await PostDeclareAsync(member, _ct, bass.Id);
         var mine = (await member.GetFromJsonAsync<Page>("api/member-skills/mine", TestJson.Options, _ct))!;
         var rejected = (await member.GetFromJsonAsync<Page>("api/member-skills/mine?status=Rejected", TestJson.Options, _ct))!;
 
         Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Single((await ReadDeclaredAsync(again, _ct)).Declared);
         Assert.Equal(2, mine.TotalCount);
         Assert.Contains(mine.Items, x => x.Status == ApprovalStatus.Pending);
         Assert.Contains(mine.Items, x => x.Id == first.Id && x.Status == ApprovalStatus.Rejected && x.RejectReason == "Not ready");
@@ -100,8 +111,7 @@ public class MemberSkillsEndpointsTests(HarmoniaApiFactory factory) : IClassFixt
         var owner = await CreateMemberClientAsync("ms-owner@test.com", _ct);
         var other = await CreateMemberClientAsync("ms-other@test.com", _ct);
         var organ = await AddSkillAsync("ms-Organ", cancellationToken: _ct);
-        var declared = (await (await owner.PostAsJsonAsync("api/member-skills", new { skillId = organ.Id }, _ct))
-            .Content.ReadFromJsonAsync<MemberSkillDto>(TestJson.Options, _ct))!;
+        var declared = await DeclareAsync(owner, organ.Id, _ct);
 
         var own = await owner.GetFromJsonAsync<MemberSkillDto>($"api/member-skills/{declared.Id}", TestJson.Options, _ct);
         var foreign = await other.GetAsync($"api/member-skills/{declared.Id}", _ct);
@@ -113,33 +123,39 @@ public class MemberSkillsEndpointsTests(HarmoniaApiFactory factory) : IClassFixt
     }
 
     [Fact]
-    public async Task Member_InactiveSkill_Returns409_Async()
+    public async Task Member_InactiveOrUnknownSkill_IsReported_WhileTheValidOneIsDeclared_Async()
     {
         var member = await CreateMemberClientAsync("ms-inactive@test.com", _ct);
         var retired = await AddSkillAsync("ms-Retired", isActive: false, cancellationToken: _ct);
+        var cello = await AddSkillAsync("ms-Cello", cancellationToken: _ct);
+        var unknown = Guid.NewGuid();
 
-        var response = await member.PostAsJsonAsync("api/member-skills", new { skillId = retired.Id }, _ct);
+        var response = await PostDeclareAsync(member, _ct, retired.Id, cello.Id, unknown);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        var error = (await response.Content.ReadFromJsonAsync<ErrorResponse>(TestJson.Options, _ct))!;
-        Assert.Equal(ErrorCodes.SkillInactive, error.Code);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await ReadDeclaredAsync(response, _ct);
+        Assert.Equal(cello.Id, Assert.Single(body.Declared).SkillId);
+        Assert.Equal(
+            [(retired.Id, ErrorCodes.SkillInactive), (unknown, ErrorCodes.SkillNotFound)],
+            body.Failed.Select(x => (x.Id, x.Code)));
     }
 
     [Fact]
-    public async Task Member_UnknownSkill_Returns404_Async()
+    public async Task Member_NoSkillOrMoreThanTen_Returns400_Async()
     {
-        var member = await CreateMemberClientAsync("ms-unknown@test.com", _ct);
+        var member = await CreateMemberClientAsync("ms-shape@test.com", _ct);
 
-        var response = await member.PostAsJsonAsync("api/member-skills", new { skillId = Guid.NewGuid() }, _ct);
+        var empty = await PostDeclareAsync(member, _ct);
+        var tooMany = await PostDeclareAsync(member, _ct, Enumerable.Range(0, 11).Select(_ => Guid.NewGuid()).ToArray());
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
     }
 
     private sealed record DetailPage(List<MemberSkillDetailDto> Items, int TotalCount);
 
     private async Task<MemberSkillDto> DeclareAsync(HttpClient member, Guid skillId, CancellationToken cancellationToken = default) =>
-        (await (await member.PostAsJsonAsync("api/member-skills", new { skillId }, cancellationToken))
-            .Content.ReadFromJsonAsync<MemberSkillDto>(TestJson.Options, cancellationToken))!;
+        (await ReadDeclaredAsync(await PostDeclareAsync(member, cancellationToken, skillId), cancellationToken)).Declared.Single();
 
     private Task<int> CountSkillNotificationsAsync(Guid memberSkillId, CancellationToken cancellationToken = default) =>
         factory.WithDbAsync((db, ct) => db.Notifications.CountAsync(
@@ -253,7 +269,7 @@ public class MemberSkillsEndpointsTests(HarmoniaApiFactory factory) : IClassFixt
     {
         var director = await factory.CreateClientAsAsync("director@test.com", _ct);
 
-        var post = await director.PostAsJsonAsync("api/member-skills", new { skillId = Guid.NewGuid() }, _ct);
+        var post = await director.PostAsJsonAsync("api/member-skills", new { skillIds = new[] { Guid.NewGuid() } }, _ct);
         var mine = await director.GetAsync("api/member-skills/mine", _ct);
 
         Assert.Equal(HttpStatusCode.Forbidden, post.StatusCode);
