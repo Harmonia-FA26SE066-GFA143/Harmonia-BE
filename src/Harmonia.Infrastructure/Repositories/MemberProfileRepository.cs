@@ -52,9 +52,21 @@ public class MemberProfileRepository(HarmoniaDbContext dbContext)
             cancellationToken);
 
     public async Task<PagedList<MemberProfile>> SearchAsync(
-        string? keyword, SearchMemberProfilesRequest filter, CancellationToken cancellationToken)
+        string? keyword, SearchMemberProfilesRequest filter, IReadOnlyCollection<Guid>? directedChoirIds,
+        CancellationToken cancellationToken)
     {
         var query = DbContext.MemberProfiles.AsNoTracking();
+
+        if (directedChoirIds is not null)
+        {
+            query = query.Where(x => !x.ChoirMemberships.Any(m => m.IsActive)
+                || x.ChoirMemberships.Any(m => m.IsActive && directedChoirIds.Contains(m.ChoirId)));
+        }
+
+        if (filter.ChoirId is { } choirId)
+        {
+            query = query.Where(x => x.ChoirMemberships.Any(m => m.IsActive && m.ChoirId == choirId));
+        }
 
         if (keyword is not null)
         {

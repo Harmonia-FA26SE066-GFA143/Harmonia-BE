@@ -384,12 +384,14 @@ Chưa có kỹ năng nào → `[]`.
 Lọc của `GET /api/member-profiles`: `eventId` giữ ca viên đang thuộc một ca đoàn phục vụ sự kiện đó (mọi ca đoàn, không chỉ
 ca đoàn của ca trưởng — dùng để chọn người mời); ca trưởng không xem được sự kiện → 404 `LITURGICAL_EVENT_NOT_FOUND`.
 `hasChoir=false` giữ ca viên chưa thuộc ca đoàn nào, `true` giữ người đã thuộc ít nhất một.
+`choirId` giữ ca viên đang thuộc ca đoàn đó; ca trưởng truyền ca đoàn không phụ trách → 404 `CHOIR_NOT_FOUND`.
+Ca trưởng (khi không lọc `eventId`) chỉ thấy ca viên ca đoàn mình phụ trách và ca viên chưa ở ca đoàn nào; Admin, cha xứ thấy toàn giáo xứ.
 
 | Method | Route | Role | Body / Query | Thành công | Lỗi |
 |---|---|---|---|---|---|
 | GET | `/api/member-profiles/me` | `ChoirMember` | — | 200 `MemberProfileDetailDto` | 404 `MEMBER_NOT_FOUND` |
 | PUT | `/api/member-profiles/me` | `ChoirMember` | `{ "fullName", "phone", "saintName", "gender", "dateOfBirth" }` | 200 `MemberProfileDto` | 400 `VALIDATION_FAILED` · 404 `MEMBER_NOT_FOUND` |
-| GET | `/api/member-profiles` | `ChoirDirector`, `Admin`, `ParishPriest` | query `keyword`, `status`, `skillId`, `eventId`, `hasChoir`, `pageNumber`, `pageSize` | 200 `PagedList<MemberProfileSummaryDto>` | 404 `LITURGICAL_EVENT_NOT_FOUND` (`eventId` ngoài phạm vi ca trưởng) |
+| GET | `/api/member-profiles` | `ChoirDirector`, `Admin`, `ParishPriest` | query `keyword`, `status`, `skillId`, `eventId`, `hasChoir`, `choirId`, `pageNumber`, `pageSize` | 200 `PagedList<MemberProfileSummaryDto>` | 404 `LITURGICAL_EVENT_NOT_FOUND` (`eventId` ngoài phạm vi ca trưởng) · 404 `CHOIR_NOT_FOUND` (`choirId` ngoài phạm vi ca trưởng) |
 | GET | `/api/member-profiles/{id}` | `ChoirDirector` | — | 200 `MemberProfileDto` | 404 `MEMBER_NOT_FOUND` |
 | PUT | `/api/member-profiles/{id}` | `ChoirDirector` | `{ "phone", "saintName", "gender", "dateOfBirth", "joinedDate", "status" }` | 200 `MemberProfileDto` | 400 `VALIDATION_FAILED`, `MEMBER_JOINED_DATE_IN_FUTURE` · 404 `MEMBER_NOT_FOUND` · 409 `MEMBER_NOT_ACTIVE` (tài khoản không còn là `ChoirMember`) |
 | GET | `/api/member-profiles/me/history` | `ChoirMember` | query `liturgicalSeasonId`, `fromDate`, `toDate`, `pageNumber`, `pageSize` | 200 `PagedList<ParticipationHistoryDto>` | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) · 404 `MEMBER_NOT_FOUND` |

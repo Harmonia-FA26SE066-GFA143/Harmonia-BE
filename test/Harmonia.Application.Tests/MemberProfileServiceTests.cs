@@ -39,7 +39,35 @@ public class MemberProfileServiceTests
         var result = await _sut.SearchAsync(request, _ct);
 
         Assert.Equal(ErrorCodes.LiturgicalEventNotFound, result.Code);
-        await _members.DidNotReceiveWithAnyArgs().SearchAsync(default, default!, default);
+        await _members.DidNotReceiveWithAnyArgs().SearchAsync(default, default!, default, default);
+    }
+
+    [Fact]
+    public async Task Search_ByChoirTheDirectorDoesNotLead_ReturnsChoirNotFound_Async()
+    {
+        _scope.GetDirectedChoirIdsAsync(_ct).Returns([Guid.NewGuid()]);
+
+        var result = await _sut.SearchAsync(new SearchMemberProfilesRequest { ChoirId = Guid.NewGuid() }, _ct);
+
+        Assert.Equal(ErrorCodes.ChoirNotFound, result.Code);
+        await _members.DidNotReceiveWithAnyArgs().SearchAsync(default, default!, default, default);
+    }
+
+    [Fact]
+    public async Task Search_AsDirector_LimitsToDirectedChoirs_ButNotWhenFilteringByEvent_Async()
+    {
+        IReadOnlyCollection<Guid> directed = [Guid.NewGuid()];
+        _scope.GetDirectedChoirIdsAsync(_ct).Returns(directed);
+        _members.SearchAsync(default, default!, default, default).ReturnsForAnyArgs(new PagedList<MemberProfile>([], 1, 10, 0));
+        var plain = new SearchMemberProfilesRequest();
+        var byEvent = new SearchMemberProfilesRequest { EventId = Guid.NewGuid() };
+        _scope.CanViewEventAsync(byEvent.EventId.Value, _ct).Returns(true);
+
+        await _sut.SearchAsync(plain, _ct);
+        await _sut.SearchAsync(byEvent, _ct);
+
+        await _members.Received(1).SearchAsync(null, plain, directed, _ct);
+        await _members.Received(1).SearchAsync(null, byEvent, null, _ct);
     }
 
     [Fact]

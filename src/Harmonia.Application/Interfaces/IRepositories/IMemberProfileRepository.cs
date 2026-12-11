@@ -35,10 +35,12 @@ public interface IMemberProfileRepository : IGenericRepository<MemberProfile>
     /// Read-only page of members with their User, ordered by name. <paramref name="keyword"/> matches
     /// part of the name or email; the status and skill of <paramref name="filter"/> narrow the result when set.
     /// <see cref="MemberProfile.MemberSkills"/> holds only approved skills that are still active,
-    /// with <see cref="Skill.Category"/> loaded.
+    /// with <see cref="Skill.Category"/> loaded. A non-null <paramref name="directedChoirIds"/> keeps only members of
+    /// those choirs or of no choir, the same rule as <see cref="IsManagedByDirectorAsync"/>.
     /// </summary>
     Task<PagedList<MemberProfile>> SearchAsync(
-        string? keyword, SearchMemberProfilesRequest filter, CancellationToken cancellationToken);
+        string? keyword, SearchMemberProfilesRequest filter, IReadOnlyCollection<Guid>? directedChoirIds,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Read-only page of active members expected to learn the material, ordered by name: everyone when

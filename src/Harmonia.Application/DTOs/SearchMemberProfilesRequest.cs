@@ -21,4 +21,7 @@ public class SearchMemberProfilesRequest : PagingRequest
 
     /// <summary>False keeps only members in no choir; true only members in at least one (B54).</summary>
     public bool? HasChoir { get; set; }
+
+    /// <summary>Keeps only current members of this choir; a director may pick only a choir they lead.</summary>
+    public Guid? ChoirId { get; set; }
 }

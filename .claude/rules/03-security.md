@@ -111,7 +111,8 @@
   `DirectorId` là mình; ca đoàn của ca trưởng khác trả **404** `CHOIR_NOT_FOUND` (D8, chốt 2026-10-25).
   Ca trưởng **quản lý** ca viên đang ở ca đoàn của mình hoặc chưa ở ca đoàn nào
   (`IMemberProfileRepository.IsManagedByDirectorAsync`): chỉ xem / sửa hồ sơ và duyệt kỹ năng của những ca viên đó,
-  còn lại trả 404. Tìm kiếm ca viên vẫn trả toàn giáo xứ để thêm người vào ca đoàn.
+  còn lại trả 404. Danh sách ca viên (`GET api/member-profiles`) cũng chỉ trả những ca viên đó — rổ chung để mời; lọc theo
+  `eventId` thì trả ca viên mọi ca đoàn phục vụ sự kiện (chốt 2026-12-11, thay "tìm kiếm trả toàn giáo xứ").
   Vào ca đoàn (D9, chốt 2026-11-18): ca trưởng gọi `POST api/choirs/{id}/members` chỉ sinh **lời mời**, chỉ Admin thêm
   thẳng; người đang ở ca đoàn khác → 409 `MEMBER_ALREADY_IN_CHOIR`. `ChoirJoinRequest`: ca viên chỉ thấy dòng của mình,
   ca trưởng chỉ thấy dòng của ca đoàn mình; bên trả lời (ca viên với lời mời, ca trưởng / Admin với yêu cầu) và bên

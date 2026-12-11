@@ -87,14 +87,22 @@ public class MemberProfileService(
     public async Task<Result<PagedList<MemberProfileSummaryDto>>> SearchAsync(
         SearchMemberProfilesRequest request, CancellationToken cancellationToken)
     {
-        // The list is parish-wide, but filtering by an event must not reveal which choirs serve an event out of scope.
+        // Filtering by an event must not reveal which choirs serve an event out of scope.
         if (request.EventId is { } eventId && !await choirScope.CanViewEventAsync(eventId, cancellationToken))
         {
             return Result<PagedList<MemberProfileSummaryDto>>.Failure(ErrorCodes.LiturgicalEventNotFound);
         }
 
+        var directedChoirIds = await choirScope.GetDirectedChoirIdsAsync(cancellationToken);
+        if (request.ChoirId is { } choirId && directedChoirIds is not null && !directedChoirIds.Contains(choirId))
+        {
+            return Result<PagedList<MemberProfileSummaryDto>>.Failure(ErrorCodes.ChoirNotFound);
+        }
+
+        // An event in scope lists every serving choir's members: the lead choir plans the roster for all of them.
         var keyword = string.IsNullOrWhiteSpace(request.Keyword) ? null : request.Keyword.Trim();
-        var page = await memberProfileRepository.SearchAsync(keyword, request, cancellationToken);
+        var page = await memberProfileRepository.SearchAsync(
+            keyword, request, request.EventId is null ? directedChoirIds : null, cancellationToken);
 
         return Result<PagedList<MemberProfileSummaryDto>>.Success(new PagedList<MemberProfileSummaryDto>(
             mapper.Map<List<MemberProfileSummaryDto>>(page.Items), page.PageNumber, page.PageSize, page.TotalCount));

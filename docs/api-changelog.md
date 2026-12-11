@@ -15,6 +15,12 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Phá vỡ
 
+- **[Phá vỡ]** `GET api/member-profiles` (ca trưởng): không còn trả ca viên toàn giáo xứ, chỉ trả ca viên **đang ở ca đoàn
+  mình phụ trách** và ca viên **chưa ở ca đoàn nào** (rổ chung, để mời). Ca viên ca đoàn của ca trưởng khác không còn hiện.
+  Ngoại lệ: lọc theo `eventId` vẫn trả ca viên mọi ca đoàn phục vụ sự kiện như cũ. Thêm query tuỳ chọn `choirId`: chỉ giữ ca
+  viên đang ở ca đoàn đó; ca trưởng truyền ca đoàn không phụ trách → 404 `CHOIR_NOT_FOUND`. Admin, cha xứ không đổi phạm vi,
+  lọc `choirId` được mọi ca đoàn. Web ca trưởng: thêm ô lọc ca đoàn (lấy từ danh sách ca đoàn của mình), không phải sửa gì khác.
+
 - **[Phá vỡ]** Nhạc cụ chỉ khai và phân công cho **cả buổi lễ** (`PUT api/liturgical-events/{id}/personnel-requirements`):
   - `PUT api/song-list-items/{id}/personnel-requirements`: thêm mới kỹ năng nhóm Nhạc cụ → 400
     `PERSONNEL_REQUIREMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` (mã mới). Dòng nhạc cụ đã có trên bài vẫn giữ / sửa số lượng được.

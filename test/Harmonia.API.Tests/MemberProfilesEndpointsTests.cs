@@ -255,6 +255,44 @@ public class MemberProfilesEndpointsTests(HarmoniaApiFactory factory) : IClassFi
     }
 
     [Fact]
+    public async Task Director_ListsOwnChoirAndUnassigned_HidesOtherChoirs_FiltersByChoir_Async()
+    {
+        var own = await CreateUserAsync("mp-scope-own@test.com", "mp-scope Own", cancellationToken: _ct);
+        var other = await CreateUserAsync("mp-scope-other@test.com", "mp-scope Other", cancellationToken: _ct);
+        await CreateUserAsync("mp-scope-free@test.com", "mp-scope Free", cancellationToken: _ct);
+        var ownChoir = new Choir { Id = Guid.NewGuid(), Name = "mp-scope own choir" };
+        var otherChoir = new Choir { Id = Guid.NewGuid(), Name = "mp-scope other choir" };
+        await factory.WithDbAsync(async (db, ct) =>
+        {
+            ownChoir.DirectorId = (await db.Users.SingleAsync(u => u.Email == "director@test.com", ct)).Id;
+            db.Choirs.AddRange(ownChoir, otherChoir);
+            foreach (var (userId, choirId) in new[] { (own.Id, ownChoir.Id), (other.Id, otherChoir.Id) })
+            {
+                db.ChoirMemberships.Add(new ChoirMembership
+                {
+                    Id = Guid.NewGuid(), ChoirId = choirId, JoinedDate = new DateOnly(2025, 1, 1),
+                    MemberId = (await db.MemberProfiles.SingleAsync(x => x.UserId == userId, ct)).Id,
+                });
+            }
+            return await db.SaveChangesAsync(ct);
+        }, _ct);
+        var director = await factory.CreateClientAsAsync("director@test.com", _ct);
+        var admin = await factory.CreateClientAsAsync("admin@test.com", _ct);
+
+        var all = (await director.GetFromJsonAsync<Page>("api/member-profiles?keyword=mp-scope", TestJson.Options, _ct))!;
+        var byOwn = (await director.GetFromJsonAsync<Page>(
+            $"api/member-profiles?keyword=mp-scope&choirId={ownChoir.Id}", TestJson.Options, _ct))!;
+        var byOther = await director.GetAsync($"api/member-profiles?choirId={otherChoir.Id}", _ct);
+        var adminByOther = (await admin.GetFromJsonAsync<Page>(
+            $"api/member-profiles?choirId={otherChoir.Id}", TestJson.Options, _ct))!;
+
+        Assert.Equal(["mp-scope-free@test.com", "mp-scope-own@test.com"], all.Items.Select(x => x.Email).Order());
+        Assert.Equal("mp-scope-own@test.com", Assert.Single(byOwn.Items).Email);
+        Assert.Equal(HttpStatusCode.NotFound, byOther.StatusCode);
+        Assert.Equal("mp-scope-other@test.com", Assert.Single(adminByOther.Items).Email);
+    }
+
+    [Fact]
     public async Task Director_UnknownId_Returns404_Async()
     {
         var director = await factory.CreateClientAsAsync("director@test.com", _ct);
