@@ -29,6 +29,14 @@ public interface IChoirJoinRequestService
     Task<Result<ChoirJoinRequestDto>> RejectAsync(
         Guid id, RejectChoirJoinRequestRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Approves each request as <see cref="ApproveAsync"/> does; a row that fails is listed with its code.</summary>
+    Task<Result<ReviewChoirJoinRequestsResponse>> ApproveManyAsync(
+        ApproveChoirJoinRequestsRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Rejects each request with its own reason as <see cref="RejectAsync"/> does; a row that fails is listed with its code.</summary>
+    Task<Result<ReviewChoirJoinRequestsResponse>> RejectManyAsync(
+        RejectChoirJoinRequestsRequest request, CancellationToken cancellationToken);
+
     /// <summary>The creating side withdraws it while Pending.</summary>
     Task<Result<ChoirJoinRequestDto>> CancelAsync(Guid id, CancellationToken cancellationToken);
 }

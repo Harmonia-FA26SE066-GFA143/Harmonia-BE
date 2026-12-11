@@ -114,7 +114,8 @@ public class ChoirJoinRequestService(
             return Result<ChoirJoinRequestDto>.Failure(error);
         }
 
-        foreach (var pending in await joinRequestRepository.GetPendingForUpdateAsync([row!.MemberId], cancellationToken))
+        var staged = await joinRequestRepository.GetPendingForUpdateAsync([row!.MemberId], cancellationToken);
+        foreach (var pending in staged)
         {
             if (pending.Id == id)
             {
@@ -132,6 +133,14 @@ public class ChoirJoinRequestService(
         var moved = await choirService.MoveMemberAsync(row.MemberId, row.ChoirId, cancellationToken);
         if (!moved.IsSuccess)
         {
+            // Undo the staged statuses: a later save in the same request (bulk approve) would otherwise store them.
+            foreach (var pending in staged)
+            {
+                pending.Status = ChoirJoinRequestStatus.Pending;
+                pending.ReviewedById = null;
+                pending.ReviewedAt = null;
+            }
+
             return Result<ChoirJoinRequestDto>.Failure(moved.Code!);
         }
 
@@ -149,6 +158,44 @@ public class ChoirJoinRequestService(
         }
 
         return Result<ChoirJoinRequestDto>.Success(await ToDtoAsync(id, cancellationToken));
+    }
+
+    public async Task<Result<ReviewChoirJoinRequestsResponse>> ApproveManyAsync(
+        ApproveChoirJoinRequestsRequest request, CancellationToken cancellationToken)
+    {
+        var response = new ReviewChoirJoinRequestsResponse();
+        // One answer per row, as the single approve does: a row that fails does not hold back the others.
+        foreach (var id in request.Ids.Distinct())
+        {
+            Collect(response, id, await ApproveAsync(id, cancellationToken));
+        }
+
+        return Result<ReviewChoirJoinRequestsResponse>.Success(response);
+    }
+
+    public async Task<Result<ReviewChoirJoinRequestsResponse>> RejectManyAsync(
+        RejectChoirJoinRequestsRequest request, CancellationToken cancellationToken)
+    {
+        var response = new ReviewChoirJoinRequestsResponse();
+        foreach (var item in request.Items.DistinctBy(x => x.Id))
+        {
+            Collect(response, item.Id, await RejectAsync(
+                item.Id, new RejectChoirJoinRequestRequest { Reason = item.Reason }, cancellationToken));
+        }
+
+        return Result<ReviewChoirJoinRequestsResponse>.Success(response);
+    }
+
+    private static void Collect(ReviewChoirJoinRequestsResponse response, Guid id, Result<ChoirJoinRequestDto> result)
+    {
+        if (result.IsSuccess)
+        {
+            response.Succeeded.Add(result.Value!);
+        }
+        else
+        {
+            response.Failed.Add(new ChoirJoinRequestFailureDto { Id = id, Code = result.Code! });
+        }
     }
 
     public async Task<Result<ChoirJoinRequestDto>> RejectAsync(

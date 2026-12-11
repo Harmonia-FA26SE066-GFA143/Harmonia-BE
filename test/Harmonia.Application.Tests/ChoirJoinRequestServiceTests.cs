@@ -298,6 +298,81 @@ public class ChoirJoinRequestServiceTests
 
         Assert.Equal(ErrorCodes.ChoirInactive, result.Code);
         Assert.Empty(_sent);
+        // Left Pending so a later save in the same request does not store a half-done approval.
+        Assert.Equal((ChoirJoinRequestStatus.Pending, (Guid?)null), (row.Status, row.ReviewedById));
+    }
+
+    // ---- Bulk ----
+
+    [Fact]
+    public async Task ApproveMany_ApprovesInScopeAndListsTheRestWithTheirCodes_Async()
+    {
+        SignInAsDirector(_directorId);
+        var ok = AddRow(isInvitation: false);
+        var otherChoir = new Choir { Id = Guid.NewGuid(), Name = "Giuse", IsActive = true, DirectorId = Guid.NewGuid() };
+        var outOfScope = AddRow(isInvitation: false, choir: otherChoir);
+        var missing = Guid.NewGuid();
+
+        var result = await _sut.ApproveManyAsync(
+            new ApproveChoirJoinRequestsRequest { Ids = [ok.Id, ok.Id, outOfScope.Id, missing] }, _ct);
+
+        Assert.Equal(ok.Id, Assert.Single(result.Value!.Succeeded).Id);
+        Assert.Equal(ChoirJoinRequestStatus.Approved, ok.Status);
+        Assert.Equal(
+            [(outOfScope.Id, ErrorCodes.ChoirJoinRequestNotFound), (missing, ErrorCodes.ChoirJoinRequestNotFound)],
+            result.Value.Failed.Select(x => (x.Id, x.Code)));
+        await _choirService.Received(1).MoveMemberAsync(_member.Id, _choir.Id, _ct);
+    }
+
+    [Fact]
+    public async Task ApproveMany_MoveFails_KeepsThatRowPendingAndGoesOn_Async()
+    {
+        SignInAsDirector(_directorId);
+        var failing = AddRow(isInvitation: false);
+        var other = NewMember("Binh");
+        var next = new ChoirJoinRequest
+        {
+            Id = Guid.NewGuid(), MemberId = other.Id, Member = other, ChoirId = _choir.Id, Choir = _choir,
+            Status = ChoirJoinRequestStatus.Pending,
+        };
+        _rows.Add(next);
+        _choirService.MoveMemberAsync(_member.Id, _choir.Id, _ct).Returns(Result.Failure(ErrorCodes.ChoirMemberInvalid));
+
+        var result = await _sut.ApproveManyAsync(new ApproveChoirJoinRequestsRequest { Ids = [failing.Id, next.Id] }, _ct);
+
+        Assert.Equal((failing.Id, ErrorCodes.ChoirMemberInvalid), (Assert.Single(result.Value!.Failed).Id, result.Value.Failed[0].Code));
+        Assert.Equal(ChoirJoinRequestStatus.Pending, failing.Status);
+        Assert.Equal(ChoirJoinRequestStatus.Approved, next.Status);
+    }
+
+    [Fact]
+    public async Task RejectMany_SavesEachReasonAndTellsEachMember_Async()
+    {
+        SignInAsDirector(_directorId);
+        var first = AddRow(isInvitation: false);
+        var other = NewMember("Binh");
+        var second = new ChoirJoinRequest
+        {
+            Id = Guid.NewGuid(), MemberId = other.Id, Member = other, ChoirId = _choir.Id, Choir = _choir,
+            Status = ChoirJoinRequestStatus.Pending,
+        };
+        _rows.Add(second);
+        var done = AddRow(isInvitation: false, status: ChoirJoinRequestStatus.Approved);
+
+        var result = await _sut.RejectManyAsync(new RejectChoirJoinRequestsRequest
+        {
+            Items =
+            [
+                new() { Id = first.Id, Reason = "Full" },
+                new() { Id = second.Id, Reason = "Wrong voice part" },
+                new() { Id = done.Id, Reason = "Late" },
+            ],
+        }, _ct);
+
+        Assert.Equal([first.Id, second.Id], result.Value!.Succeeded.Select(x => x.Id));
+        Assert.Equal(("Full", "Wrong voice part"), (first.RejectReason, second.RejectReason));
+        Assert.Equal((done.Id, ErrorCodes.ChoirJoinRequestNotPending), (Assert.Single(result.Value.Failed).Id, result.Value.Failed[0].Code));
+        Assert.Equal([_member.UserId, other.UserId], _sent.SelectMany(x => x.RecipientUserIds));
     }
 
     // ---- Reject ----

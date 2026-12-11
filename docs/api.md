@@ -1156,6 +1156,12 @@ Dòng ngoài phạm vi, hoặc người gọi không phải bên được làm t
 | POST | `/api/choir-join-requests/{id}/approve` | Bên trả lời | — | 200 `ChoirJoinRequestDto` | 404 `CHOIR_JOIN_REQUEST_NOT_FOUND` · 400 `CHOIR_MEMBER_INVALID` · 409 `CHOIR_JOIN_REQUEST_NOT_PENDING`, `CHOIR_INACTIVE`, `CHOIR_JOIN_REQUEST_ALREADY_MEMBER` |
 | POST | `/api/choir-join-requests/{id}/reject` | Bên trả lời | `{ "reason?" }` | 200 `ChoirJoinRequestDto` | 400 `VALIDATION_FAILED`, `CHOIR_JOIN_REQUEST_REJECT_REASON_REQUIRED` · 404 `CHOIR_JOIN_REQUEST_NOT_FOUND` · 409 `CHOIR_JOIN_REQUEST_NOT_PENDING` |
 | POST | `/api/choir-join-requests/{id}/cancel` | Bên tạo | — | 200 `ChoirJoinRequestDto` | 404 `CHOIR_JOIN_REQUEST_NOT_FOUND` · 409 `CHOIR_JOIN_REQUEST_NOT_PENDING` |
+| POST | `/api/choir-join-requests/bulk-approve` | `Admin`, `ChoirDirector` | `{ "ids": ["guid"] }` (1–50) | 200 `{ "succeeded": ChoirJoinRequestDto[], "failed": [{ "id", "code" }] }` | 400 `VALIDATION_FAILED` |
+| POST | `/api/choir-join-requests/bulk-reject` | `Admin`, `ChoirDirector` | `{ "items": [{ "id", "reason" }] }` (1–50, `reason` bắt buộc, ≤ 500) | 200 `{ "succeeded": ChoirJoinRequestDto[], "failed": [{ "id", "code" }] }` | 400 `VALIDATION_FAILED` (`CHOIR_JOIN_REQUEST_REJECT_REASON_REQUIRED` ở `errors`) |
+
+- `bulk-approve` / `bulk-reject`: trả lời **từng** yêu cầu y như `{id}/approve` / `{id}/reject` (id trùng tự loại, cùng kiểm phạm vi,
+  cùng thông báo). Dòng lỗi không chặn dòng khác — `failed` ghi đúng mã endpoint lẻ sẽ trả (ngoài phạm vi →
+  `CHOIR_JOIN_REQUEST_NOT_FOUND`). Mỗi dòng từ chối có lý do riêng, ca viên nhận đúng lý do của mình.
 
 - `POST`: `message` ≤ 500 ký tự. Mỗi ca viên chỉ có **một** yêu cầu tự gửi đang chờ; đang có lời mời của chính ca đoàn đó thì
   trả lời lời mời thay vì gửi yêu cầu (409 `CHOIR_JOIN_REQUEST_ALREADY_PENDING`). Lời mời từ nhiều ca đoàn chờ cùng lúc được.

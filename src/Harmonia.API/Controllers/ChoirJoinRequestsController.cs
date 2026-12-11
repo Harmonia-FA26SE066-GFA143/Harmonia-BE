@@ -34,6 +34,20 @@ public class ChoirJoinRequestsController(IChoirJoinRequestService choirJoinReque
     public async Task<IActionResult> ApproveAsync(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await choirJoinRequestService.ApproveAsync(id, cancellationToken));
 
+    [HttpPost("bulk-approve")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.ChoirDirector}")]
+    [ProducesResponseType<ReviewChoirJoinRequestsResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ApproveManyAsync(
+        [FromBody] ApproveChoirJoinRequestsRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await choirJoinRequestService.ApproveManyAsync(request, cancellationToken));
+
+    [HttpPost("bulk-reject")]
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.ChoirDirector}")]
+    [ProducesResponseType<ReviewChoirJoinRequestsResponse>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> RejectManyAsync(
+        [FromBody] RejectChoirJoinRequestsRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await choirJoinRequestService.RejectManyAsync(request, cancellationToken));
+
     [HttpPost("{id:guid}/reject")]
     [ProducesResponseType<ChoirJoinRequestDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> RejectAsync(
