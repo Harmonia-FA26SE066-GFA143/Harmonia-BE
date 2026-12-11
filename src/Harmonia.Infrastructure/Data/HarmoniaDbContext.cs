@@ -129,6 +129,8 @@ public class HarmoniaDbContext(DbContextOptions<HarmoniaDbContext> options) : Db
 
     public DbSet<ReportExport> ReportExports => Set<ReportExport>();
 
+    public DbSet<AiUsageLog> AiUsageLogs => Set<AiUsageLog>();
+
     public DbSet<MemberRegistration> MemberRegistrations => Set<MemberRegistration>();
 
     public DbSet<DirectorNomination> DirectorNominations => Set<DirectorNomination>();

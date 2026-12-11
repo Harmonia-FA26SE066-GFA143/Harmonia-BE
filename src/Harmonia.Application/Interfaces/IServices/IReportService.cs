@@ -36,4 +36,12 @@ public interface IReportService
     /// </summary>
     Task<Result<List<ActivityTrendDto>>> GetActivityTrendAsync(
         SearchActivityTrendRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Admin only. Every AI call in the date range (and model), newest first.</summary>
+    Task<Result<PagedList<AiUsageLogDto>>> GetAiUsageLogsAsync(
+        SearchAiUsageRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Admin only. AI call totals per week, month or year of the range, oldest first, empty periods included.</summary>
+    Task<Result<List<AiUsageStatDto>>> GetAiUsageAsync(
+        SearchAiUsageRequest request, CancellationToken cancellationToken);
 }

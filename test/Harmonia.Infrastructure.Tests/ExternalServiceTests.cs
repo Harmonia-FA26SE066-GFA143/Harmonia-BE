@@ -109,7 +109,7 @@ public class ExternalServiceTests
     }
     // ---- GeminiLyricsExtractor ----
 
-    private const string LyricsBody = """{"candidates":[{"content":{"parts":[{"text":"{\"lyricsText\":\" ĐK: Alleluia \"}"}]}}]}""";
+    private const string LyricsBody = """{"candidates":[{"content":{"parts":[{"text":"{\"lyricsText\":\" ĐK: Alleluia \"}"}]}}],"usageMetadata":{"promptTokenCount":1200,"candidatesTokenCount":40,"thoughtsTokenCount":300}}""";
 
     /// <summary>Fakes the sheet download, the two-step Gemini upload, the file delete, and generateContent per model.</summary>
     private sealed class LyricsHandler(Dictionary<string, HttpStatusCode> modelStatus) : HttpMessageHandler
@@ -135,7 +135,7 @@ public class ExternalServiceTests
         }
     }
 
-    private static Task<Result<string>> ExtractLyricsAsync(LyricsHandler handler, string fallbackModel)
+    private static Task<(Result<string> Lyrics, AiUsage? Usage)> ExtractLyricsAsync(LyricsHandler handler, string fallbackModel)
     {
         var client = new HttpClient(handler) { BaseAddress = new Uri("https://gemini.test/") };
         var options = Options.Create(new GeminiOptions { ApiKey = "secret-key", Model = "main", LyricsFallbackModel = fallbackModel });
@@ -148,10 +148,12 @@ public class ExternalServiceTests
     {
         var handler = new LyricsHandler(new() { ["main"] = HttpStatusCode.ServiceUnavailable, ["backup"] = HttpStatusCode.OK });
 
-        var result = await ExtractLyricsAsync(handler, "backup");
+        var (result, usage) = await ExtractLyricsAsync(handler, "backup");
 
         Assert.Equal("ĐK: Alleluia", result.Value);
         Assert.Equal(["main", "backup"], handler.GenerateCalls);
+        // Thinking tokens count as output; the model is the one that answered.
+        Assert.Equal(new AiUsage("backup", 1200, 340), usage);
     }
 
     [Theory]
@@ -161,9 +163,10 @@ public class ExternalServiceTests
     {
         var handler = new LyricsHandler(new() { ["main"] = HttpStatusCode.ServiceUnavailable, ["backup"] = HttpStatusCode.ServiceUnavailable });
 
-        var result = await ExtractLyricsAsync(handler, fallbackModel);
+        var (result, usage) = await ExtractLyricsAsync(handler, fallbackModel);
 
         Assert.Equal(ErrorCodes.ExternalAiFailed, result.Code);
+        Assert.Equal(new AiUsage(fallbackModel == "" ? "main" : "backup", 0, 0), usage);
         Assert.Equal(fallbackModel == "" ? ["main"] : ["main", "backup"], handler.GenerateCalls);
     }
 
@@ -173,9 +176,21 @@ public class ExternalServiceTests
         // Only 503 means "overloaded"; a 400/404 would fail the same way on another model.
         var handler = new LyricsHandler(new() { ["main"] = HttpStatusCode.BadRequest, ["backup"] = HttpStatusCode.OK });
 
-        var result = await ExtractLyricsAsync(handler, "backup");
+        var (result, _) = await ExtractLyricsAsync(handler, "backup");
 
         Assert.Equal(ErrorCodes.ExternalAiFailed, result.Code);
+        Assert.Equal(["main"], handler.GenerateCalls);
+    }
+
+    [Fact]
+    public async Task GeminiLyrics_QuotaExceeded_ReturnsAiQuotaExceeded_AndCountsTheCall_Async()
+    {
+        var handler = new LyricsHandler(new() { ["main"] = HttpStatusCode.TooManyRequests, ["backup"] = HttpStatusCode.OK });
+
+        var (result, usage) = await ExtractLyricsAsync(handler, "backup");
+
+        Assert.Equal(ErrorCodes.AiQuotaExceeded, result.Code);
+        Assert.Equal(new AiUsage("main", 0, 0), usage);
         Assert.Equal(["main"], handler.GenerateCalls);
     }
 

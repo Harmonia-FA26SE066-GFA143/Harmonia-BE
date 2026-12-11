@@ -17,12 +17,13 @@ public class ReportServiceTests
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IMemberProfileRepository _members = Substitute.For<IMemberProfileRepository>();
     private readonly IPracticeAssignmentRepository _assignments = Substitute.For<IPracticeAssignmentRepository>();
+    private readonly IAiUsageLogRepository _aiUsage = Substitute.For<IAiUsageLogRepository>();
     private readonly ReportService _sut;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
     private readonly SearchReportsRequest _request = new();
 
     public ReportServiceTests() => _sut = new ReportService(
-        _events, _songs, _users, _members, _assignments, Substitute.For<ICurrentUserService>(), ChoirScopeFakes.Unrestricted());
+        _events, _songs, _users, _members, _assignments, _aiUsage, Substitute.For<ICurrentUserService>(), ChoirScopeFakes.Unrestricted());
 
     private void ReturnsEvents(params LiturgicalEvent[] events) =>
         _events.GetServiceHistoryAsync(_request, Arg.Any<DateOnly>(), _ct)
@@ -154,7 +155,7 @@ public class ReportServiceTests
         var scope = ChoirScopeFakes.Unrestricted();
         scope.GetDirectedChoirIdsAsync(_ct).Returns([Guid.NewGuid()]);
         var sut = new ReportService(
-            _events, _songs, _users, _members, _assignments, Substitute.For<ICurrentUserService>(), scope);
+            _events, _songs, _users, _members, _assignments, _aiUsage, Substitute.For<ICurrentUserService>(), scope);
         var request = new SearchReportsRequest { ChoirId = Guid.NewGuid() };
 
         Assert.Equal(ErrorCodes.ChoirNotFound, (await sut.GetRehearsalAttendanceAsync(request, _ct)).Code);
@@ -170,7 +171,7 @@ public class ReportServiceTests
         currentUser.UserId.Returns(directorId);
         var scope = ChoirScopeFakes.Unrestricted();
         scope.GetDirectedChoirIdsAsync(_ct).Returns([Guid.NewGuid()]);
-        var sut = new ReportService(_events, _songs, _users, _members, _assignments, currentUser, scope);
+        var sut = new ReportService(_events, _songs, _users, _members, _assignments, _aiUsage, currentUser, scope);
         _members.GetActiveWithActivityAsync(_request, directorId, _ct).Returns(new PagedList<MemberProfile>([], 1, 20, 0));
 
         var result = await sut.GetParticipationAsync(_request, _ct);
@@ -322,7 +323,7 @@ public class ReportServiceTests
         var scope = ChoirScopeFakes.Unrestricted();
         scope.GetDirectedChoirIdsAsync(_ct).Returns([Guid.NewGuid()]);
         var sut = new ReportService(
-            _events, _songs, _users, _members, _assignments, Substitute.For<ICurrentUserService>(), scope);
+            _events, _songs, _users, _members, _assignments, _aiUsage, Substitute.For<ICurrentUserService>(), scope);
 
         var result = await sut.GetActivityTrendAsync(new SearchActivityTrendRequest
         {
@@ -330,5 +331,40 @@ public class ReportServiceTests
         }, _ct);
 
         Assert.Equal(ErrorCodes.ChoirNotFound, result.Code);
+    }
+
+    [Fact]
+    public async Task AiUsage_GroupsByVietnamMonthAndModel_IncludingEmptyMonths_Async()
+    {
+        var request = new SearchAiUsageRequest
+        {
+            GroupBy = ReportPeriod.Month, FromDate = new DateOnly(2026, 10, 15), ToDate = new DateOnly(2026, 12, 10),
+        };
+        AiUsageLog Log(DateTime utc, string model, decimal? cost, bool isSuccess = true) => new()
+        {
+            Id = Guid.NewGuid(), CreatedAt = utc, Model = model, InputTokens = 100, OutputTokens = 10,
+            EstimatedCostUsd = cost, IsSuccess = isSuccess,
+        };
+        _aiUsage.ListAsync(request, _ct).Returns([
+            // 2026-10-31 20:00 UTC is already 1 November in Vietnam.
+            Log(new DateTime(2026, 10, 31, 20, 0, 0, DateTimeKind.Utc), "gemini-2.5-flash", 0.01m),
+            Log(new DateTime(2026, 11, 5, 0, 0, 0, DateTimeKind.Utc), "gemini-2.5-flash", 0.02m, isSuccess: false),
+            Log(new DateTime(2026, 11, 6, 0, 0, 0, DateTimeKind.Utc), "unpriced", null),
+            Log(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), "gemini-2.5-pro", 0.5m),
+        ]);
+
+        var rows = (await _sut.GetAiUsageAsync(request, _ct)).Value!;
+
+        Assert.Equal([new DateOnly(2026, 10, 15), new DateOnly(2026, 11, 1), new DateOnly(2026, 12, 1)], rows.Select(r => r.PeriodStart));
+        Assert.Equal(0, rows[0].CallCount);
+        Assert.Empty(rows[0].ByModel);
+
+        var november = rows[1];
+        Assert.Equal((3, 1, 300L, 0.03m), (november.CallCount, november.FailedCount, november.InputTokens, november.EstimatedCostUsd));
+        Assert.Equal(["gemini-2.5-flash", "unpriced"], november.ByModel.Select(m => m.Model));
+        Assert.Equal(0m, november.ByModel[1].EstimatedCostUsd);
+
+        Assert.Equal(new DateOnly(2026, 12, 10), rows[2].PeriodEnd);
+        Assert.Equal(0.5m, rows[2].EstimatedCostUsd);
     }
 }

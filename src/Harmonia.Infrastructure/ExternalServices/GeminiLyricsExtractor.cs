@@ -38,7 +38,8 @@ public class GeminiLyricsExtractor(
         required = new[] { "lyricsText" },
     };
 
-    public async Task<Result<string>> ExtractAsync(string fileUrl, string fileName, CancellationToken cancellationToken)
+    public async Task<(Result<string> Lyrics, AiUsage? Usage)> ExtractAsync(
+        string fileUrl, string fileName, CancellationToken cancellationToken)
     {
         var mimeType = Path.GetExtension(fileName).ToLowerInvariant() switch
         {
@@ -47,9 +48,10 @@ public class GeminiLyricsExtractor(
             ".jpg" => "image/jpeg",
             _ => null,
         };
-        if (mimeType is null) return Result<string>.Failure(ErrorCodes.MaterialNotSheetMusic);
+        if (mimeType is null) return (Result<string>.Failure(ErrorCodes.MaterialNotSheetMusic), null);
 
         string? geminiFileName = null;
+        AiUsage? usage = null;
         try
         {
             var content = await httpClient.GetByteArrayAsync(fileUrl, cancellationToken);
@@ -70,24 +72,31 @@ public class GeminiLyricsExtractor(
                 generationConfig = new { responseMimeType = "application/json", responseSchema = ResponseSchema, temperature = 0 },
             };
 
-            using var response = await GenerateAsync(body, cancellationToken);
+            var (generated, model) = await GenerateAsync(body, cancellationToken);
+            using var response = generated;
+            // Counted from here on: the model was asked, even if it refuses or times out below.
+            usage = new AiUsage(model, 0, 0);
             if (!response.IsSuccessStatusCode)
             {
                 // Gemini's error body names the cause (retired model, quota); it never echoes the API key.
                 var error = await response.Content.ReadAsStringAsync(cancellationToken);
                 logger.LogWarning("Gemini lyrics extraction failed with status {StatusCode}: {Error}",
                     (int)response.StatusCode, error.Length > 500 ? error[..500] : error);
-                return Result<string>.Failure(ErrorCodes.ExternalAiFailed);
+                // 429 is the free tier's per-minute or per-day limit.
+                return (Result<string>.Failure(response.StatusCode == HttpStatusCode.TooManyRequests
+                    ? ErrorCodes.AiQuotaExceeded
+                    : ErrorCodes.ExternalAiFailed), usage);
             }
 
             using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+            usage = ReadUsage(document.RootElement, model);
             var text = document.RootElement.GetProperty("candidates")[0].GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString();
             using var answer = JsonDocument.Parse(text ?? "null");
             var lyrics = answer.RootElement.ValueKind == JsonValueKind.Object ? answer.RootElement.GetProperty("lyricsText").GetString() : null;
 
             return lyrics is null
-                ? Result<string>.Failure(ErrorCodes.ExternalAiFailed)
-                : Result<string>.Success(lyrics.Trim());
+                ? (Result<string>.Failure(ErrorCodes.ExternalAiFailed), usage)
+                : (Result<string>.Success(lyrics.Trim()), usage);
         }
         catch (Exception ex) when (
             ex is HttpRequestException or JsonException or KeyNotFoundException or IndexOutOfRangeException or InvalidOperationException
@@ -95,7 +104,7 @@ public class GeminiLyricsExtractor(
         {
             // Timeout, a failed download or upload, or an unexpected response shape. The signed URL is not logged.
             logger.LogWarning(ex, "Gemini lyrics extraction failed");
-            return Result<string>.Failure(ErrorCodes.ExternalAiFailed);
+            return (Result<string>.Failure(ErrorCodes.ExternalAiFailed), usage);
         }
         finally
         {
@@ -108,17 +117,29 @@ public class GeminiLyricsExtractor(
     /// Calls the configured model; on 503 (model overloaded, which lasted over 10 minutes on 2026-11-04)
     /// tries the fallback model once. The uploaded file is not tied to a model, so it is reused.
     /// </summary>
-    private async Task<HttpResponseMessage> GenerateAsync(object body, CancellationToken cancellationToken)
+    private async Task<(HttpResponseMessage Response, string Model)> GenerateAsync(object body, CancellationToken cancellationToken)
     {
         var response = await SendGenerateAsync(options.Value.Model, body, cancellationToken);
         var fallbackModel = options.Value.LyricsFallbackModel;
         if (response.StatusCode != HttpStatusCode.ServiceUnavailable || string.IsNullOrWhiteSpace(fallbackModel))
-            return response;
+            return (response, options.Value.Model);
 
         logger.LogWarning("Gemini model {Model} is overloaded, extracting lyrics with {FallbackModel}",
             options.Value.Model, fallbackModel);
         response.Dispose();
-        return await SendGenerateAsync(fallbackModel, body, cancellationToken);
+        return (await SendGenerateAsync(fallbackModel, body, cancellationToken), fallbackModel);
+    }
+
+    /// <summary>Thinking tokens are billed as output, so they are added to the answer's.</summary>
+    private static AiUsage ReadUsage(JsonElement root, string model)
+    {
+        if (!root.TryGetProperty("usageMetadata", out var meta)) return new AiUsage(model, 0, 0);
+
+        static int Count(JsonElement meta, string name) =>
+            meta.TryGetProperty(name, out var value) && value.TryGetInt32(out var count) ? count : 0;
+
+        return new AiUsage(model, Count(meta, "promptTokenCount"),
+            Count(meta, "candidatesTokenCount") + Count(meta, "thoughtsTokenCount"));
     }
 
     private async Task<HttpResponseMessage> SendGenerateAsync(string model, object body, CancellationToken cancellationToken)

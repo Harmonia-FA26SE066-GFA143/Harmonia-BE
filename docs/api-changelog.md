@@ -48,6 +48,11 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- Thêm `GET api/reports/ai-usage-logs` (từng lần gọi AI) và `GET api/reports/ai-usage` (thống kê theo tuần / tháng / năm,
+  chia theo model), chỉ `Admin`. Chi phí là ước tính USD theo giá gói trả phí. Chi tiết ở `api.md` mục "Sử dụng AI".
+- Mã mới `AI_QUOTA_EXCEEDED` (429): Gemini báo hết lượt gói miễn phí. Trả ở `POST api/music-materials/{id}/extract-lyrics`
+  và ghi vào `errorCode` của job `lyrics-extractions` — trước đây hai chỗ này trả `EXTERNAL_AI_FAILED`.
+
 - `POST api/service-rosters/assignments` và `.../replacement`: kỹ năng có giới tính (Tenor, Bass → nam; Soprano, Alto → nữ)
   thì chỉ xếp được ca viên đúng giới tính — lệch → 409 `MEMBER_SKILL_GENDER_MISMATCH`, ca viên chưa khai giới tính → 409
   `MEMBER_SKILL_GENDER_REQUIRED` (mã đã có, dùng chung với khai báo kỹ năng). Gợi ý tự động (`POST api/service-rosters/suggestions`)

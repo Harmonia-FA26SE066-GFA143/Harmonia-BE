@@ -25,6 +25,7 @@ public class MusicMaterialServiceTests
     private readonly IMidiRenderer _midi = Substitute.For<IMidiRenderer>();
     private readonly IScoreConverter _scores = Substitute.For<IScoreConverter>();
     private readonly ILyricsExtractor _lyrics = Substitute.For<ILyricsExtractor>();
+    private readonly IAiUsageLogRepository _aiUsage = Substitute.For<IAiUsageLogRepository>();
     private readonly ITimedLyricsRepository _timings = Substitute.For<ITimedLyricsRepository>();
     private readonly IAudioDurationReader _durations = Substitute.For<IAudioDurationReader>();
     private readonly MusicMaterialService _sut;
@@ -42,7 +43,7 @@ public class MusicMaterialServiceTests
                 cfg.AddProfile<TimedLyricsProfile>();
             }, NullLoggerFactory.Instance)
             .CreateMapper();
-        _sut = new MusicMaterialService(_materials, _songs, _skills, _members, _progresses, _storage, _midi, _scores, _lyrics, _timings, _durations, mapper);
+        _sut = new MusicMaterialService(_materials, _songs, _skills, _members, _progresses, _storage, _midi, _scores, _lyrics, _aiUsage, _timings, _durations, mapper);
 
         _songs.GetByIdAsync(_song.Id, _ct).Returns(_song);
         _storage.UploadAsync(default!, default!, default!, default, default)
@@ -1124,18 +1125,23 @@ public class MusicMaterialServiceTests
     public async Task ExtractLyrics_SheetMusic_ReturnsDraftFromSignedUrl_WithoutSaving_Async()
     {
         var material = StubSheetMusic();
-        _lyrics.ExtractAsync("signed:harmonia/sheet.pdf", "harmonia/sheet.pdf", _ct).Returns(Result<string>.Success("Xin vang loi Chua"));
+        _lyrics.ExtractAsync("signed:harmonia/sheet.pdf", "harmonia/sheet.pdf", _ct)
+            .Returns((Result<string>.Success("Xin vang loi Chua"), new AiUsage("gemini-2.5-flash", 1_000_000, 100_000)));
 
-        var result = await _sut.ExtractLyricsAsync(material.Id, _ct);
+        var result = await _sut.ExtractLyricsAsync(material.Id, _directorUserId, _ct);
 
         Assert.Equal("Xin vang loi Chua", result.Value!.LyricsText);
         await _materials.DidNotReceiveWithAnyArgs().SaveChangesAsync(default);
+        // 1M input at $0.30 + 100k output at $2.50 per million.
+        await _aiUsage.Received(1).AddAsync(Arg.Is<AiUsageLog>(x => x.Model == "gemini-2.5-flash" && x.IsSuccess
+            && x.EstimatedCostUsd == 0.55m && x.UserId == _directorUserId && x.ErrorCode == null), _ct);
+        await _aiUsage.Received(1).SaveChangesAsync(_ct);
     }
 
     [Fact]
     public async Task ExtractLyrics_Missing_ReturnsMaterialNotFound_Async()
     {
-        var result = await _sut.ExtractLyricsAsync(Guid.NewGuid(), _ct);
+        var result = await _sut.ExtractLyricsAsync(Guid.NewGuid(), _directorUserId, _ct);
 
         Assert.Equal(ErrorCodes.MaterialNotFound, result.Code);
     }
@@ -1145,7 +1151,7 @@ public class MusicMaterialServiceTests
     {
         var material = StubAudioMaterial();
 
-        var result = await _sut.ExtractLyricsAsync(material.Id, _ct);
+        var result = await _sut.ExtractLyricsAsync(material.Id, _directorUserId, _ct);
 
         Assert.Equal(ErrorCodes.MaterialNotSheetMusic, result.Code);
         await _lyrics.DidNotReceiveWithAnyArgs().ExtractAsync(default!, default!, default);
@@ -1155,11 +1161,26 @@ public class MusicMaterialServiceTests
     public async Task ExtractLyrics_AiFails_PassesTheCodeThrough_Async()
     {
         var material = StubSheetMusic();
-        _lyrics.ExtractAsync(default!, default!, default).ReturnsForAnyArgs(Result<string>.Failure(ErrorCodes.ExternalAiFailed));
+        _lyrics.ExtractAsync(default!, default!, default)
+            .ReturnsForAnyArgs((Result<string>.Failure(ErrorCodes.AiQuotaExceeded), new AiUsage("unpriced-model", 0, 0)));
 
-        var result = await _sut.ExtractLyricsAsync(material.Id, _ct);
+        var result = await _sut.ExtractLyricsAsync(material.Id, _directorUserId, _ct);
 
-        Assert.Equal(ErrorCodes.ExternalAiFailed, result.Code);
+        Assert.Equal(ErrorCodes.AiQuotaExceeded, result.Code);
+        await _aiUsage.Received(1).AddAsync(Arg.Is<AiUsageLog>(x => !x.IsSuccess
+            && x.ErrorCode == ErrorCodes.AiQuotaExceeded && x.EstimatedCostUsd == null), _ct);
+    }
+
+    [Fact]
+    public async Task ExtractLyrics_ModelNeverAsked_LogsNothing_Async()
+    {
+        var material = StubSheetMusic();
+        _lyrics.ExtractAsync(default!, default!, default)
+            .ReturnsForAnyArgs((Result<string>.Failure(ErrorCodes.ExternalAiFailed), (AiUsage?)null));
+
+        await _sut.ExtractLyricsAsync(material.Id, _directorUserId, _ct);
+
+        await _aiUsage.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
     [Theory]

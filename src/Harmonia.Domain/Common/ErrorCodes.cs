@@ -462,6 +462,8 @@ public static class ErrorCodes
 
     public const string ExternalAiFailed = "EXTERNAL_AI_FAILED";
 
+    public const string AiQuotaExceeded = "AI_QUOTA_EXCEEDED";
+
     public const string ExternalCalendarFailed = "EXTERNAL_CALENDAR_FAILED";
 
     // 15. Choir.

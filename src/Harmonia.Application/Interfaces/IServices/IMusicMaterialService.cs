@@ -68,9 +68,10 @@ public interface IMusicMaterialService
     /// <summary>
     /// Draft lyrics read by AI from an active SheetMusic material. Nothing is saved: the director edits the draft
     /// and saves it as a Lyrics material through <see cref="UploadAsync"/>.
-    /// MATERIAL_NOT_FOUND, MATERIAL_NOT_SHEET_MUSIC, EXTERNAL_AI_FAILED.
+    /// Every call that reaches the model is logged as an AiUsageLog for <paramref name="requestedBy"/>.
+    /// MATERIAL_NOT_FOUND, MATERIAL_NOT_SHEET_MUSIC, EXTERNAL_AI_FAILED, AI_QUOTA_EXCEEDED.
     /// </summary>
-    Task<Result<ExtractedLyricsResponse>> ExtractLyricsAsync(Guid id, CancellationToken cancellationToken);
+    Task<Result<ExtractedLyricsResponse>> ExtractLyricsAsync(Guid id, Guid? requestedBy, CancellationToken cancellationToken);
 
     /// <summary>
     /// Karaoke timing of an active audio material, for anyone who can read its materials.

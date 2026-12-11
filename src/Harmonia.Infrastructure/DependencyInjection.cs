@@ -137,6 +137,7 @@ public static class DependencyInjection
         services.AddScoped<IPracticeSubmissionRepository, PracticeSubmissionRepository>();
         services.AddScoped<IDirectorNoteRepository, DirectorNoteRepository>();
         services.AddScoped<IReportExportRepository, ReportExportRepository>();
+        services.AddScoped<IAiUsageLogRepository, AiUsageLogRepository>();
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IEventParticipationRepository, EventParticipationRepository>();
         services.AddScoped<IMemberRegistrationRepository, MemberRegistrationRepository>();

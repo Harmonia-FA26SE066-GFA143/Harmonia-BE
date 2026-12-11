@@ -21,6 +21,7 @@ public class MusicMaterialService(
     IMidiRenderer midiRenderer,
     IScoreConverter scoreConverter,
     ILyricsExtractor lyricsExtractor,
+    IAiUsageLogRepository aiUsageLogRepository,
     ITimedLyricsRepository timedLyricsRepository,
     IAudioDurationReader audioDurationReader,
     IMapper mapper) : IMusicMaterialService
@@ -361,15 +362,33 @@ public class MusicMaterialService(
         return Result<InteractiveScoreDto>.Success(dto);
     }
 
-    public async Task<Result<ExtractedLyricsResponse>> ExtractLyricsAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<Result<ExtractedLyricsResponse>> ExtractLyricsAsync(
+        Guid id, Guid? requestedBy, CancellationToken cancellationToken)
     {
         var material = await musicMaterialRepository.GetByIdAsync(id, cancellationToken);
         if (material is not { IsActive: true }) return Result<ExtractedLyricsResponse>.Failure(ErrorCodes.MaterialNotFound);
         if (material.MaterialType != MaterialType.SheetMusic || material.FilePublicId is null)
             return Result<ExtractedLyricsResponse>.Failure(ErrorCodes.MaterialNotSheetMusic);
 
-        var lyrics = await lyricsExtractor.ExtractAsync(
+        var (lyrics, usage) = await lyricsExtractor.ExtractAsync(
             fileStorageService.GetSignedUrl(material.FilePublicId), material.FilePublicId, cancellationToken);
+        if (usage is not null)
+        {
+            await aiUsageLogRepository.AddAsync(new AiUsageLog
+            {
+                Id = Guid.NewGuid(),
+                Model = usage.Model,
+                InputTokens = usage.InputTokens,
+                OutputTokens = usage.OutputTokens,
+                EstimatedCostUsd = AiModelPricing.EstimateCostUsd(usage.Model, usage.InputTokens, usage.OutputTokens),
+                IsSuccess = lyrics.IsSuccess,
+                ErrorCode = lyrics.Code,
+                UserId = requestedBy,
+                CreatedAt = DateTime.UtcNow,
+            }, cancellationToken);
+            await aiUsageLogRepository.SaveChangesAsync(cancellationToken);
+        }
+
         return lyrics.IsSuccess
             ? Result<ExtractedLyricsResponse>.Success(new ExtractedLyricsResponse(lyrics.Value!))
             : Result<ExtractedLyricsResponse>.Failure(lyrics.Code!);

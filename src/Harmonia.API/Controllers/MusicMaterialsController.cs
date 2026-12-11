@@ -113,7 +113,7 @@ public class MusicMaterialsController(
     [Authorize(Roles = RoleNames.ChoirDirector)]
     [ProducesResponseType<ExtractedLyricsResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ExtractLyricsAsync(Guid id, CancellationToken cancellationToken) =>
-        ToActionResult(await musicMaterialService.ExtractLyricsAsync(id, cancellationToken));
+        ToActionResult(await musicMaterialService.ExtractLyricsAsync(id, User.GetUserId(), cancellationToken));
 
     /// <summary>
     /// Starts AI lyrics extraction in the background and returns the job, or the material's job already

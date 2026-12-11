@@ -71,7 +71,8 @@ public class LyricsExtractionService(
         await jobRepository.SaveChangesAsync(cancellationToken);
 
         // Re-checks the material: it may have been deleted or replaced while the job waited.
-        var lyrics = await musicMaterialService.ExtractLyricsAsync(job.MusicMaterialId, cancellationToken);
+        // The worker has no signed-in user; the job remembers who started it.
+        var lyrics = await musicMaterialService.ExtractLyricsAsync(job.MusicMaterialId, job.CreatedBy, cancellationToken);
         Complete(job, lyrics.IsSuccess ? lyrics.Value!.LyricsText : null, lyrics.Code);
         await jobRepository.SaveChangesAsync(cancellationToken);
     }

@@ -759,6 +759,8 @@ Gồm mọi trường của `LiturgicalEventDto` (kể cả 4 tên danh mục), 
 | GET | `/api/reports/activity-trend` | `Admin`, `ChoirDirector` | `groupBy` (`Week` \| `Month` \| `Year`, mặc định `Month`), `fromDate`, `toDate` (bắt buộc, tối đa 3 năm), `choirId` | 200 `ActivityTrendDto[]`: mỗi kỳ một dòng, cũ trước, có cả kỳ trống | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) · 404 `CHOIR_NOT_FOUND` (như `rehearsal-attendance`) |
 | GET | `/api/reports/columns/{type}` | `ParishPriest`, `Admin`, `ChoirDirector` | `type` = tên `ReportType` (vd. `RehearsalAttendance`) | 200 `ReportColumnDto[]` (`key`, `title`): cột theo thứ tự, tiêu đề tiếng Việt trùng với file xuất | 400 `REPORT_TYPE_NOT_SUPPORTED` |
 | GET | `/api/reports/exports` | `Admin` | `pageNumber`, `pageSize` | 200 `PagedList<ReportExportDto>` | — |
+| GET | `/api/reports/ai-usage-logs` | `Admin` | `fromDate`, `toDate` (bắt buộc, tối đa 3 năm), `model`, `pageNumber`, `pageSize` | 200 `PagedList<AiUsageLogDto>`: từng lần gọi AI, mới trước | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) |
+| GET | `/api/reports/ai-usage` | `Admin` | `groupBy` (`Week` \| `Month` \| `Year`, mặc định `Month`), `fromDate`, `toDate` (bắt buộc, tối đa 3 năm), `model` | 200 `AiUsageStatDto[]`: mỗi kỳ một dòng, cũ trước, có cả kỳ trống | như trên |
 
 - `eventId` thu hẹp báo cáo về một sự kiện; `user-activity` bỏ qua tham số này.
 - Các bộ lọc đều tuỳ chọn, kết hợp AND; `fromDate`, `toDate` bao gồm hai đầu (`yyyy-MM-dd`, giờ Việt Nam).
@@ -786,6 +788,33 @@ kỳ đầu và kỳ cuối bị cắt theo `fromDate` / `toDate`.
   `attendanceRate` = (`present` + `late`) / tổng lượt điểm danh, `null` khi kỳ không có lượt nào.
 - Luyện tập: bài tập **hạn nộp** trong kỳ, xét lần nộp mới nhất của từng ca viên được giao (như `assignment-completion`).
   `assignedCount` = số cặp ca viên–bài tập; `completionRate` = `passed` / `assigned`, `null` khi không có bài.
+
+### Sử dụng AI — `ai-usage-logs`, `ai-usage`
+
+Mỗi lần trích lời bài hát gọi tới Gemini (cả `extract-lyrics` lẫn job `lyrics-extractions`) được ghi một dòng, kể cả khi
+lỗi; lỗi trước khi gọi model (file sai, tải file hỏng) thì không ghi. Ngày theo giờ Việt Nam.
+
+```json
+{
+  "id": "…", "createdAt": "2026-12-11T03:15:00Z", "model": "gemini-2.5-flash",
+  "inputTokens": 1290, "outputTokens": 412, "estimatedCostUsd": 0.00141700,
+  "isSuccess": true, "errorCode": null, "userId": "…", "userFullName": "Nguyễn Văn A"
+}
+```
+
+```json
+{
+  "periodStart": "2026-12-01", "periodEnd": "2026-12-11",
+  "callCount": 12, "failedCount": 1, "inputTokens": 15480, "outputTokens": 4944, "estimatedCostUsd": 0.017,
+  "byModel": [{ "model": "gemini-2.5-flash", "callCount": 12, "failedCount": 1, "inputTokens": 15480, "outputTokens": 4944, "estimatedCostUsd": 0.017 }]
+}
+```
+
+- `estimatedCostUsd` là **ước tính** theo bảng giá gói trả phí của Google, tính lúc gọi. Hệ thống đang dùng gói miễn phí nên
+  chi phí thật là 0 — FE ghi rõ "ước tính". Model không có trong bảng giá → `null` ở `ai-usage-logs`, cộng 0 ở `ai-usage`.
+- `outputTokens` gồm cả token "suy nghĩ" của model (Google tính giá như token ra).
+- Lần gọi lỗi có `isSuccess: false`, `errorCode` (vd. `AI_QUOTA_EXCEEDED`, `EXTERNAL_AI_FAILED`) và token thường là 0.
+- `model` lọc đúng tên model; bỏ trống = mọi model. `byModel` xếp chi phí giảm dần, rỗng ở kỳ không có lần gọi.
 
 ### Xuất báo cáo (UC-34E / FE-53)
 
@@ -1559,7 +1588,7 @@ Tư liệu của bài hát: bản nhạc, lời, audio mẫu, tài liệu tập 
 | GET | `/api/music-materials/{id}/timed-lyrics` | — | 200 `TimedLyricsDto` | 404 `MATERIAL_NOT_FOUND`, `TIMED_LYRICS_NOT_FOUND` |
 | PUT | `/api/music-materials/{id}/timed-lyrics` · chỉ `ChoirDirector` | `UpdateTimedLyricsRequest` | 200 `TimedLyricsDto` — tạo mới hoặc thay toàn bộ | 400 `VALIDATION_FAILED` (`errors.lines`: `TIMED_LYRICS_LINES_INVALID`), `MATERIAL_NOT_LYRICS`, `TIMED_LYRICS_EXCEEDS_DURATION` · 404 `MATERIAL_NOT_FOUND` · 409 `MATERIAL_NOT_AUDIO` |
 | DELETE | `/api/music-materials/{id}/timed-lyrics` · chỉ `ChoirDirector` | — | 204 | 404 `MATERIAL_NOT_FOUND`, `TIMED_LYRICS_NOT_FOUND` |
-| POST | `/api/music-materials/{id}/extract-lyrics` · chỉ `ChoirDirector` | — | 200 `{ "lyricsText": "..." }` — bản nháp, **không lưu** | 400 `MATERIAL_NOT_SHEET_MUSIC` · 404 `MATERIAL_NOT_FOUND` · 502 `EXTERNAL_AI_FAILED` |
+| POST | `/api/music-materials/{id}/extract-lyrics` · chỉ `ChoirDirector` | — | 200 `{ "lyricsText": "..." }` — bản nháp, **không lưu** | 400 `MATERIAL_NOT_SHEET_MUSIC` · 404 `MATERIAL_NOT_FOUND` · 429 `AI_QUOTA_EXCEEDED` · 502 `EXTERNAL_AI_FAILED` |
 | POST | `/api/music-materials/{id}/lyrics-extractions` · chỉ `ChoirDirector` | — | 200 `LyricsExtractionJobDto` — job chạy nền; đang có job `Queued`/`Running` thì trả job đó | 400 `MATERIAL_NOT_SHEET_MUSIC` · 404 `MATERIAL_NOT_FOUND` |
 | GET | `/api/music-materials/{id}/lyrics-extractions/latest` · chỉ `ChoirDirector` | — | 200 `LyricsExtractionJobDto` — job mới nhất chưa hết hạn | 404 `LYRICS_EXTRACTION_NOT_FOUND` |
 | GET | `/api/music-materials/{id}/lyrics-extractions/{jobId}` · chỉ `ChoirDirector` | — | 200 `LyricsExtractionJobDto` | 404 `LYRICS_EXTRACTION_NOT_FOUND` |

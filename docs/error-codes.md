@@ -356,6 +356,7 @@ lọc theo cặp `(NotificationId, UserId)` nên "không tồn tại" và "của
 | `EXTERNAL_EMAIL_FAILED` | 502 | Không gửi được email, vui lòng thử lại |
 | `EXTERNAL_STORAGE_FAILED` | 502 | Không tải được tệp lên, vui lòng thử lại |
 | `EXTERNAL_AI_FAILED` | 502 | Dịch vụ AI không phản hồi, vui lòng thử lại |
+| `AI_QUOTA_EXCEEDED` | 429 | Đã hết lượt dùng AI miễn phí, vui lòng thử lại sau |
 | `EXTERNAL_CALENDAR_FAILED` | 502 | Không lấy được lịch phụng vụ, vui lòng thử lại |
 
 ## 15. Ca đoàn

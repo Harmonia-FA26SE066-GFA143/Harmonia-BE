@@ -14,6 +14,7 @@ public class ReportService(
     IUserRepository userRepository,
     IMemberProfileRepository memberProfileRepository,
     IPracticeAssignmentRepository practiceAssignmentRepository,
+    IAiUsageLogRepository aiUsageLogRepository,
     ICurrentUserService currentUser,
     IChoirScopeService choirScope) : IReportService
 {
@@ -239,6 +240,58 @@ public class ReportService(
     }
 
     /// <summary>Consecutive periods covering <paramref name="from"/>..<paramref name="to"/>, clipped to that range.</summary>
+    public async Task<Result<PagedList<AiUsageLogDto>>> GetAiUsageLogsAsync(
+        SearchAiUsageRequest request, CancellationToken cancellationToken) =>
+        ToPage(await aiUsageLogRepository.GetPageAsync(request, cancellationToken), log => new AiUsageLogDto
+        {
+            Id = log.Id,
+            CreatedAt = log.CreatedAt,
+            Model = log.Model,
+            InputTokens = log.InputTokens,
+            OutputTokens = log.OutputTokens,
+            EstimatedCostUsd = log.EstimatedCostUsd,
+            IsSuccess = log.IsSuccess,
+            ErrorCode = log.ErrorCode,
+            UserId = log.UserId,
+            UserFullName = log.User?.FullName,
+        });
+
+    public async Task<Result<List<AiUsageStatDto>>> GetAiUsageAsync(
+        SearchAiUsageRequest request, CancellationToken cancellationToken)
+    {
+        var logs = (await aiUsageLogRepository.ListAsync(request, cancellationToken))
+            .Select(x => (Day: DateOnly.FromDateTime(VietnamTime.FromUtc(x.CreatedAt)), Log: x))
+            .ToList();
+
+        var rows = Periods(request.GroupBy, request.FromDate!.Value, request.ToDate!.Value).Select(period =>
+        {
+            var inPeriod = logs.Where(x => x.Day >= period.Start && x.Day <= period.End).Select(x => x.Log).ToList();
+            var byModel = inPeriod.GroupBy(x => x.Model).Select(g => new AiUsageModelStatDto
+            {
+                Model = g.Key,
+                CallCount = g.Count(),
+                FailedCount = g.Count(x => !x.IsSuccess),
+                InputTokens = g.Sum(x => (long)x.InputTokens),
+                OutputTokens = g.Sum(x => (long)x.OutputTokens),
+                EstimatedCostUsd = g.Sum(x => x.EstimatedCostUsd ?? 0),
+            }).OrderByDescending(x => x.EstimatedCostUsd).ThenBy(x => x.Model).ToList();
+
+            return new AiUsageStatDto
+            {
+                PeriodStart = period.Start,
+                PeriodEnd = period.End,
+                CallCount = byModel.Sum(x => x.CallCount),
+                FailedCount = byModel.Sum(x => x.FailedCount),
+                InputTokens = byModel.Sum(x => x.InputTokens),
+                OutputTokens = byModel.Sum(x => x.OutputTokens),
+                EstimatedCostUsd = byModel.Sum(x => x.EstimatedCostUsd),
+                ByModel = byModel,
+            };
+        }).ToList();
+
+        return Result<List<AiUsageStatDto>>.Success(rows);
+    }
+
     private static IEnumerable<(DateOnly Start, DateOnly End)> Periods(ReportPeriod groupBy, DateOnly from, DateOnly to)
     {
         var start = groupBy switch

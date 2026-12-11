@@ -123,7 +123,7 @@ public class LyricsExtractionServiceTests
     public async Task Process_AiSucceeds_StoresLyricsAndRetention_Async()
     {
         var job = StubJob(Guid.NewGuid(), LyricsExtractionStatus.Queued);
-        _materialService.ExtractLyricsAsync(job.MusicMaterialId, _ct)
+        _materialService.ExtractLyricsAsync(job.MusicMaterialId, job.CreatedBy, _ct)
             .Returns(Result<ExtractedLyricsResponse>.Success(new ExtractedLyricsResponse("Xin vang loi Chua")));
 
         await _sut.ProcessAsync(job.Id, _ct);
@@ -139,7 +139,7 @@ public class LyricsExtractionServiceTests
     public async Task Process_AiFails_StoresTheCode_Async()
     {
         var job = StubJob(Guid.NewGuid(), LyricsExtractionStatus.Queued);
-        _materialService.ExtractLyricsAsync(job.MusicMaterialId, _ct)
+        _materialService.ExtractLyricsAsync(job.MusicMaterialId, job.CreatedBy, _ct)
             .Returns(Result<ExtractedLyricsResponse>.Failure(ErrorCodes.ExternalAiFailed));
 
         await _sut.ProcessAsync(job.Id, _ct);
@@ -156,7 +156,7 @@ public class LyricsExtractionServiceTests
 
         await _sut.ProcessAsync(job.Id, _ct);
 
-        await _materialService.DidNotReceiveWithAnyArgs().ExtractLyricsAsync(default, default);
+        await _materialService.DidNotReceiveWithAnyArgs().ExtractLyricsAsync(default, default, default);
     }
 
     [Fact]

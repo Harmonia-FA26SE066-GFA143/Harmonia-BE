@@ -91,6 +91,22 @@ public class ReportsController(IReportService reportService, IReportExportServic
         [FromQuery] SearchActivityTrendRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await reportService.GetActivityTrendAsync(request, cancellationToken));
 
+    /// <summary>Every AI call (lyrics extraction) in a date range, newest first, with tokens and estimated paid-tier cost.</summary>
+    [HttpGet("ai-usage-logs")]
+    [Authorize(Roles = RoleNames.Admin)]
+    [ProducesResponseType<PagedList<AiUsageLogDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAiUsageLogsAsync(
+        [FromQuery] SearchAiUsageRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await reportService.GetAiUsageLogsAsync(request, cancellationToken));
+
+    /// <summary>AI call totals per week, month or year of a date range, split by model.</summary>
+    [HttpGet("ai-usage")]
+    [Authorize(Roles = RoleNames.Admin)]
+    [ProducesResponseType<List<AiUsageStatDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAiUsageAsync(
+        [FromQuery] SearchAiUsageRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await reportService.GetAiUsageAsync(request, cancellationToken));
+
     /// <summary>Column keys and Vietnamese titles of a report, the same ones its export uses.</summary>
     [HttpGet("columns/{type}")]
     [ProducesResponseType<List<ReportColumnDto>>(StatusCodes.Status200OK)]

@@ -1,6 +1,6 @@
 # Harmonia – Domain Entity List & Attributes (for ERD, Report 3/4)
 
-58 entities derived from FE-01→FE-54 (`claude/functional-requirements-by-actor.md`), the canonical use cases (`claude/use-case-list.md`) and the daily liturgical program model (D6). Diagram: `harmonia-erd.mmd`.
+59 entities derived from FE-01→FE-54 (`claude/functional-requirements-by-actor.md`), the canonical use cases (`claude/use-case-list.md`) and the daily liturgical program model (D6). Diagram: `harmonia-erd.mmd`.
 
 Conceptual/logical level: attribute names, types and constraints. No indexes, no migration syntax.
 
@@ -230,6 +230,9 @@ Not a `PracticeSubmission`: recorded by the director, not graded. Members of the
 
 Kept (2026-10-11): every export is stored privately and recorded here. `fileUrl` holds the storage id a signed URL is built from, not a URL; `parameters` holds the `ReportFormat` and the filters.
 
+**59. `AiUsageLog`** — one call to the AI model (lyrics extraction), for the Admin's AI usage reports
+`model` string(100) · `inputTokens` int · `outputTokens` int (thinking included) · `estimatedCostUsd` decimal(18,8)? (paid-tier price at call time, null = unknown model) · `isSuccess` bool · `errorCode` string(100)? · `userId` Guid? → User · `createdAt` DateTime (indexed)
+
 ---
 
 ## Enums
@@ -336,7 +339,7 @@ Kept (2026-10-11): every export is stored privately and recorded here. `fileUrl`
 - **Hubs** (most edges, put them in the middle): `LiturgicalEvent`, `MemberProfile`, `Song`, `Skill`.
 - **Associative** (n–n resolvers): `MemberSkill`, `SongClassification`, `SongVocalRequirement`, `SongInstrumentRequirement`, `MaterialLearningProgress`, `SongPersonnelRequirement`, `RosterAssignment`, `PracticeAssignmentTarget`, `PracticeAssignmentMaterial`, `NotificationRecipient`, `ChoirMembership`, `LiturgicalEventChoir`.
 - **Lookup** (Admin-configured per D5, leaves): `Role`, `SkillCategory`, `LiturgicalSeason`, `MassType`, `CeremonyType`, `EventCategory`, `WorshipLocation`, `SongTheme`, `LiturgicalSlot`.
-- **Standalone** (no FK into the core): `SystemSetting`, `AuditLog`, `ReportExport`.
+- **Standalone** (no FK into the core): `SystemSetting`, `AuditLog`, `ReportExport`, `AiUsageLog`.
 
 ## Source & history
 - 2026-09-19: created from FE-01→FE-54 + the canonical use case list (D1).
@@ -387,3 +390,4 @@ Sửa: `SongVocalRequirement`, `SongInstrumentRequirement` thêm `requiredCount`
 - 2026-11-18: D9 — one choir per member. `ChoirJoinRequest` + enum `ChoirJoinRequestStatus` added (56 → 57 entities, 28 → 29 enums); `ChoirMembership` gains filtered unique index on `memberId` where active. Needs migration `AddChoirJoinRequest`.
 - 2026-11-18: `MemberRegistration` gains `preferredChoirId` — the choir the applicant would like to join; creating the account turns it into a `ChoirJoinRequest`. Count stays 57. Needs a migration.
 - 2026-11-18: synced with the code — count corrected to 58 entities (the 2026-10-26 change added `EventPersonnelRequirement` + `LiturgicalSlotRequirement` and dropped `RosterShortage`, net +1, never counted) and 30 enums (`PlaybackInstrument` was missing). Attributes already in the code added to their entity: `Skill.gender`, `LiturgicalSeason.calendarKey`, `MemberSkill.revoked*`, `MusicMaterial.playback*`, `LiturgicalEventChoir.substituteDirectorId`/`reason`, `Rehearsal.isJoint`, `EventParticipation.lastReminderAt`, `requiredCount`, `RosterAssignment.note`, `ServiceRoster.wholeServiceFinalizedAt`. No schema change.
+- 2026-12-11: `AiUsageLog` added (58 → 59 entities) for the Admin's AI usage and estimated cost reports. Enums stay 30. Needs a migration.
