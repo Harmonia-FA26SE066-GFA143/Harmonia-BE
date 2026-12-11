@@ -14,9 +14,5 @@ public class CreateMemberRegistrationRequestValidator : AbstractValidator<Create
         RuleFor(x => x.SaintName).MaximumLength(50);
         RuleFor(x => x.Gender).NotNull().IsInEnum();
         RuleFor(x => x.Note).MaximumLength(500);
-        RuleFor(x => x.SkillIds)
-            .Must(x => x!.Count <= 10).WithMessage("At most 10 skills.")
-            .Must(x => x!.Distinct().Count() == x!.Count).WithMessage("Skills must not repeat.")
-            .When(x => x.SkillIds is not null);
     }
 }

@@ -22,8 +22,6 @@ public class MemberRegistrationDto
 
     public string? PreferredChoirName { get; set; }
 
-    public List<SkillDto> Skills { get; set; } = [];
-
     public DateTime CreatedAt { get; set; }
 
     /// <summary>Rows that may be the same person under another email; a hint for the Admin, never a block.</summary>

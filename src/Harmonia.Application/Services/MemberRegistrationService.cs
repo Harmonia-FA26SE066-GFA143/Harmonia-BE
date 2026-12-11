@@ -15,9 +15,6 @@ namespace Harmonia.Application.Services;
 public class MemberRegistrationService(
     IMemberRegistrationRepository registrationRepository,
     IGenericRepository<Choir> choirRepository,
-    IGenericRepository<Skill> skillRepository,
-    IMemberSkillRepository memberSkillRepository,
-    IMemberProfileRepository memberProfileRepository,
     IUserRepository userRepository,
     IUserService userService,
     INotificationService notificationService,
@@ -31,19 +28,6 @@ public class MemberRegistrationService(
             && await choirRepository.GetByIdAsync(choirId, cancellationToken) is not { IsActive: true })
         {
             return Result.Failure(ErrorCodes.ChoirNotFound);
-        }
-
-        // The form lists active skills only; anything else reads as not found, like the choir.
-        var skillIds = request.SkillIds ?? [];
-        var skills = await GetActiveSkillsAsync(skillIds, cancellationToken);
-        if (skills.Count != skillIds.Count)
-        {
-            return Result.Failure(ErrorCodes.SkillNotFound);
-        }
-
-        if (skills.Any(x => x.Gender is { } gender && gender != request.Gender))
-        {
-            return Result.Failure(ErrorCodes.MemberSkillGenderMismatch);
         }
 
         var email = request.Email.Trim();
@@ -68,21 +52,6 @@ public class MemberRegistrationService(
         registration.Gender = request.Gender;
         registration.Note = TrimToNull(request.Note);
         registration.PreferredChoirId = request.PreferredChoirId;
-
-        // A resubmission replaces the picks; only the difference is written, so the unique index never trips mid-save.
-        foreach (var stale in registration.Skills.Where(x => !skillIds.Contains(x.SkillId)).ToList())
-        {
-            registration.Skills.Remove(stale);
-        }
-
-        foreach (var skillId in skillIds.Where(id => registration.Skills.All(x => x.SkillId != id)))
-        {
-            registration.Skills.Add(new MemberRegistrationSkill
-            {
-                Id = Guid.NewGuid(), RegistrationId = registration.Id, SkillId = skillId,
-            });
-        }
-
         await registrationRepository.SaveChangesAsync(cancellationToken);
 
         // Only a new row is news to the Admins; a resubmission just refreshes one they already saw.
@@ -178,14 +147,11 @@ public class MemberRegistrationService(
 
     public async Task<Result<CreatedUserDto>> AcceptAsync(Guid id, CancellationToken cancellationToken)
     {
-        var registration = await registrationRepository.GetWithSkillsAsync(id, cancellationToken);
+        var registration = await registrationRepository.GetByIdAsync(id, cancellationToken);
         if (registration is null)
         {
             return Result<CreatedUserDto>.Failure(ErrorCodes.MemberRegistrationNotFound);
         }
-
-        // Read before the save below cascades the picks away; a skill switched off since the form was sent is dropped.
-        var skills = await GetActiveSkillsAsync(registration.Skills.Select(x => x.SkillId).ToList(), cancellationToken);
 
         // A choir closed since the form was sent takes no requests; the member then starts with no choir.
         var preferredChoirId = registration.PreferredChoirId is { } choirId
@@ -198,7 +164,7 @@ public class MemberRegistrationService(
         registrationRepository.Remove(registration);
 
         // Account creation, the first password and its email stay in one place: UserService.
-        var result = await userService.CreateAsync(
+        return await userService.CreateAsync(
             new CreateUserRequest
             {
                 Email = registration.Email,
@@ -210,48 +176,7 @@ public class MemberRegistrationService(
                 PreferredChoirId = preferredChoirId,
             },
             cancellationToken);
-
-        if (result.IsSuccess && skills.Count > 0)
-        {
-            await DeclareSkillsAsync(result.Value!.Id, skills, cancellationToken);
-        }
-
-        return result;
     }
-
-    /// <summary>
-    /// Declares the picked skills for the new member as pending, for the director to review like any declaration.
-    /// A second save after the account's: a failure here leaves the account, and the member can declare them again.
-    /// </summary>
-    private async Task DeclareSkillsAsync(Guid userId, List<Skill> skills, CancellationToken cancellationToken)
-    {
-        var member = await memberProfileRepository.GetByUserIdAsync(userId, cancellationToken);
-        if (member is null)
-        {
-            return;
-        }
-
-        var now = DateTime.UtcNow;
-        foreach (var skill in skills)
-        {
-            await memberSkillRepository.AddAsync(
-                new MemberSkill
-                {
-                    Id = Guid.NewGuid(), MemberId = member.Id, SkillId = skill.Id, Status = ApprovalStatus.Pending,
-                    DeclaredAt = now,
-                },
-                cancellationToken);
-        }
-
-        await memberSkillRepository.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <summary>Active skills in an active category among <paramref name="ids"/>; empty ids skip the query.</summary>
-    private async Task<List<Skill>> GetActiveSkillsAsync(List<Guid> ids, CancellationToken cancellationToken) =>
-        ids.Count == 0
-            ? []
-            : await skillRepository.ListAsync(
-                x => ids.Contains(x.Id) && x.IsActive && x.Category.IsActive, cancellationToken);
 
     public async Task<Result> DeleteAsync(
         Guid id, DeleteMemberRegistrationRequest request, CancellationToken cancellationToken)

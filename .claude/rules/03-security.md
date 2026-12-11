@@ -36,11 +36,10 @@
 
 - Tài khoản do `Admin` tạo và gán role. Người ngoài **không tự tạo được tài khoản** —
   chỉ `login`, `google`, `refresh`, `forgot-password`, `reset-password`, `GET api/system-settings/public`,
-  `GET api/choirs/public`, `GET api/lookups/skills/public` và `POST api/member-registrations` là `[AllowAnonymous]` (`reset-password`: người dùng đã quên mật khẩu, danh tính xác
+  `GET api/choirs/public` và `POST api/member-registrations` là `[AllowAnonymous]` (`reset-password`: người dùng đã quên mật khẩu, danh tính xác
   minh bằng token trong email; `system-settings/public`: trang chủ và trang đăng nhập cần tên giáo xứ và email liên hệ,
   chốt 2026-10-25; `choirs/public`: form đăng ký chọn ca đoàn muốn vào, chỉ trả tên + mô tả ca đoàn đang hoạt động,
-  policy `public-read` 30 lần / phút / IP, chốt 2026-11-18; `lookups/skills/public`: form đăng ký chọn nhiều kỹ năng, chỉ trả
-  kỹ năng đang hoạt động, cùng policy `public-read`, chốt 2026-12-11).
+  policy `public-read` 30 lần / phút / IP, chốt 2026-11-18).
 - Đăng ký gia nhập (`POST api/member-registrations`, chốt 2026-11-09) chỉ lưu một `MemberRegistration` để Admin xem;
   Admin bấm tạo tài khoản thì mới có `User`. Email đã có tài khoản trả 409 `USER_EMAIL_ALREADY_EXISTS`, không lưu đơn
   (chốt 2026-12-10, thay cho "luôn trả 204" — chấp nhận lộ email nào đã có tài khoản để người dùng biết mà đăng nhập).

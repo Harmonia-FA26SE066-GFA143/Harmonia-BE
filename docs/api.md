@@ -302,26 +302,22 @@ hiển thị email thay tên. `phone`, `saintName` (tên thánh), `gender` (`Mal
 `MemberRegistrationDto`:
 
 ```json
-{ "id": "guid", "fullName": "Nguyễn Văn A", "email": "a@b.com", "phone": "0900000000", "saintName": "Giuse", "gender": "Male", "note": "Em hát bè Alto", "preferredChoirId": "guid", "preferredChoirName": "Ca đoàn Cêcilia",
-  "skills": [{ "id": "guid", "categoryId": "guid", "name": "Alto", "description": null, "gender": "Female", "isActive": true }], "createdAt": "2026-11-09T08:00:00Z",
+{ "id": "guid", "fullName": "Nguyễn Văn A", "email": "a@b.com", "phone": "0900000000", "saintName": "Giuse", "gender": "Male", "note": "Em hát bè Alto", "preferredChoirId": "guid", "preferredChoirName": "Ca đoàn Cêcilia", "createdAt": "2026-11-09T08:00:00Z",
   "possibleDuplicates": [{ "kind": "User", "id": "guid", "fullName": "Nguyễn Văn A", "email": "old@b.com", "matchedOn": "Phone" }] }
 ```
 
 | Method | Route | Quyền | Body / Query | Thành công | Lỗi |
 |---|---|---|---|---|---|
-| POST | `/api/member-registrations` | anonymous | `{ "fullName", "email", "phone?", "saintName?", "gender", "note?", "preferredChoirId?", "skillIds?": ["guid"] }` | 204 | 400 `VALIDATION_FAILED` · 404 `CHOIR_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS`, `MEMBER_SKILL_GENDER_MISMATCH` · 429 `RATE_LIMIT_EXCEEDED` |
+| POST | `/api/member-registrations` | anonymous | `{ "fullName", "email", "phone?", "saintName?", "gender", "note?", "preferredChoirId?" }` | 204 | 400 `VALIDATION_FAILED` · 404 `CHOIR_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` · 429 `RATE_LIMIT_EXCEEDED` |
 | GET | `/api/member-registrations` | `Admin` | query `keyword`, `pageNumber`, `pageSize` | 200 `PagedList<MemberRegistrationDto>` | — |
 | POST | `/api/member-registrations/{id}/accept` | `Admin` | — | 200 `CreatedUserDto` | 404 `MEMBER_REGISTRATION_NOT_FOUND` · 409 `USER_EMAIL_ALREADY_EXISTS` |
 | DELETE | `/api/member-registrations/{id}` | `Admin` | `{ "reason" }` | 204 | 400 `VALIDATION_FAILED` · 404 `MEMBER_REGISTRATION_NOT_FOUND` |
 
 - `POST` (form trang chủ): `fullName` ≤ 100, `email` ≤ 256, `gender` bắt buộc (`Male` | `Female`), `phone` ≤ 20, `saintName` ≤ 50, `note` ≤ 500; cắt khoảng trắng, bỏ trống →
-  `null`. Email đã có tài khoản → 409 `USER_EMAIL_ALREADY_EXISTS`, không lưu gì. Email
-  đang có đăng ký chờ thì ghi đè đăng ký đó (kể cả danh sách kỹ năng). Đăng ký mới → báo mọi Admin đang hoạt động (`MemberRegistrationSubmitted`).
+  `null`. **Luôn trả 204** kể cả khi email đã có tài khoản (không lưu gì) — không tiết lộ email nào đã đăng ký. Email
+  đang có đăng ký chờ thì ghi đè đăng ký đó. Đăng ký mới → báo mọi Admin đang hoạt động (`MemberRegistrationSubmitted`).
   Tối đa 5 lần / 10 phút / IP, quá thì 429.
   `preferredChoirId` (tuỳ chọn) lấy từ `GET /api/choirs/public`; ca đoàn không có hoặc đã tắt → 404 `CHOIR_NOT_FOUND`.
-  `skillIds` (tuỳ chọn, tối đa 10, không trùng — sai → 400 `VALIDATION_FAILED`) lấy từ `GET /api/lookups/skills/public`;
-  kỹ năng không có hoặc đã tắt → 404 `SKILL_NOT_FOUND`; kỹ năng có giới tính khác `gender` → 409 `MEMBER_SKILL_GENDER_MISMATCH`.
-- `accept`: mỗi kỹ năng đã chọn (còn hoạt động) thành một `MemberSkill` `Pending` của ca viên mới, chờ ca trưởng duyệt.
 - `accept`: đơn có `preferredChoirId` mà ca đoàn còn hoạt động → tạo tài khoản kèm yêu cầu vào ca đoàn đó (như
   `POST /api/users`); ca đoàn đã tắt từ lúc gửi đơn → bỏ qua, ca viên chưa ở ca đoàn nào.
 - `GET`: chỉ có đăng ký đang chờ (xử lý xong là xoá); `keyword` khớp một phần tên hoặc email; mới nhất trước.
@@ -2548,9 +2544,7 @@ danh sách (dữ liệu cũ vẫn trỏ tới nó). Không phân trang — trả
 | `GET /api/lookups/liturgical-slots` | `{ "id", "name", "defaultOrder", "isActive" }` | `defaultOrder` (thứ tự trong lễ) |
 | `GET /api/lookups/worship-locations` | `{ "id", "name", "address", "isActive" }` | tên |
 | `GET /api/lookups/skills?categoryId=` | `{ "id", "categoryId", "name", "description", "gender", "isActive" }` | tên |
-| `GET /api/lookups/skills/public` (**anonymous**) | như `skills`, chỉ kỹ năng đang hoạt động, không lọc nhóm | tên |
 
-- `skills/public`: cho form đăng ký gia nhập ở trang chủ; policy `public-read` 30 lần / phút / IP, quá thì 429 `RATE_LIMIT_EXCEEDED`.
 - `description`, `address`, `colorHex` có thể `null`.
 - `skills`: `categoryId` tuỳ chọn; bỏ qua kỹ năng thuộc nhóm đã tắt.
 - `?includeInactive=true` trên `mass-types`, `ceremony-types`, `event-categories`, `skill-categories`,

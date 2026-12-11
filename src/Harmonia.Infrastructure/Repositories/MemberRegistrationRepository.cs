@@ -12,22 +12,13 @@ public class MemberRegistrationRepository(HarmoniaDbContext dbContext)
 {
     public Task<MemberRegistration?> GetByEmailAsync(string email, CancellationToken cancellationToken) =>
         DbContext.MemberRegistrations
-            .Include(x => x.Skills)
             .OrderBy(x => x.CreatedAt)
             .FirstOrDefaultAsync(x => x.Email == email, cancellationToken);
-
-    public Task<MemberRegistration?> GetWithSkillsAsync(Guid id, CancellationToken cancellationToken) =>
-        DbContext.MemberRegistrations
-            .Include(x => x.Skills)
-            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
 
     public async Task<PagedList<MemberRegistration>> SearchAsync(
         string? keyword, SearchMemberRegistrationsRequest filter, CancellationToken cancellationToken)
     {
-        var query = DbContext.MemberRegistrations.AsNoTracking().Include(x => x.PreferredChoir)
-            .Include(x => x.Skills).ThenInclude(x => x.Skill)
-            .AsSplitQuery()
-            .AsQueryable();
+        var query = DbContext.MemberRegistrations.AsNoTracking().Include(x => x.PreferredChoir).AsQueryable();
 
         if (keyword is not null)
         {
