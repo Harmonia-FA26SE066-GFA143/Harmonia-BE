@@ -67,6 +67,20 @@ public class PracticeAssignmentRepository(HarmoniaDbContext dbContext)
         if (filter.SongId is { } songId)
             query = query.Where(x => x.SongId == songId);
 
+        if (filter.ChoirId is { } choirId)
+            query = query.Where(x => x.ChoirId == choirId);
+
+        if (filter.SkillId is { } skillId)
+            query = query.Where(x => x.Targets.Any(t => t.SkillId == skillId));
+
+        if (!string.IsNullOrWhiteSpace(filter.Keyword))
+        {
+            var keyword = filter.Keyword.Trim();
+            query = query.Where(x => EF.Functions.Collate(x.Title, HarmoniaDbContext.SearchCollation).Contains(keyword)
+                || x.Targets.Any(t => t.MemberId != null
+                    && EF.Functions.Collate(t.Member!.User.FullName, HarmoniaDbContext.SearchCollation).Contains(keyword)));
+        }
+
         var totalCount = await query.CountAsync(cancellationToken);
 
         var items = await query

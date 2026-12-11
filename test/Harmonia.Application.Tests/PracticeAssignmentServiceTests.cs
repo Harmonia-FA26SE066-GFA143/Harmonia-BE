@@ -84,6 +84,17 @@ public class PracticeAssignmentServiceTests
     }
 
     [Fact]
+    public async Task Search_ByChoirTheDirectorDoesNotLead_ReturnsChoirNotFound_Async()
+    {
+        _scope.GetDirectedChoirIdsAsync(_ct).Returns([Guid.NewGuid()]);
+
+        var result = await _sut.SearchAsync(new SearchPracticeAssignmentsRequest { ChoirId = Guid.NewGuid() }, _ct);
+
+        Assert.Equal(ErrorCodes.ChoirNotFound, result.Code);
+        await _assignments.DidNotReceiveWithAnyArgs().SearchAsync(default!, default, default);
+    }
+
+    [Fact]
     public async Task Create_AllScope_SavesWithoutTargetsAndNotifiesActiveMembers_Async()
     {
         var result = await _sut.CreateAsync(Request(AssignmentScope.All), _ct);

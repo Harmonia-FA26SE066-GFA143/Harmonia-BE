@@ -815,10 +815,28 @@ public sealed class RepositoryTests : IDisposable
     }
 
     private async Task<PagedList<MemberProfile>> SearchMembersAsync(
-        SearchMemberProfilesRequest filter, CancellationToken cancellationToken = default)
+        SearchMemberProfilesRequest filter, CancellationToken cancellationToken = default,
+        IReadOnlyCollection<Guid>? directedChoirIds = null)
     {
         await using var context = _db.NewContext();
-        return await new MemberProfileRepository(context).SearchAsync(null, filter, cancellationToken);
+        return await new MemberProfileRepository(context).SearchAsync(null, filter, directedChoirIds, cancellationToken);
+    }
+
+    [Fact]
+    public async Task MemberProfile_Search_DirectedChoirs_KeepsOwnChoirAndNoChoir_ChoirIdNarrows_Async()
+    {
+        var seed = await SeedDirectorScopeAsync(_ct);
+        Guid mineId;
+        await using (var context = _db.NewContext())
+            mineId = (await context.Choirs.SingleAsync(c => c.DirectorId == seed.MeId, _ct)).Id;
+
+        var scoped = await SearchMembersAsync(new SearchMemberProfilesRequest(), _ct, [mineId]);
+        var byChoir = await SearchMembersAsync(new SearchMemberProfilesRequest { ChoirId = mineId }, _ct);
+
+        Assert.Equal(
+            new[] { seed.InMine, seed.MovedToMine, seed.NoChoir, seed.LeftMine }.Order(),
+            scoped.Items.Select(x => x.Id).Order());
+        Assert.Equal(new[] { seed.InMine, seed.MovedToMine }.Order(), byChoir.Items.Select(x => x.Id).Order());
     }
 
     private async Task<PagedList<MemberProfile>> GetLearnersAsync(Guid materialId, Guid? targetSkillId,
@@ -1417,6 +1435,61 @@ public sealed class RepositoryTests : IDisposable
             .GetForMemberAsync(seed.MemberId, new SearchMyPracticeAssignmentsRequest { IsOpen = isOpen }, _ct);
 
         Assert.Equal(expected, page.TotalCount);
+    }
+
+    [Fact]
+    public async Task PracticeSearch_FiltersByChoirSkillAndMemberName_Async()
+    {
+        var tenor = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Tenor" };
+        var choirA = new Choir { Id = Guid.NewGuid(), Name = "Choir A" };
+        var choirB = new Choir { Id = Guid.NewGuid(), Name = "Choir B" };
+        var anna = new MemberProfile
+        {
+            Id = Guid.NewGuid(), Status = MemberStatus.Active,
+            UserId = (await _db.AddUserAsync("anna@test.com", cancellationToken: _ct, fullName: "Anna Nguyen")).Id,
+        };
+        var bao = new MemberProfile
+        {
+            Id = Guid.NewGuid(), Status = MemberStatus.Active,
+            UserId = (await _db.AddUserAsync("bao@test.com", cancellationToken: _ct, fullName: "Bao Tran")).Id,
+        };
+        var bySkill = new PracticeAssignment
+        {
+            Id = Guid.NewGuid(), Title = "Kinh Hoa Binh", Scope = AssignmentScope.SkillGroup, ChoirId = choirA.Id,
+            DueDate = DateTime.UtcNow.AddDays(3),
+            Targets = [new() { Id = Guid.NewGuid(), TargetType = TargetType.Skill, SkillId = tenor.Id }],
+            Submissions = [new() { Id = Guid.NewGuid(), MemberId = bao.Id, AttemptNo = 1, AudioPublicId = "b" }],
+        };
+        var byName = new PracticeAssignment
+        {
+            Id = Guid.NewGuid(), Title = "Alleluia", Scope = AssignmentScope.Individual, ChoirId = choirB.Id,
+            DueDate = DateTime.UtcNow.AddDays(3),
+            Targets = [new() { Id = Guid.NewGuid(), TargetType = TargetType.Member, MemberId = anna.Id }],
+            Submissions = [new() { Id = Guid.NewGuid(), MemberId = anna.Id, AttemptNo = 1, AudioPublicId = "a" }],
+        };
+        await using (var seed = _db.NewContext())
+        {
+            seed.AddRange(tenor, choirA, choirB, anna, bao, bySkill, byName);
+            await seed.SaveChangesAsync(_ct);
+        }
+        await using var context = _db.NewContext();
+        var assignments = new PracticeAssignmentRepository(context);
+        var submissions = new PracticeSubmissionRepository(context);
+
+        async Task<Guid> AssignmentAsync(SearchPracticeAssignmentsRequest filter) =>
+            Assert.Single((await assignments.SearchAsync(filter, null, _ct)).Items).Id;
+        async Task<Guid> SubmitterAsync(Guid? assignmentId, SearchPracticeSubmissionsRequest filter) =>
+            Assert.Single((await submissions.SearchAsync(assignmentId, filter, null, _ct)).Items).MemberId;
+
+        Assert.Equal(bySkill.Id, await AssignmentAsync(new() { ChoirId = choirA.Id }));
+        Assert.Equal(bySkill.Id, await AssignmentAsync(new() { SkillId = tenor.Id }));
+        Assert.Equal(bySkill.Id, await AssignmentAsync(new() { Keyword = "Hoa Binh" }));
+        Assert.Equal(byName.Id, await AssignmentAsync(new() { Keyword = "Anna" }));
+        Assert.Equal(anna.Id, await SubmitterAsync(null, new() { ChoirId = choirB.Id }));
+        Assert.Equal(bao.Id, await SubmitterAsync(null, new() { SkillId = tenor.Id }));
+        Assert.Equal(bao.Id, await SubmitterAsync(null, new() { Keyword = "Bao" }));
+        // Within one assignment the choir filter is ignored.
+        Assert.Equal(bao.Id, await SubmitterAsync(bySkill.Id, new() { ChoirId = choirB.Id }));
     }
 
     [Fact]

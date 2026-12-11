@@ -2128,7 +2128,7 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 
 | Method | Path | Body | Thành công | Lỗi |
 |---|---|---|---|---|
-| GET | `/api/practice-assignments?eventId=&songId=&pageNumber=&pageSize=` | — | 200 `PagedList<PracticeAssignmentDto>` | — |
+| GET | `/api/practice-assignments?eventId=&songId=&choirId=&skillId=&keyword=&pageNumber=&pageSize=` | — | 200 `PagedList<PracticeAssignmentDto>` | 404 `CHOIR_NOT_FOUND` (`choirId` không phải ca đoàn mình phụ trách) |
 | PUT | `/api/practice-assignments/{id}` — chỉ sửa tiêu đề, hướng dẫn, hạn nộp; người nhận và tài liệu giữ nguyên; sửa được cả khi đã có bài nộp | `{ "title", "instruction?", "dueDate" }` | 200 `PracticeAssignmentDto` | 400 `PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_DUE_DATE_AFTER_EVENT` (cả hai chỉ kiểm khi đổi `dueDate`; bài quá hạn vẫn sửa được tiêu đề) · 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` (cả bài của ca đoàn khác) |
 | DELETE | `/api/practice-assignments/{id}` — huỷ bài khi chưa ai nộp; không gửi thông báo (thông báo cũ mở ra 404) | — | 204 | 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` · 409 `PRACTICE_ASSIGNMENT_HAS_SUBMISSIONS` |
 | POST | `/api/practice-assignments` | `{ "choirId", "title", "instruction?", "scope", "dueDate", "eventId?", "songId?", "materialIds?", "materialId?", "skillIds?", "memberIds?" }` | 200 `PracticeAssignmentDto` | 400 `VALIDATION_FAILED` (`PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_TARGET_REQUIRED`), `PRACTICE_DUE_DATE_AFTER_EVENT` (có `eventId` mà hạn nộp sau giờ bắt đầu lễ) · 404 `LITURGICAL_EVENT_NOT_FOUND`, `SONG_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `SKILL_NOT_FOUND`, `MEMBER_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `SONG_INACTIVE`, `SKILL_INACTIVE` · 422 `PRACTICE_ASSIGNMENT_NO_RECIPIENTS` |
@@ -2310,8 +2310,13 @@ luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản 
 
 | Method | Path | Thành công | Lỗi |
 |---|---|---|---|
-| GET | `/api/practice-assignments/{id}/submissions?status=&allAttempts=&pageNumber=&pageSize=` | 200 `PagedList<PracticeSubmissionDetailDto>` | 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` |
-| GET | `/api/practice-submissions?status=&allAttempts=&pageNumber=&pageSize=` | 200 `PagedList<PracticeSubmissionDetailDto>` | — |
+| GET | `/api/practice-assignments/{id}/submissions?status=&allAttempts=&keyword=&pageNumber=&pageSize=` | 200 `PagedList<PracticeSubmissionDetailDto>` | 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` |
+| GET | `/api/practice-submissions?status=&allAttempts=&choirId=&skillId=&keyword=&pageNumber=&pageSize=` | 200 `PagedList<PracticeSubmissionDetailDto>` | 404 `CHOIR_NOT_FOUND` (`choirId` không phải ca đoàn mình phụ trách) |
+
+Lọc bài tập / bản nộp: `choirId` giữ bài giao cho ca đoàn đó; `skillId` giữ bài giao theo kỹ năng đó (kỹ năng của bài, không phải
+của người nộp); `keyword` (≤ 100 ký tự, không phân biệt hoa thường / dấu) khớp tên ca viên nộp — ở danh sách bài tập thì khớp
+tiêu đề hoặc tên ca viên được giao đích danh. Mọi bộ lọc vẫn nằm trong phạm vi ca đoàn ca trưởng phụ trách (và bài chưa gắn ca
+đoàn). `.../{id}/submissions` bỏ qua `choirId`, `skillId`.
 | GET | `/api/practice-submissions/{id}` | 200 `PracticeSubmissionDetailDto` | 404 `PRACTICE_SUBMISSION_NOT_FOUND` |
 | POST | `/api/practice-submissions/{id}/score` | 200 `PracticeAudioScoreResponse` — điểm tự động tham khảo cho ca trưởng, **không lưu** (cùng cách chấm với `POST /api/practice-assignments/mine/{id}/score`) | 404 `PRACTICE_SUBMISSION_NOT_FOUND` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_SUPPORTED` · 502 `EXTERNAL_STORAGE_FAILED` |
 

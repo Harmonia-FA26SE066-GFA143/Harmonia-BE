@@ -59,6 +59,9 @@ public class PracticeSubmissionService(
         SearchPracticeSubmissionsRequest request, CancellationToken cancellationToken)
     {
         var choirIds = await choirScope.GetDirectedChoirIdsAsync(cancellationToken);
+        if (request.ChoirId is { } choirId && choirIds is not null && !choirIds.Contains(choirId))
+            return Result<PagedList<PracticeSubmissionDetailDto>>.Failure(ErrorCodes.ChoirNotFound);
+
         var page = await practiceSubmissionRepository.SearchAsync(null, request, choirIds, cancellationToken);
         return Result<PagedList<PracticeSubmissionDetailDto>>.Success(ToDtoPage(page));
     }

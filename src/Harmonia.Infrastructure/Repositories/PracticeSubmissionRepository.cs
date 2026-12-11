@@ -44,6 +44,20 @@ public class PracticeSubmissionRepository(HarmoniaDbContext dbContext)
 
         if (assignmentId is { } id) query = query.Where(x => x.PracticeAssignmentId == id);
 
+        // One assignment has one choir, so the choir and skill filters only narrow the queue across assignments.
+        if (assignmentId is null && filter.ChoirId is { } choirId)
+            query = query.Where(x => x.PracticeAssignment.ChoirId == choirId);
+
+        if (assignmentId is null && filter.SkillId is { } skillId)
+            query = query.Where(x => x.PracticeAssignment.Targets.Any(t => t.SkillId == skillId));
+
+        if (!string.IsNullOrWhiteSpace(filter.Keyword))
+        {
+            var keyword = filter.Keyword.Trim();
+            query = query.Where(x =>
+                EF.Functions.Collate(x.Member.User.FullName, HarmoniaDbContext.SearchCollation).Contains(keyword));
+        }
+
         if (choirIds is not null)
             query = query.Where(x => x.PracticeAssignment.ChoirId == null
                 || choirIds.Contains(x.PracticeAssignment.ChoirId.Value));

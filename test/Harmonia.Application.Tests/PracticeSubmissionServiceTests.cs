@@ -96,6 +96,17 @@ public class PracticeSubmissionServiceTests
     }
 
     [Fact]
+    public async Task Search_ByChoirTheDirectorDoesNotLead_ReturnsChoirNotFound_Async()
+    {
+        _scope.GetDirectedChoirIdsAsync(_ct).Returns([Guid.NewGuid()]);
+
+        var result = await _sut.SearchAsync(new SearchPracticeSubmissionsRequest { ChoirId = Guid.NewGuid() }, _ct);
+
+        Assert.Equal(ErrorCodes.ChoirNotFound, result.Code);
+        await _submissions.DidNotReceiveWithAnyArgs().SearchAsync(default, default!, default, default);
+    }
+
+    [Fact]
     public async Task Search_SearchesEveryAssignment_Async()
     {
         var request = new SearchPracticeSubmissionsRequest { Status = SubmissionStatus.Submitted };

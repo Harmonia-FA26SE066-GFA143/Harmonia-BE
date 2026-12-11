@@ -35,6 +35,9 @@ public class PracticeAssignmentService(
         SearchPracticeAssignmentsRequest request, CancellationToken cancellationToken)
     {
         var choirIds = await choirScope.GetDirectedChoirIdsAsync(cancellationToken);
+        if (request.ChoirId is { } choirId && choirIds is not null && !choirIds.Contains(choirId))
+            return Result<PagedList<PracticeAssignmentDto>>.Failure(ErrorCodes.ChoirNotFound);
+
         var page = await practiceAssignmentRepository.SearchAsync(request, choirIds, cancellationToken);
 
         return Result<PagedList<PracticeAssignmentDto>>.Success(new PagedList<PracticeAssignmentDto>(

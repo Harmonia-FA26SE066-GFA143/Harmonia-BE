@@ -54,6 +54,15 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- Lọc luyện tập cho ca trưởng, thêm query tuỳ chọn:
+  - `GET api/practice-assignments` (bài tập đã giao): `choirId`, `skillId` (bài giao theo kỹ năng), `keyword` (tiêu đề hoặc
+    tên ca viên được giao đích danh).
+  - `GET api/practice-submissions` (cần chấm): `choirId`, `skillId` (kỹ năng của bài được giao), `keyword` (tên ca viên nộp).
+  - `GET api/practice-assignments/{id}/submissions`: `keyword` (tên ca viên nộp).
+  
+  Kết quả vẫn chỉ trong ca đoàn ca trưởng phụ trách (và bài chưa gắn ca đoàn). `choirId` không phải ca đoàn mình → 404
+  `CHOIR_NOT_FOUND` (mã đã có). `keyword` dài quá 100 ký tự → 400 `VALIDATION_FAILED`.
+
 - `POST api/song-lists` và `PUT api/song-lists/{id}/items`: lưu danh sách bài giờ **tự thêm yêu cầu nhân sự cả buổi lễ** cho
   nhạc cụ bắt buộc của các bài (số lớn nhất giữa các bài), chỉ nhạc cụ sự kiện chưa khai — số ca trưởng đã đặt giữ nguyên.
   Ô trống hiện sẵn trong `shortages` của `GET api/service-rosters`; ca trưởng chỉ chọn người. Request / response không đổi,

@@ -8,5 +8,8 @@ public class SearchPracticeSubmissionsRequestValidator : AbstractValidator<Searc
     public SearchPracticeSubmissionsRequestValidator()
     {
         RuleFor(x => x.Status).IsInEnum();
+        RuleFor(x => x.ChoirId).NotEqual(Guid.Empty);
+        RuleFor(x => x.SkillId).NotEqual(Guid.Empty);
+        RuleFor(x => x.Keyword).MaximumLength(100);
     }
 }

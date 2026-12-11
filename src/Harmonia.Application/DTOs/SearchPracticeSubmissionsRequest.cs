@@ -10,4 +10,13 @@ public class SearchPracticeSubmissionsRequest : PagingRequest
 
     /// <summary>False (default): only each member's newest attempt. True: every attempt.</summary>
     public bool AllAttempts { get; set; }
+
+    /// <summary>Keeps only submissions to assignments given to this choir; a director may pick only a choir they lead.</summary>
+    public Guid? ChoirId { get; set; }
+
+    /// <summary>Keeps only submissions to assignments given to this skill group.</summary>
+    public Guid? SkillId { get; set; }
+
+    /// <summary>Part of the submitting member's name.</summary>
+    public string? Keyword { get; set; }
 }
