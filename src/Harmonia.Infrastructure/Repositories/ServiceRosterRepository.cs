@@ -1,3 +1,4 @@
+using Harmonia.Application.Common.Models;
 using Harmonia.Application.Interfaces.IRepositories;
 using Harmonia.Domain.Entities;
 using Harmonia.Domain.Enums;
@@ -35,16 +36,22 @@ public class ServiceRosterRepository(HarmoniaDbContext dbContext)
                 && x.Member.EventParticipations.Any(p => p.EventId == eventId && p.Status == ParticipationStatus.Confirmed))
             .ToListAsync(cancellationToken);
 
-    public Task<Dictionary<Guid, int>> CountRecentServicesAsync(
-        IReadOnlyCollection<Guid> memberIds, DateOnly from, DateOnly to, CancellationToken cancellationToken) =>
+    public Task<List<RecentSkillService>> GetRecentSkillServicesAsync(
+        IReadOnlyCollection<Guid> memberIds, IReadOnlyCollection<Guid> skillIds, DateOnly from, DateOnly to,
+        CancellationToken cancellationToken) =>
         DbContext.RosterAssignments
             .Where(x => memberIds.Contains(x.MemberId)
+                && skillIds.Contains(x.SkillId)
                 && x.Status == RosterAssignmentStatus.Active
                 && x.Roster.LiturgicalEvent.EventDate >= from
                 && x.Roster.LiturgicalEvent.EventDate < to)
-            .GroupBy(x => x.MemberId)
-            .Select(g => new { MemberId = g.Key, Count = g.Select(x => x.RosterId).Distinct().Count() })
-            .ToDictionaryAsync(x => x.MemberId, x => x.Count, cancellationToken);
+            .GroupBy(x => new { x.MemberId, x.SkillId })
+            .Select(g => new RecentSkillService(
+                g.Key.MemberId,
+                g.Key.SkillId,
+                g.Select(x => x.RosterId).Distinct().Count(),
+                g.Max(x => x.Roster.LiturgicalEvent.EventDate)))
+            .ToListAsync(cancellationToken);
 
     public Task<List<Guid>> GetMembersServingNearAsync(
         IReadOnlyCollection<Guid> memberIds, Guid excludeEventId, DateOnly date, TimeOnly from, TimeOnly to,

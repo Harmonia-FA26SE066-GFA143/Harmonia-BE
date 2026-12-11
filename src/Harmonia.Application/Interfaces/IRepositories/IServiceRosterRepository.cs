@@ -1,3 +1,4 @@
+using Harmonia.Application.Common.Models;
 using Harmonia.Domain.Entities;
 using Harmonia.Domain.Enums;
 
@@ -25,11 +26,12 @@ public interface IServiceRosterRepository : IGenericRepository<ServiceRoster>
         Guid eventId, IReadOnlyCollection<Guid> skillIds, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Number of distinct events each member is on a roster for, dated from <paramref name="from"/>
-    /// up to but excluding <paramref name="to"/>. Members with none are absent from the result.
+    /// Per member and skill, the distinct events with an Active line of that skill dated from <paramref name="from"/>
+    /// up to but excluding <paramref name="to"/>, and the latest of their dates. Pairs with none are absent from the result.
     /// </summary>
-    Task<Dictionary<Guid, int>> CountRecentServicesAsync(
-        IReadOnlyCollection<Guid> memberIds, DateOnly from, DateOnly to, CancellationToken cancellationToken);
+    Task<List<RecentSkillService>> GetRecentSkillServicesAsync(
+        IReadOnlyCollection<Guid> memberIds, IReadOnlyCollection<Guid> skillIds, DateOnly from, DateOnly to,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Members among <paramref name="memberIds"/> holding an Active line on the roster of another non-cancelled event

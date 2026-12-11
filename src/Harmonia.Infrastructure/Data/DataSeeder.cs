@@ -33,6 +33,7 @@ public class DataSeeder(
         await DeactivateRetainedMemberProfilesAsync(cancellationToken);
         await SeedSystemSettingsAsync(cancellationToken);
         await SeedMissingAssignmentMaterialsAsync(cancellationToken);
+        await SeedMissingWholeServiceInstrumentsAsync(cancellationToken);
         await SeedLiturgicalNameTranslationsAsync(cancellationToken);
         await SeedSongCatalogsAsync(cancellationToken);
         await SeedCalendarSeasonsAsync(cancellationToken);
@@ -187,6 +188,62 @@ public class DataSeeder(
         }));
         await dbContext.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Seeded {Count} practice assignment materials from the single material column.", assignments.Count);
+    }
+
+    /// <summary>
+    /// Instruments are staffed for the whole service only, and saving a song list now adds them as event requirements.
+    /// Upcoming events whose latest song list was saved before that get them now: per instrument the largest count of the
+    /// song rows the director set (now ignored by the roster) and the songs' mandatory library instruments. Skills the
+    /// event already staffs keep the director's count.
+    /// </summary>
+    private async Task SeedMissingWholeServiceInstrumentsAsync(CancellationToken cancellationToken)
+    {
+        var today = VietnamTime.Today;
+        var items = dbContext.SongListItems.Where(x =>
+            x.SongList.LiturgicalEvent.EventDate >= today
+            && x.SongList.LiturgicalEvent.Status != EventStatus.Cancelled
+            && !dbContext.SongLists.Any(l => l.EventId == x.SongList.EventId && l.Version > x.SongList.Version));
+
+        var fromSongRows = await items
+            .SelectMany(x => x.PersonnelRequirements)
+            .Where(r => r.Skill.CategoryId == SkillCategoryIds.Instrument && r.Skill.IsActive)
+            .Select(r => new { r.SongListItem.SongList.EventId, r.SkillId, r.RequiredCount })
+            .ToListAsync(cancellationToken);
+        var fromLibrary = await items
+            .Join(dbContext.SongInstrumentRequirements, x => x.SongId, r => r.SongId,
+                (x, r) => new { x.SongList.EventId, r.SkillId, r.RequiredCount, r.IsMandatory, r.Skill })
+            .Where(x => x.IsMandatory && x.Skill.CategoryId == SkillCategoryIds.Instrument && x.Skill.IsActive)
+            .Select(x => new { x.EventId, x.SkillId, x.RequiredCount })
+            .ToListAsync(cancellationToken);
+
+        var eventIds = fromSongRows.Concat(fromLibrary).Select(x => x.EventId).Distinct().ToList();
+        if (eventIds.Count == 0)
+        {
+            return;
+        }
+
+        var existing = (await dbContext.EventPersonnelRequirements
+                .Where(x => eventIds.Contains(x.EventId))
+                .Select(x => new { x.EventId, x.SkillId })
+                .ToListAsync(cancellationToken))
+            .Select(x => (x.EventId, x.SkillId))
+            .ToHashSet();
+        var missing = fromSongRows.Concat(fromLibrary)
+            .GroupBy(x => (x.EventId, x.SkillId))
+            .Where(g => !existing.Contains(g.Key))
+            .Select(g => new EventPersonnelRequirement
+            {
+                Id = Guid.NewGuid(), EventId = g.Key.EventId, SkillId = g.Key.SkillId, RequiredCount = g.Max(x => x.RequiredCount),
+            })
+            .ToList();
+        if (missing.Count == 0)
+        {
+            return;
+        }
+
+        dbContext.EventPersonnelRequirements.AddRange(missing);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        logger.LogInformation("Seeded {Count} whole-service instrument requirements for upcoming events.", missing.Count);
     }
 
     /// <summary>Adds the settings of SystemSettingKeys the database lacks. Existing rows keep the Admin's values.</summary>

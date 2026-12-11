@@ -18,7 +18,8 @@ public class RosterService(
     IRehearsalRepository rehearsalRepository,
     IMapper mapper) : IRosterService
 {
-    private sealed record Candidate(Guid MemberId, int RecentServiceCount);
+    /// <summary>LastServed and RecentServiceCount are for the slot's skill only, inside the recent-service window.</summary>
+    private sealed record Candidate(Guid MemberId, DateOnly? LastServed, int RecentServiceCount);
 
     /// <summary>One requirement of the event: Item is null for a whole-service one (organist, conductor...).</summary>
     private sealed record Need(SongListItem? Item, Guid SkillId, Skill Skill, int RequiredCount);
@@ -764,9 +765,11 @@ public class RosterService(
         var recentServiceDays = await systemSettingService.GetIntAsync(
             SystemSettingKeys.RosterRecentServiceDays, cancellationToken);
         var recent = memberIds.Count == 0
-            ? new Dictionary<Guid, int>()
-            : await rosterRepository.CountRecentServicesAsync(
-                memberIds, liturgicalEvent.EventDate.AddDays(-recentServiceDays), liturgicalEvent.EventDate, cancellationToken);
+            ? new Dictionary<(Guid, Guid), RecentSkillService>()
+            : (await rosterRepository.GetRecentSkillServicesAsync(
+                    memberIds, skillIds, liturgicalEvent.EventDate.AddDays(-recentServiceDays), liturgicalEvent.EventDate,
+                    cancellationToken))
+                .ToDictionary(x => (x.MemberId, x.SkillId));
 
         var kept = roster?.Assignments
             .Where(x => x.Source == AssignmentSource.Manual || x.Status == RosterAssignmentStatus.Replaced)
@@ -789,10 +792,14 @@ public class RosterService(
                 : wholeServiceHolders.Where(a => a.SkillId == x.SkillId);
             var excludedMemberIds = inSlot.Select(a => a.MemberId).Concat(otherTier.Select(a => a.MemberId)).ToHashSet();
 
+            // Rotation: whoever has gone longest without serving this skill comes first; never inside the window ranks first.
             var candidates = candidateSkills
                 .Where(c => c.SkillId == x.SkillId && !excludedMemberIds.Contains(c.MemberId))
-                .Select(c => new Candidate(c.MemberId, recent.GetValueOrDefault(c.MemberId)))
-                .OrderBy(c => c.RecentServiceCount)
+                .Select(c => recent.TryGetValue((c.MemberId, c.SkillId), out var served)
+                    ? new Candidate(c.MemberId, served.LastEventDate, served.EventCount)
+                    : new Candidate(c.MemberId, null, 0))
+                .OrderBy(c => c.LastServed ?? DateOnly.MinValue)
+                .ThenBy(c => c.RecentServiceCount)
                 .ThenBy(c => c.MemberId)
                 .ToList();
 

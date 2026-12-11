@@ -66,9 +66,17 @@ public class RosterServiceTests
             new MemberSkill { MemberId = _chi, SkillId = _soprano.Id },
             new MemberSkill { MemberId = _an, SkillId = _guitar.Id },
         ]);
-        // Binh served least, then Chi, then An, so the rules rank the sopranos Binh, Chi, An.
-        _repository.CountRecentServicesAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), _ct)
-            .Returns(new Dictionary<Guid, int> { [_an] = 5, [_chi] = 3, [_binh] = 1 });
+        // Binh sang soprano longest ago, then Chi, then An, so the rotation ranks the sopranos Binh, Chi, An.
+        var today = VietnamTime.Today;
+        _repository.GetRecentSkillServicesAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), _ct)
+            .Returns(
+            [
+                new RecentSkillService(_an, _soprano.Id, 5, today.AddDays(-7)),
+                new RecentSkillService(_chi, _soprano.Id, 3, today.AddDays(-14)),
+                new RecentSkillService(_binh, _soprano.Id, 1, today.AddDays(-30)),
+                new RecentSkillService(_an, _guitar.Id, 2, today.AddDays(-7)),
+            ]);
         _repository.GetAssignmentsAsync(Arg.Any<Guid>(), _ct).Returns([]);
         _repository.GetMembersServingNearAsync(default!, default, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs(new List<Guid>());
@@ -133,8 +141,58 @@ public class RosterServiceTests
 
         await SuggestAsync();
 
-        await _repository.Received(1).CountRecentServicesAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), _event.EventDate.AddDays(-30), _event.EventDate, _ct);
+        await _repository.Received(1).GetRecentSkillServicesAsync(
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<Guid>>(),
+            _event.EventDate.AddDays(-30), _event.EventDate, _ct);
+    }
+
+    [Fact]
+    public async Task Suggest_RotatesByLastServiceOfTheSkill_NotByCount_Async()
+    {
+        var roster = ExistingRoster();
+        _entrance.PersonnelRequirements.Single(x => x.SkillId == _soprano.Id).RequiredCount = 1;
+        var today = VietnamTime.Today;
+        _repository.GetRecentSkillServicesAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), _ct)
+            .Returns(
+            [
+                // Binh served fewer times but just last week; Chi served more but longer ago; An only played guitar.
+                new RecentSkillService(_binh, _soprano.Id, 1, today.AddDays(-7)),
+                new RecentSkillService(_chi, _soprano.Id, 4, today.AddDays(-40)),
+                new RecentSkillService(_an, _guitar.Id, 6, today.AddDays(-1)),
+            ]);
+        _repository.GetCandidateSkillsAsync(_event.Id, Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns(
+        [
+            new MemberSkill { MemberId = _binh, SkillId = _soprano.Id },
+            new MemberSkill { MemberId = _chi, SkillId = _soprano.Id },
+            new MemberSkill { MemberId = _an, SkillId = _soprano.Id },
+            new MemberSkill { MemberId = _an, SkillId = _guitar.Id },
+        ]);
+
+        await SuggestAsync();
+
+        // An never sang soprano in the window, so the guitar history does not hold them back.
+        Assert.Equal(_an, Assert.Single(roster.Assignments, x => x.SkillId == _soprano.Id).MemberId);
+    }
+
+    [Fact]
+    public async Task Suggest_EveryoneServedTheSkill_PicksTheLongestWaiting_Async()
+    {
+        var roster = ExistingRoster();
+        _entrance.PersonnelRequirements.Single(x => x.SkillId == _soprano.Id).RequiredCount = 1;
+        var today = VietnamTime.Today;
+        _repository.GetRecentSkillServicesAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), _ct)
+            .Returns(
+            [
+                new RecentSkillService(_an, _soprano.Id, 1, today.AddDays(-7)),
+                new RecentSkillService(_binh, _soprano.Id, 1, today.AddDays(-7)),
+                new RecentSkillService(_chi, _soprano.Id, 4, today.AddDays(-40)),
+            ]);
+
+        await SuggestAsync();
+
+        Assert.Equal(_chi, Assert.Single(roster.Assignments, x => x.SkillId == _soprano.Id).MemberId);
     }
 
     [Fact]

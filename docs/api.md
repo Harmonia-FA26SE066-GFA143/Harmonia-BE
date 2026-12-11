@@ -2041,9 +2041,11 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 - Ca viên đang có dòng `Active` ở lễ khác (chưa huỷ) cùng ngày, bắt đầu cách nhau ít hơn `Roster.EventOverlapMinutes`
   phút, bị bỏ khỏi ứng viên; thêm / thay tay người đó trả 409 `ROSTER_MEMBER_TIME_CONFLICT`. Chỉ so lễ cùng ngày; khi chốt
   không kiểm lại.
-- Server chọn theo luật, không dùng AI: ưu tiên người ít phục vụ trong `Roster.RecentServiceDays` ngày gần nhất (mặc định 60).
+- Server chọn theo luật **xoay vòng theo từng skill**, không dùng AI: người **lâu chưa phục vụ skill đó nhất** đứng trước —
+  chưa phục vụ skill đó lần nào trong `Roster.RecentServiceDays` ngày gần nhất (mặc định 60) thì đứng đầu; cùng ngày thì
+  người ít lần hơn trước. Phục vụ skill khác (vd. organ) không làm lùi lượt hát solo.
 - Một ca viên có thể phục vụ nhiều bài, và nhiều skill trong cùng một bài. Luật chọn **rải đều**: ưu tiên người
-  đang giữ ít dòng nhất trong lần gợi ý này, cùng số dòng thì theo số lần phục vụ gần đây. Yêu cầu cả buổi lễ
+  đang giữ ít dòng nhất trong lần gợi ý này, cùng số dòng thì theo thứ tự xoay vòng ở trên. Yêu cầu cả buổi lễ
   được xếp trước, nên organist ít khi bị giao thêm solo.
 - Gọi lại được nhiều lần cho tới khi chốt: dòng `source = Suggested` cũ bị thay; dòng `Manual` (ca trưởng sửa
   tay) **được giữ** và tính là đã có người, nên chỉ gợi ý thêm cho phần còn thiếu.

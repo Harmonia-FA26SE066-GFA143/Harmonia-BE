@@ -2058,18 +2058,19 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task CountRecentServices_CountsDistinctEventsInsideTheWindow_Async()
+    public async Task GetRecentSkillServices_GroupsByMemberAndSkillInsideTheWindow_Async()
     {
         var seed = await SeedRosterAsync();
         var today = VietnamTime.Today;
         await using var context = _db.NewContext();
 
-        var counts = await new ServiceRosterRepository(context).CountRecentServicesAsync(
-            [seed.ConfirmedId, seed.DeclinedId], today.AddDays(-60), today, _ct);
+        var services = await new ServiceRosterRepository(context).GetRecentSkillServicesAsync(
+            [seed.ConfirmedId, seed.DeclinedId], [seed.SopranoId], today.AddDays(-60), today, _ct);
 
-        // Two assignments at the 10-day-old event count once; the 90-day-old event is outside the window.
-        Assert.Equal(1, Assert.Single(counts, x => x.Key == seed.ConfirmedId).Value);
-        Assert.DoesNotContain(seed.DeclinedId, counts.Keys);
+        // The 10-day-old event counts once for soprano; its alto line is another skill and the 90-day-old event is outside.
+        var soprano = Assert.Single(services);
+        Assert.Equal((seed.ConfirmedId, seed.SopranoId, 1, today.AddDays(-10)),
+            (soprano.MemberId, soprano.SkillId, soprano.EventCount, soprano.LastEventDate));
     }
 
     [Fact]

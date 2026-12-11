@@ -196,6 +196,58 @@ public sealed class DataSeederTests : IDisposable
     }
 
     [Fact]
+    public async Task SeedAsync_UpcomingEventLatestSongList_GetsMissingWholeServiceInstruments_Async()
+    {
+        await SeedAsync(_ct);
+
+        Skill Instrument(string name) => new() { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Instrument, Name = name };
+        var organ = Instrument("Organ");
+        var guitar = Instrument("Guitar");
+        var piano = Instrument("Piano");
+        var location = new WorshipLocation { Id = Guid.NewGuid(), Name = "Church" };
+        var slot = new LiturgicalSlot { Id = Guid.NewGuid(), Name = "Slot" };
+        var song = new Song { Id = Guid.NewGuid(), Title = "Song" };
+        LiturgicalEvent Event(int days) => new() { Id = Guid.NewGuid(), EventDate = VietnamTime.Today.AddDays(days), LocationId = location.Id };
+        var upcoming = Event(7);
+        var past = Event(-7);
+        await using (var seedContext = _db.NewContext())
+        {
+            var proposerId = await seedContext.Users.Select(x => x.Id).SingleAsync(_ct);
+            SongListItem List(LiturgicalEvent liturgicalEvent, int version, Skill skill, int count)
+            {
+                var list = new SongList { Id = Guid.NewGuid(), EventId = liturgicalEvent.Id, Version = version, ProposedBy = proposerId };
+                var item = new SongListItem { Id = Guid.NewGuid(), SongListId = list.Id, SongId = song.Id, SlotId = slot.Id };
+                seedContext.AddRange(list, item, new SongPersonnelRequirement
+                {
+                    Id = Guid.NewGuid(), SongListItemId = item.Id, SkillId = skill.Id, RequiredCount = count,
+                });
+                return item;
+            }
+
+            seedContext.AddRange(organ, guitar, piano, location, slot, song, upcoming, past);
+            List(upcoming, 1, piano, 4); // older version: ignored
+            List(upcoming, 2, organ, 1);
+            List(past, 1, organ, 1);
+            seedContext.AddRange(
+                new SongInstrumentRequirement { Id = Guid.NewGuid(), SongId = song.Id, SkillId = organ.Id, IsMandatory = true, RequiredCount = 2 },
+                new SongInstrumentRequirement { Id = Guid.NewGuid(), SongId = song.Id, SkillId = guitar.Id, IsMandatory = true, RequiredCount = 1 },
+                new EventPersonnelRequirement { Id = Guid.NewGuid(), EventId = upcoming.Id, SkillId = guitar.Id, RequiredCount = 5 });
+            await seedContext.SaveChangesAsync(_ct);
+        }
+
+        await SeedAsync(_ct);
+        await SeedAsync(_ct);
+
+        await using var context = _db.NewContext();
+        var rows = await context.EventPersonnelRequirements
+            .Select(x => new { x.EventId, x.SkillId, x.RequiredCount })
+            .ToListAsync(_ct);
+        Assert.Equal(2, rows.Count);
+        Assert.Contains(new { EventId = upcoming.Id, SkillId = organ.Id, RequiredCount = 2 }, rows);
+        Assert.Contains(new { EventId = upcoming.Id, SkillId = guitar.Id, RequiredCount = 5 }, rows);
+    }
+
+    [Fact]
     public async Task SeedAsync_NoSeedKeys_CreatesRolesOnly_Async()
     {
         _configuration["Seed:AdminPassword"].Returns((string?)null);

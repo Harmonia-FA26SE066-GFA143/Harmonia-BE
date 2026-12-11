@@ -54,6 +54,10 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- `POST api/service-rosters/suggestions`: gợi ý chuyển sang **xoay vòng theo từng kỹ năng** — người lâu chưa phục vụ kỹ
+  năng đó nhất được chọn trước (trước đây: người ít lần phục vụ nhất, không xét lần cuối là khi nào). Request, response,
+  mã lỗi không đổi; ca trưởng vẫn sửa tay được mọi dòng sau khi gợi ý.
+
 - Lọc luyện tập cho ca trưởng, thêm query tuỳ chọn:
   - `GET api/practice-assignments` (bài tập đã giao): `choirId`, `skillId` (bài giao theo kỹ năng), `keyword` (tiêu đề hoặc
     tên ca viên được giao đích danh).
