@@ -114,6 +114,18 @@ public class RosterServiceTests
     }
 
     [Fact]
+    public async Task Suggest_InstrumentRequiredOnASong_IsNotStaffedPerSong_Async()
+    {
+        var roster = ExistingRoster();
+        _guitar.CategoryId = SkillCategoryIds.Instrument;
+
+        var result = await SuggestAsync();
+
+        Assert.DoesNotContain(roster.Assignments, x => x.SkillId == _guitar.Id);
+        Assert.DoesNotContain(result.Value!.Shortages, x => x.SkillId == _guitar.Id);
+    }
+
+    [Fact]
     public async Task Suggest_CountsRecentServicesOverTheConfiguredDays_Async()
     {
         ExistingRoster();
@@ -515,6 +527,18 @@ public class RosterServiceTests
         var result = await AddAsync(_an);
 
         Assert.Equal(code, result.Code);
+    }
+
+    [Fact]
+    public async Task AddAssignment_InstrumentOnASong_ReturnsWholeServiceOnly_Async()
+    {
+        RosterWith(RosterStatus.Suggested);
+        MemberIs(_an);
+        _guitar.CategoryId = SkillCategoryIds.Instrument;
+
+        var result = await AddAsync(_an, _guitar.Id);
+
+        Assert.Equal(ErrorCodes.RosterAssignmentInstrumentWholeServiceOnly, result.Code);
     }
 
     [Fact]

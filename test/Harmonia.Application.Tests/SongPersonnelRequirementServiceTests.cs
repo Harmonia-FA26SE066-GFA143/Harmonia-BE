@@ -56,7 +56,7 @@ public class SongPersonnelRequirementServiceTests
     {
         var item = StubItem();
         var alto = new Skill { Id = Guid.NewGuid(), Name = "Alto", IsActive = true };
-        item.PersonnelRequirements.Add(new SongPersonnelRequirement { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 2 });
+        item.PersonnelRequirements.Add(new SongPersonnelRequirement { SkillId = _guitar.Id, Skill = _guitar, RequiredCount = 2 });
         item.PersonnelRequirements.Add(new SongPersonnelRequirement { SkillId = alto.Id, Skill = alto, RequiredCount = 3 });
 
         var result = await _sut.UpdateAsync(item.Id, Request((_soprano.Id, 4), (_guitar.Id, 1)), _ct);
@@ -134,6 +134,17 @@ public class SongPersonnelRequirementServiceTests
 
         Assert.Equal(ErrorCodes.SkillNotFound, result.Code);
         Assert.Single(item.PersonnelRequirements);
+    }
+
+    [Fact]
+    public async Task Update_NewInstrument_ReturnsWholeServiceOnly_Async()
+    {
+        var item = StubItem();
+
+        var result = await _sut.UpdateAsync(item.Id, Request((_guitar.Id, 1)), _ct);
+
+        Assert.Equal(ErrorCodes.PersonnelRequirementInstrumentWholeServiceOnly, result.Code);
+        Assert.Empty(item.PersonnelRequirements);
     }
 
     [Fact]

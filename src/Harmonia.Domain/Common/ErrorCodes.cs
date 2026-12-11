@@ -343,6 +343,11 @@ public static class ErrorCodes
 
     public const string PersonnelRequirementDuplicate = "PERSONNEL_REQUIREMENT_DUPLICATE";
 
+    // An instrumentalist plays the whole service: instruments are required and assigned on the event, never per song.
+    public const string PersonnelRequirementInstrumentWholeServiceOnly = "PERSONNEL_REQUIREMENT_INSTRUMENT_WHOLE_SERVICE_ONLY";
+
+    public const string RosterAssignmentInstrumentWholeServiceOnly = "ROSTER_ASSIGNMENT_INSTRUMENT_WHOLE_SERVICE_ONLY";
+
     // 10. Rehearsal & attendance.
     public const string RehearsalNotFound = "REHEARSAL_NOT_FOUND";
 

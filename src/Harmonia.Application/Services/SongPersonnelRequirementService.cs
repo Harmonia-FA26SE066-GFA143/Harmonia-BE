@@ -54,6 +54,9 @@ public class SongPersonnelRequirementService(
         {
             if (!skills.TryGetValue(skillId, out var skill)) return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.SkillNotFound);
             if (!skill.IsActive && !current.Contains(skillId)) return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.SkillInactive);
+            // Instruments belong to the event's whole-service requirements; rows saved before this rule may stay.
+            if (skill.CategoryId == SkillCategoryIds.Instrument && !current.Contains(skillId))
+                return Result<List<SongPersonnelRequirementDto>>.Failure(ErrorCodes.PersonnelRequirementInstrumentWholeServiceOnly);
         }
 
         var removedRequirements = item.PersonnelRequirements.Where(x => !skillIds.Contains(x.SkillId)).ToList();

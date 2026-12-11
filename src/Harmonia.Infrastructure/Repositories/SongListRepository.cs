@@ -100,7 +100,8 @@ public class SongListRepository(HarmoniaDbContext dbContext)
             .Select(x => new { x.SongId, x.SkillId, x.RequiredCount })
             .ToListAsync(cancellationToken);
         var instrument = await DbContext.SongInstrumentRequirements
-            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive)
+            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive
+                && x.Skill.CategoryId != SkillCategoryIds.Instrument)
             .Select(x => new { x.SongId, x.SkillId, x.RequiredCount })
             .ToListAsync(cancellationToken);
 
@@ -111,7 +112,7 @@ public class SongListRepository(HarmoniaDbContext dbContext)
     public async Task<List<(Guid SlotId, Guid SkillId, int RequiredCount)>> GetSlotDefaultRequirementsAsync(
         IReadOnlyCollection<Guid> slotIds, CancellationToken cancellationToken) =>
         (await DbContext.LiturgicalSlotRequirements
-            .Where(x => slotIds.Contains(x.SlotId) && x.Skill.IsActive)
+            .Where(x => slotIds.Contains(x.SlotId) && x.Skill.IsActive && x.Skill.CategoryId != SkillCategoryIds.Instrument)
             .Select(x => new { x.SlotId, x.SkillId, x.RequiredCount })
             .ToListAsync(cancellationToken))
         .Select(x => (x.SlotId, x.SkillId, x.RequiredCount))

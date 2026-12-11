@@ -15,6 +15,15 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Phá vỡ
 
+- **[Phá vỡ]** Nhạc cụ chỉ khai và phân công cho **cả buổi lễ** (`PUT api/liturgical-events/{id}/personnel-requirements`):
+  - `PUT api/song-list-items/{id}/personnel-requirements`: thêm mới kỹ năng nhóm Nhạc cụ → 400
+    `PERSONNEL_REQUIREMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` (mã mới). Dòng nhạc cụ đã có trên bài vẫn giữ / sửa số lượng được.
+    Web bỏ nhạc cụ khỏi danh sách chọn kỹ năng của từng bài.
+  - `POST api/service-rosters/assignments` có `songListItemId` với kỹ năng nhạc cụ → 409
+    `ROSTER_ASSIGNMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` (mã mới).
+  - Lập danh sách bài không còn tự điền nhạc cụ từ yêu cầu mặc định của bài / vị trí phụng vụ; `suggestions` và `shortages` bỏ
+    qua yêu cầu nhạc cụ theo bài cũ. Dòng phân công nhạc cụ theo bài đã có giữ nguyên.
+
 - **[Phá vỡ]** `POST api/service-rosters/suggestions`: bỏ AI (Gemini), gợi ý chỉ chọn theo luật (ưu tiên người ít phục vụ
   gần đây, rải đều). Response `RosterSuggestionResponse` **bỏ trường `isAiGenerated`** — Web bỏ nhãn / badge "AI" nếu có.
   Bỏ luôn cấu hình `Roster.AiSuggestionEnabled`: không còn trong `SystemSettingKeys`; dòng cũ trong DB (nếu chưa xoá) vẫn

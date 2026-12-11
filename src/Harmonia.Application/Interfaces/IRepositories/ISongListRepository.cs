@@ -36,12 +36,13 @@ public interface ISongListRepository : IGenericRepository<SongList>
 
     /// <summary>
     /// Mandatory library requirements (vocal and instrument tables) of the given songs, for active skills outside the
-    /// Vocal category: choir parts are sung by everyone and never staffed per song.
+    /// Vocal and Instrument categories: choir parts are sung by everyone and instruments play the whole service, so neither
+    /// is staffed per song.
     /// </summary>
     Task<List<(Guid SongId, Guid SkillId, int RequiredCount)>> GetSongDefaultRequirementsAsync(
         IReadOnlyCollection<Guid> songIds, CancellationToken cancellationToken);
 
-    /// <summary>Requirements of the given liturgical slots, for active skills.</summary>
+    /// <summary>Requirements of the given liturgical slots, for active skills outside the Instrument category.</summary>
     Task<List<(Guid SlotId, Guid SkillId, int RequiredCount)>> GetSlotDefaultRequirementsAsync(
         IReadOnlyCollection<Guid> slotIds, CancellationToken cancellationToken);
 

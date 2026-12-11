@@ -365,6 +365,8 @@ public class RosterService(
             .Concat((songList?.Items ?? [])
                 .OrderBy(item => item.DisplayOrder)
                 .SelectMany(item => item.PersonnelRequirements
+                    // Instruments are staffed for the whole service only; song rows of them predate that rule.
+                    .Where(r => r.Skill.CategoryId != SkillCategoryIds.Instrument)
                     .Select(r => new Need(item, r.SkillId, r.Skill, r.RequiredCount - wholeServiceCount.GetValueOrDefault(r.SkillId)))
                     .Where(n => n.RequiredCount > 0)))
             .ToList();
@@ -407,8 +409,11 @@ public class RosterService(
         {
             var songList = await rosterRepository.GetApprovedSongListAsync(request.EventId, cancellationToken);
             if (songList is null) return Result<RosterAssignmentDto>.Failure(ErrorCodes.RosterSongListNotApproved);
-            if (!songList.Items.Any(i => i.Id == request.SongListItemId && i.PersonnelRequirements.Any(r => r.SkillId == request.SkillId)))
-                return Result<RosterAssignmentDto>.Failure(ErrorCodes.PersonnelRequirementNotFound);
+            var requirement = songList.Items.FirstOrDefault(i => i.Id == request.SongListItemId)?
+                .PersonnelRequirements.FirstOrDefault(r => r.SkillId == request.SkillId);
+            if (requirement is null) return Result<RosterAssignmentDto>.Failure(ErrorCodes.PersonnelRequirementNotFound);
+            if (requirement.Skill.CategoryId == SkillCategoryIds.Instrument)
+                return Result<RosterAssignmentDto>.Failure(ErrorCodes.RosterAssignmentInstrumentWholeServiceOnly);
         }
 
         var memberError = await MemberNotAssignableCodeAsync(

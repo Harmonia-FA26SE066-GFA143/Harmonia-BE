@@ -274,6 +274,8 @@ một quyết định; đã quyết thì `Status` không còn `Submitted`).
 | `PERSONNEL_REQUIREMENT_IN_USE` | 409 | Yêu cầu nhân sự này đang có người được phân công, hãy gỡ phân công trước |
 | `PERSONNEL_REQUIRED_COUNT_INVALID` | 400 | Số lượng người phải lớn hơn 0 |
 | `PERSONNEL_REQUIREMENT_DUPLICATE` | 409 | Kỹ năng này đã được khai báo cho bài hát |
+| `PERSONNEL_REQUIREMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` | 400 | Nhạc cụ được khai cho cả buổi lễ, không khai theo từng bài |
+| `ROSTER_ASSIGNMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` | 409 | Nhạc công được phân công cho cả buổi lễ, không phân công theo từng bài |
 
 ## 10. Buổi tập & điểm danh
 
@@ -500,3 +502,6 @@ xem — trả 404, để không lộ sự tồn tại của bản ghi.
   `CHOIR_JOIN_REQUEST_ALREADY_PENDING` khi ca viên đã tự xin vào chính ca đoàn đó.
 - 2026-12-03: `ROSTER_ALREADY_FINALIZED` chỉ còn trả khi gợi ý lại hoặc chốt lại bảng đã chốt; sửa tay dòng phân công và yêu cầu
   nhân sự không còn trả mã này, khoá từ giờ lễ bằng `LITURGICAL_EVENT_ALREADY_PASSED`. Bản dịch bỏ phần "không thể sửa".
+- 2026-12-11: thêm `PERSONNEL_REQUIREMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` (thêm kỹ năng nhóm Nhạc cụ vào yêu cầu nhân sự của
+  bài) và `ROSTER_ASSIGNMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` (phân công tay nhạc cụ vào một bài). Nhạc cụ chỉ khai và phân công
+  cho cả buổi lễ.
