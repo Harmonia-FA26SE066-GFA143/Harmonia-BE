@@ -118,6 +118,19 @@ public class PracticeAssignmentRepository(HarmoniaDbContext dbContext)
             .Select(x => x.Material.PlaybackNotesPublicId)
             .FirstOrDefaultAsync(cancellationToken);
 
+    public Task<bool> IsInstrumentOnlyForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken)
+    {
+        var matched = DbContext.PracticeAssignmentTargets.Where(t => t.PracticeAssignmentId == id
+            && t.SkillId != null
+            && DbContext.MemberSkills.Any(ms =>
+                ms.MemberId == memberId && ms.SkillId == t.SkillId && ms.Status == ApprovalStatus.Approved));
+
+        return DbContext.PracticeAssignments.AnyAsync(x => x.Id == id
+            && x.Scope == AssignmentScope.SkillGroup
+            && matched.Any()
+            && !matched.Any(t => t.Skill!.CategoryId != SkillCategoryIds.Instrument), cancellationToken);
+    }
+
     public Task<List<PracticeAssignment>> GetByEventWithSubmissionsAsync(Guid eventId, CancellationToken cancellationToken) =>
         DbContext.PracticeAssignments
             .AsNoTracking()

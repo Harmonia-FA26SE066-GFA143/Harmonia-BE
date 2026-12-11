@@ -12,14 +12,14 @@ public class PracticeAudioScorerTests
     private static readonly int[] Melody = [60, 64, 67, 72, 67, 64, 60, 64];
     private const double NoteSeconds = 0.5;
 
-    private static MemoryStream Sing(IEnumerable<int> pitches, int transpose = 0)
+    private static MemoryStream Sing(IEnumerable<int> pitches, double transpose = 0, double noteSeconds = NoteSeconds)
     {
         const int rate = 22050;
         var samples = new List<float>();
         foreach (var pitch in pitches)
         {
             var frequency = 440 * Math.Pow(2, (pitch + transpose - 69) / 12.0);
-            for (var i = 0; i < rate * NoteSeconds; i++) samples.Add((float)(0.5 * Math.Sin(2 * Math.PI * frequency * i / rate)));
+            for (var i = 0; i < rate * noteSeconds; i++) samples.Add((float)(0.5 * Math.Sin(2 * Math.PI * frequency * i / rate)));
         }
 
         return Wav(samples.ToArray(), rate);
@@ -72,6 +72,32 @@ public class PracticeAudioScorerTests
         var result = PracticeAudioScorer.Score(Sing(Melody, transpose: 2), "take.wav", Notes(("Soprano", Melody)));
 
         Assert.True(result.Value!.PitchScore <= 30, $"pitch {result.Value.PitchScore}");
+    }
+
+    [Fact]
+    public void Score_ExactMelody_ReportsNoIssues()
+    {
+        var result = PracticeAudioScorer.Score(Sing(Melody), "take.wav", Notes(("Soprano", Melody)));
+
+        Assert.Empty(result.Value!.Issues);
+    }
+
+    [Fact]
+    public void Score_SlightlyFlat_ReportsFlatStretch()
+    {
+        var result = PracticeAudioScorer.Score(Sing(Melody, transpose: -0.6), "take.wav", Notes(("Soprano", Melody)));
+
+        var issue = Assert.Single(result.Value!.Issues, x => x.Kind == "Flat");
+        Assert.InRange(issue.Amount, 0.4, 0.8);
+    }
+
+    [Fact]
+    public void Score_SlowerThanReference_ReportsDragging()
+    {
+        var result = PracticeAudioScorer.Score(Sing(Melody, noteSeconds: 0.7), "take.wav", Notes(("Soprano", Melody)));
+
+        var issue = Assert.Single(result.Value!.Issues, x => x.Kind == "Dragging");
+        Assert.InRange(issue.Amount, 25, 55);
     }
 
     [Fact]

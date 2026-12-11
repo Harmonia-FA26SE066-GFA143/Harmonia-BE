@@ -48,6 +48,20 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- `PracticeAudioScoreResponse` (`POST api/practice-assignments/mine/{id}/score`, `POST api/practice-submissions/{id}/score`)
+  thêm `issues` (tối đa 5 đoạn lệch: `startSeconds`, `endSeconds`, `kind` = `Flat`/`Sharp`/`Rushing`/`Dragging`, `amount`)
+  và `aiComment` (2–3 câu tiếng Việt do Gemini viết từ số liệu chấm; `null` khi AI lỗi / hết lượt — điểm vẫn trả). Chấm có
+  thể chậm thêm tối đa 20 giây chờ AI.
+- `AiUsageLogDto` (`GET api/reports/ai-usage-logs`) thêm `feature`: `LyricsExtraction` | `PracticeScoreComment`. Thống kê
+  `GET api/reports/ai-usage` nay gồm cả lần gọi nhận xét bài tập. Cần migration thêm cột `AiUsageLogs.Feature`.
+- `GET api/reports/ai-usage-logs` và `GET api/reports/ai-usage` nhận thêm query `feature` (tuỳ chọn, `LyricsExtraction` |
+  `PracticeScoreComment`) để lọc. `AiUsageStatDto` thêm `byFeature` (mỗi tính năng một dòng, cùng các cột như `byModel`,
+  đắt trước).
+- `POST api/practice-assignments/mine/{id}/score` và `POST api/practice-submissions/{id}/score`: bài giao theo nhóm kỹ
+  năng mà người nộp chỉ nhận qua kỹ năng nhạc cụ → 422 `PRACTICE_SCORING_NOT_SUPPORTED` (mã mới), không chấm tự động.
+  Người có cả kỹ năng hát được giao (ví dụ bài Alto + Guitar) vẫn chấm như cũ. Nút chấm giữ nguyên, FE hiện thông báo
+  theo mã; ca trưởng nghe và nhận xét như bình thường.
+
 - Thêm `GET api/reports/ai-usage-logs` (từng lần gọi AI) và `GET api/reports/ai-usage` (thống kê theo tuần / tháng / năm,
   chia theo model), chỉ `Admin`. Chi phí là ước tính USD theo giá gói trả phí. Chi tiết ở `api.md` mục "Sử dụng AI".
 - Mã mới `AI_QUOTA_EXCEEDED` (429): Gemini báo hết lượt gói miễn phí. Trả ở `POST api/music-materials/{id}/extract-lyrics`

@@ -1,7 +1,7 @@
 namespace Harmonia.Application.DTOs;
 
 /// <summary>
-/// AI calls of one period (week, month or year, Vietnam time), with the same totals split by model. Calls of a
+/// AI calls of one period (week, month or year, Vietnam time), with the same totals split by model and by feature. Calls of a
 /// model with no known price add 0 to <see cref="EstimatedCostUsd"/>.
 /// </summary>
 public class AiUsageStatDto
@@ -24,4 +24,7 @@ public class AiUsageStatDto
 
     /// <summary>One row per model used in the period, most expensive first; empty for a period without calls.</summary>
     public List<AiUsageModelStatDto> ByModel { get; set; } = [];
+
+    /// <summary>One row per feature used in the period, most expensive first; empty for a period without calls.</summary>
+    public List<AiUsageFeatureStatDto> ByFeature { get; set; } = [];
 }

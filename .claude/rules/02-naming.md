@@ -1,6 +1,6 @@
 # Từ điển nghiệp vụ — dùng đúng tên, không tự đặt từ đồng nghĩa
 
-Nguồn chuẩn: `docs/harmonia-domain-entity-list.md` (59 entity, 30 enum).
+Nguồn chuẩn: `docs/harmonia-domain-entity-list.md` (59 entity, 31 enum).
 Tên nào không có ở đây thì tra file đó, đừng tự dịch.
 
 | Tiếng Việt | Tên trong code |
@@ -60,7 +60,9 @@ Tên nào không có ở đây thì tra file đó, đừng tự dịch.
 | ghi chú cha xứ gửi ca trưởng | `DirectorNote` |
 | cấu hình hệ thống | `SystemSetting` |
 | lịch sử hoạt động | `AuditLog` |
-| nhật ký gọi AI (token, chi phí ước tính) | `AiUsageLog` |
+| nhật ký gọi AI (token, chi phí ước tính) | `AiUsageLog` + enum `AiFeature` (gọi AI để làm gì) |
+| nhận xét tự động của AI khi chấm bản thu | `PracticeAudioScoreResponse.AiComment` · `IPracticeScoreCommenter` — KHÔNG phải `PracticeFeedback` (nhận xét của ca trưởng) |
+| đoạn lệch trong bản thu (thấp, cao, nhanh, chậm) | `PracticeScoreIssue` |
 
 **Nhiều ca đoàn (D7, chốt 2026-10-17):** sự kiện có nhiều `Choir` qua `LiturgicalEventChoir`. **Mỗi ca viên ở tối đa một `Choir` đang hoạt động** (D9, chốt 2026-11-18, thay nửa "ca viên nhiều ca đoàn" của D7): ca viên tự xin vào / xin chuyển, ca trưởng mời — đều qua `ChoirJoinRequest` chờ bên kia đồng ý; Admin xếp thẳng được; ca viên tự rời không cần duyệt; ca viên chưa ở ca đoàn nào là "rổ chung" mọi ca trưởng thấy. Mỗi `Choir` có **một** ca trưởng (`Choir.DirectorId`, Admin gán); một `ChoirDirector` phụ trách được nhiều ca đoàn và chỉ quản lý ca đoàn của mình — ca đoàn của người khác trả 404 (D8, chốt 2026-10-25). Sự kiện nhiều ca đoàn do **ca đoàn phụ trách** (`LiturgicalEventChoir.IsLead`, cha xứ chọn) lập danh sách bài, mời và phân công; ca đoàn phục vụ khác chỉ xem. Mọi service kiểm phạm vi qua `IChoirScopeService`; buổi tập / bài tập chưa gắn ca đoàn thì ca trưởng nào cũng quản lý được. Sự kiện bắt buộc có ca đoàn khi tạo tay và khi công bố; sự kiện chưa gắn ca đoàn thì ca trưởng chỉ xem, không lập danh sách bài, mời hay phân công (chốt 2026-11-05).
 

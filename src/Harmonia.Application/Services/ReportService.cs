@@ -245,6 +245,7 @@ public class ReportService(
         ToPage(await aiUsageLogRepository.GetPageAsync(request, cancellationToken), log => new AiUsageLogDto
         {
             Id = log.Id,
+            Feature = log.Feature,
             CreatedAt = log.CreatedAt,
             Model = log.Model,
             InputTokens = log.InputTokens,
@@ -275,6 +276,15 @@ public class ReportService(
                 OutputTokens = g.Sum(x => (long)x.OutputTokens),
                 EstimatedCostUsd = g.Sum(x => x.EstimatedCostUsd ?? 0),
             }).OrderByDescending(x => x.EstimatedCostUsd).ThenBy(x => x.Model).ToList();
+            var byFeature = inPeriod.GroupBy(x => x.Feature).Select(g => new AiUsageFeatureStatDto
+            {
+                Feature = g.Key,
+                CallCount = g.Count(),
+                FailedCount = g.Count(x => !x.IsSuccess),
+                InputTokens = g.Sum(x => (long)x.InputTokens),
+                OutputTokens = g.Sum(x => (long)x.OutputTokens),
+                EstimatedCostUsd = g.Sum(x => x.EstimatedCostUsd ?? 0),
+            }).OrderByDescending(x => x.EstimatedCostUsd).ThenBy(x => x.Feature).ToList();
 
             return new AiUsageStatDto
             {
@@ -286,6 +296,7 @@ public class ReportService(
                 OutputTokens = byModel.Sum(x => x.OutputTokens),
                 EstimatedCostUsd = byModel.Sum(x => x.EstimatedCostUsd),
                 ByModel = byModel,
+                ByFeature = byFeature,
             };
         }).ToList();
 

@@ -16,5 +16,6 @@ public class SearchAiUsageRequestValidator : AbstractValidator<SearchAiUsageRequ
                 || (from <= toDate && toDate.Value.DayNumber - from.DayNumber < SearchActivityTrendRequestValidator.MaxDays))
             .WithErrorCode(ErrorCodes.ReportDateRangeInvalid);
         RuleFor(x => x.Model).MaximumLength(100);
+        RuleFor(x => x.Feature).IsInEnum();
     }
 }

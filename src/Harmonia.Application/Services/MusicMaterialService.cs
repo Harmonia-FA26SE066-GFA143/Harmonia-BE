@@ -377,6 +377,7 @@ public class MusicMaterialService(
             await aiUsageLogRepository.AddAsync(new AiUsageLog
             {
                 Id = Guid.NewGuid(),
+                Feature = AiFeature.LyricsExtraction,
                 Model = usage.Model,
                 InputTokens = usage.InputTokens,
                 OutputTokens = usage.OutputTokens,

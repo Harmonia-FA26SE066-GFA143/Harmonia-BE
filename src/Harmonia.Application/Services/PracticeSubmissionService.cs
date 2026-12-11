@@ -17,6 +17,7 @@ public class PracticeSubmissionService(
     IFileStorageService fileStorageService,
     IChoirScopeService choirScope,
     IPracticeAudioScorer audioScorer,
+    IPracticeScoreCommentService scoreCommentService,
     IMapper mapper) : IPracticeSubmissionService
 {
     public async Task<Result<PracticeAudioScoreResponse>> ScoreAsync(Guid id, CancellationToken cancellationToken)
@@ -28,14 +29,19 @@ public class PracticeSubmissionService(
             return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeSubmissionNotFound);
         }
 
+        if (await practiceAssignmentRepository.IsInstrumentOnlyForMemberAsync(
+                submission.PracticeAssignmentId, submission.MemberId, cancellationToken))
+            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeScoringNotSupported);
+
         var notesId = await practiceAssignmentRepository.GetReferenceNotesPublicIdAsync(
             submission.PracticeAssignmentId, cancellationToken);
         if (notesId is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
 
         // The public id keeps the file extension, which picks the decoder.
-        return await audioScorer.ScoreAsync(
+        var score = await audioScorer.ScoreAsync(
             fileStorageService.GetSignedUrl(submission.AudioPublicId), submission.AudioPublicId,
             fileStorageService.GetSignedUrl(notesId), cancellationToken);
+        return await scoreCommentService.AddCommentAsync(score, cancellationToken);
     }
 
     public async Task<Result<PagedList<PracticeSubmissionDetailDto>>> GetByAssignmentAsync(

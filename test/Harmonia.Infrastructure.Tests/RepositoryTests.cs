@@ -1271,6 +1271,51 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task PracticeAssignment_IsInstrumentOnlyForMember_DependsOnTheSkillsThatReachTheMember_Async()
+    {
+        var alto = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Alto" };
+        var guitar = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Instrument, Name = "Guitar" };
+        var guitaristUser = await _db.AddUserAsync("guitarist@test.com", cancellationToken: _ct);
+        var singerUser = await _db.AddUserAsync("singer@test.com", cancellationToken: _ct);
+        var guitarist = new MemberProfile { Id = Guid.NewGuid(), UserId = guitaristUser.Id };
+        var singer = new MemberProfile { Id = Guid.NewGuid(), UserId = singerUser.Id };
+        guitarist.MemberSkills.Add(new MemberSkill { Id = Guid.NewGuid(), SkillId = guitar.Id, Status = ApprovalStatus.Approved });
+        guitarist.MemberSkills.Add(new MemberSkill { Id = Guid.NewGuid(), SkillId = alto.Id, Status = ApprovalStatus.Pending });
+        singer.MemberSkills.Add(new MemberSkill { Id = Guid.NewGuid(), SkillId = guitar.Id, Status = ApprovalStatus.Approved });
+        singer.MemberSkills.Add(new MemberSkill { Id = Guid.NewGuid(), SkillId = alto.Id, Status = ApprovalStatus.Approved });
+
+        PracticeAssignment Assignment(AssignmentScope scope, params Guid[] skillIds) => new()
+        {
+            Id = Guid.NewGuid(), Title = "t", Scope = scope, DueDate = DateTime.UtcNow.AddDays(1),
+            Targets = [.. skillIds.Select(id => new PracticeAssignmentTarget
+            {
+                Id = Guid.NewGuid(), TargetType = TargetType.Skill, SkillId = id,
+            })],
+        };
+        var guitarOnly = Assignment(AssignmentScope.SkillGroup, guitar.Id);
+        var mixed = Assignment(AssignmentScope.SkillGroup, alto.Id, guitar.Id);
+        var altoOnly = Assignment(AssignmentScope.SkillGroup, alto.Id);
+        var forAll = Assignment(AssignmentScope.All);
+        await using (var seed = _db.NewContext())
+        {
+            seed.AddRange(alto, guitar, guitarist, singer, guitarOnly, mixed, altoOnly, forAll);
+            await seed.SaveChangesAsync(_ct);
+        }
+
+        await using var context = _db.NewContext();
+        var repository = new PracticeAssignmentRepository(context);
+        Task<bool> IsInstrumentOnly(PracticeAssignment a, MemberProfile m) =>
+            repository.IsInstrumentOnlyForMemberAsync(a.Id, m.Id, _ct);
+
+        Assert.True(await IsInstrumentOnly(guitarOnly, guitarist));
+        Assert.True(await IsInstrumentOnly(mixed, guitarist)); // Alto is only pending
+        Assert.False(await IsInstrumentOnly(mixed, singer));
+        Assert.True(await IsInstrumentOnly(guitarOnly, singer));
+        Assert.False(await IsInstrumentOnly(altoOnly, guitarist)); // no skill reaches them: nothing to block
+        Assert.False(await IsInstrumentOnly(forAll, guitarist));
+    }
+
+    [Fact]
     public async Task PracticeAssignment_GetByIdForMember_LoadsEveryAttachedMaterial_Async()
     {
         var seed = await SeedPracticeAsync();

@@ -230,8 +230,8 @@ Not a `PracticeSubmission`: recorded by the director, not graded. Members of the
 
 Kept (2026-10-11): every export is stored privately and recorded here. `fileUrl` holds the storage id a signed URL is built from, not a URL; `parameters` holds the `ReportFormat` and the filters.
 
-**59. `AiUsageLog`** — one call to the AI model (lyrics extraction), for the Admin's AI usage reports
-`model` string(100) · `inputTokens` int · `outputTokens` int (thinking included) · `estimatedCostUsd` decimal(18,8)? (paid-tier price at call time, null = unknown model) · `isSuccess` bool · `errorCode` string(100)? · `userId` Guid? → User · `createdAt` DateTime (indexed)
+**59. `AiUsageLog`** — one call to the AI model (lyrics extraction, practice score comment), for the Admin's AI usage reports
+`feature` AiFeature · `model` string(100) · `inputTokens` int · `outputTokens` int (thinking included) · `estimatedCostUsd` decimal(18,8)? (paid-tier price at call time, null = unknown model) · `isSuccess` bool · `errorCode` string(100)? · `userId` Guid? → User · `createdAt` DateTime (indexed)
 
 ---
 
@@ -269,8 +269,9 @@ Kept (2026-10-11): every export is stored privately and recorded here. `fileUrl`
 | `ReportPeriod` | Week, Month, Year |
 | `LiturgicalNameKind` | Celebration, Rank, Season |
 | `PlaybackInstrument` | Piano, Organ, Guitar, StringEnsemble |
+| `AiFeature` | LyricsExtraction, PracticeScoreComment |
 
-30 enums. `PracticeFeedback.result` reuses `SubmissionStatus` rather than adding a near-duplicate enum.
+31 enums. `PracticeFeedback.result` reuses `SubmissionStatus` rather than adding a near-duplicate enum.
 
 ---
 
@@ -391,3 +392,4 @@ Sửa: `SongVocalRequirement`, `SongInstrumentRequirement` thêm `requiredCount`
 - 2026-11-18: `MemberRegistration` gains `preferredChoirId` — the choir the applicant would like to join; creating the account turns it into a `ChoirJoinRequest`. Count stays 57. Needs a migration.
 - 2026-11-18: synced with the code — count corrected to 58 entities (the 2026-10-26 change added `EventPersonnelRequirement` + `LiturgicalSlotRequirement` and dropped `RosterShortage`, net +1, never counted) and 30 enums (`PlaybackInstrument` was missing). Attributes already in the code added to their entity: `Skill.gender`, `LiturgicalSeason.calendarKey`, `MemberSkill.revoked*`, `MusicMaterial.playback*`, `LiturgicalEventChoir.substituteDirectorId`/`reason`, `Rehearsal.isJoint`, `EventParticipation.lastReminderAt`, `requiredCount`, `RosterAssignment.note`, `ServiceRoster.wholeServiceFinalizedAt`. No schema change.
 - 2026-12-11: `AiUsageLog` added (58 → 59 entities) for the Admin's AI usage and estimated cost reports. Enums stay 30. Needs a migration.
+- 2026-12-11: `AiUsageLog.feature` + enum `AiFeature` (30 → 31 enums), now that practice scoring also calls the AI for a comment. Existing rows read as `LyricsExtraction` (0). Needs a migration.

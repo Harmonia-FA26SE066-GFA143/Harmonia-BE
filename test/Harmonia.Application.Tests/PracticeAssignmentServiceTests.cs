@@ -29,6 +29,7 @@ public class PracticeAssignmentServiceTests
     private readonly ISystemSettingService _settings = Substitute.For<ISystemSettingService>();
     private readonly IChoirScopeService _scope = ChoirScopeFakes.Unrestricted();
     private readonly IPracticeAudioScorer _scorer = Substitute.For<IPracticeAudioScorer>();
+    private readonly IPracticeScoreCommentService _comments = Substitute.For<IPracticeScoreCommentService>();
     private readonly PracticeAssignmentService _sut;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
@@ -47,7 +48,10 @@ public class PracticeAssignmentServiceTests
             .CreateMapper();
         _sut = new PracticeAssignmentService(
             _assignments, _events, _songs, _materials, _skills, _members, _memberSkills, _submissions,
-            _notifications, _storage, _settings, _scope, _scorer, mapper);
+            _notifications, _storage, _settings, _scope, _scorer, _comments, mapper);
+        // Passes the score through; PracticeScoreCommentServiceTests covers the comment.
+        _comments.AddCommentAsync(Arg.Any<Result<PracticeAudioScoreResponse>>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Result<PracticeAudioScoreResponse>>());
 
         _storage.UploadAsync(default!, default!, default!, default, default)
             .ReturnsForAnyArgs(Result<FileUploadResponse>.Success(new FileUploadResponse(StoredAudio, "unused")));
@@ -773,6 +777,18 @@ public class PracticeAssignmentServiceTests
         var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio("take.mp4"), _ct);
 
         Assert.Equal(expected, result.Value);
+    }
+
+    [Fact]
+    public async Task ScoreMyRecording_InstrumentOnly_ReturnsNotSupportedWithoutScoring_Async()
+    {
+        var assignment = ReceivedAssignment();
+        _assignments.IsInstrumentOnlyForMemberAsync(assignment.Id, _activeMember.Id, _ct).Returns(true);
+
+        var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
+
+        Assert.Equal(ErrorCodes.PracticeScoringNotSupported, result.Code);
+        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(Stream)!, default!, default!, default);
     }
 
     [Fact]

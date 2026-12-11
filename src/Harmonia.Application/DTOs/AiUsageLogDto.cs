@@ -1,9 +1,13 @@
+using Harmonia.Domain.Enums;
+
 namespace Harmonia.Application.DTOs;
 
-/// <summary>One call to the AI model (lyrics extraction), for the Admin's AI usage report.</summary>
+/// <summary>One call to the AI model, for the Admin's AI usage report.</summary>
 public class AiUsageLogDto
 {
     public Guid Id { get; set; }
+
+    public AiFeature Feature { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

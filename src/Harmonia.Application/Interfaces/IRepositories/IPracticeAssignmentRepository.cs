@@ -41,6 +41,12 @@ public interface IPracticeAssignmentRepository : IGenericRepository<PracticeAssi
     Task<string?> GetReferenceNotesPublicIdAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
+    /// True when a skill-group assignment reaches the member only through approved instrument skills, so there is
+    /// no sung line to score. A member who also matches a vocal (or any non-instrument) target is scored.
+    /// </summary>
+    Task<bool> IsInstrumentOnlyForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Read-only assignments of the event, with <see cref="PracticeAssignment.Targets"/> and every member's
     /// <see cref="PracticeAssignment.Submissions"/> loaded.
     /// </summary>

@@ -38,6 +38,7 @@ public class AiUsageLogRepository(HarmoniaDbContext dbContext)
         var from = VietnamTime.StartOfDayUtc(request.FromDate!.Value);
         var to = VietnamTime.StartOfDayUtc(request.ToDate!.Value.AddDays(1));
         var query = DbContext.AiUsageLogs.AsNoTracking().Where(x => x.CreatedAt >= from && x.CreatedAt < to);
+        if (request.Feature is { } feature) query = query.Where(x => x.Feature == feature);
         return string.IsNullOrWhiteSpace(request.Model) ? query : query.Where(x => x.Model == request.Model);
     }
 }

@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<ILiturgicalEventService, LiturgicalEventService>();
         services.AddScoped<IPracticeAssignmentService, PracticeAssignmentService>();
         services.AddScoped<IPracticeSubmissionService, PracticeSubmissionService>();
+        services.AddScoped<IPracticeScoreCommentService, PracticeScoreCommentService>();
         services.AddScoped<IRehearsalAttendanceService, RehearsalAttendanceService>();
         services.AddScoped<IRehearsalSongService, RehearsalSongService>();
         services.AddScoped<IRehearsalRecordingService, RehearsalRecordingService>();

@@ -218,6 +218,7 @@ public static class ErrorStatusMap
         [ErrorCodes.PracticeAudioTooLarge] = StatusCodes.Status413PayloadTooLarge,
         [ErrorCodes.PracticeAudioUnreadable] = StatusCodes.Status422UnprocessableEntity,
         [ErrorCodes.PracticeReferenceMissing] = StatusCodes.Status422UnprocessableEntity,
+        [ErrorCodes.PracticeScoringNotSupported] = StatusCodes.Status422UnprocessableEntity,
 
         // 12. Notification.
         [ErrorCodes.NotificationNotFound] = StatusCodes.Status404NotFound,

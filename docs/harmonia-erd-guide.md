@@ -125,7 +125,7 @@ một `ServiceRoster`. `Rehearsal.EventId` là `Guid?` → buổi tập có th�
 - Đường nối chạm vào đúng dòng của cột FK và cột PK, không chạm vào tên bảng.
 - Bảng danh mục (`MassType`, `SongTheme`...) đặt ở rìa ngoài.
 - Mỗi sơ đồ chi tiết vừa một trang A4 ngang. Tiêu đề: `ERD – <tên nhóm>`.
-- Kèm bảng chú giải ký hiệu và bảng 30 enum ở cuối phần ERD của báo cáo.
+- Kèm bảng chú giải ký hiệu và bảng 31 enum ở cuối phần ERD của báo cáo.
 
 ## 4. Sơ đồ mẫu
 
@@ -369,7 +369,7 @@ Bảy nhóm còn lại vẽ theo cùng cách.
 - [ ] Mọi đường nối có ký hiệu ở **cả hai đầu**, đúng theo cột FK có null / unique hay không.
 - [ ] Mọi unique index trong file `Configuration` đều có `UK` trên sơ đồ.
 - [ ] Bảng auditable có đủ bốn cột audit.
-- [ ] Enum là kiểu của cột, không phải bảng; có bảng chú giải 30 enum.
+- [ ] Enum là kiểu của cột, không phải bảng; có bảng chú giải 31 enum.
 - [ ] Không có bảng `UserRole`, `LiturgicalWeek`, `SheetMusic`, `RosterShortage` — đã bị loại khỏi mô hình.
 - [ ] Tên bảng và tên cột khớp entity trong `src/Harmonia.Domain/Entities/`.
 - [ ] Có migration đổi schema thì sửa ERD trong cùng PR.

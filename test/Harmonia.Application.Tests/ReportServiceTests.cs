@@ -340,16 +340,17 @@ public class ReportServiceTests
         {
             GroupBy = ReportPeriod.Month, FromDate = new DateOnly(2026, 10, 15), ToDate = new DateOnly(2026, 12, 10),
         };
-        AiUsageLog Log(DateTime utc, string model, decimal? cost, bool isSuccess = true) => new()
+        AiUsageLog Log(DateTime utc, string model, decimal? cost, bool isSuccess = true,
+            AiFeature feature = AiFeature.LyricsExtraction) => new()
         {
             Id = Guid.NewGuid(), CreatedAt = utc, Model = model, InputTokens = 100, OutputTokens = 10,
-            EstimatedCostUsd = cost, IsSuccess = isSuccess,
+            EstimatedCostUsd = cost, IsSuccess = isSuccess, Feature = feature,
         };
         _aiUsage.ListAsync(request, _ct).Returns([
             // 2026-10-31 20:00 UTC is already 1 November in Vietnam.
             Log(new DateTime(2026, 10, 31, 20, 0, 0, DateTimeKind.Utc), "gemini-2.5-flash", 0.01m),
             Log(new DateTime(2026, 11, 5, 0, 0, 0, DateTimeKind.Utc), "gemini-2.5-flash", 0.02m, isSuccess: false),
-            Log(new DateTime(2026, 11, 6, 0, 0, 0, DateTimeKind.Utc), "unpriced", null),
+            Log(new DateTime(2026, 11, 6, 0, 0, 0, DateTimeKind.Utc), "unpriced", null, feature: AiFeature.PracticeScoreComment),
             Log(new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), "gemini-2.5-pro", 0.5m),
         ]);
 
@@ -363,6 +364,10 @@ public class ReportServiceTests
         Assert.Equal((3, 1, 300L, 0.03m), (november.CallCount, november.FailedCount, november.InputTokens, november.EstimatedCostUsd));
         Assert.Equal(["gemini-2.5-flash", "unpriced"], november.ByModel.Select(m => m.Model));
         Assert.Equal(0m, november.ByModel[1].EstimatedCostUsd);
+        Assert.Equal(
+            [(AiFeature.LyricsExtraction, 2, 0.03m), (AiFeature.PracticeScoreComment, 1, 0m)],
+            november.ByFeature.Select(f => (f.Feature, f.CallCount, f.EstimatedCostUsd)));
+        Assert.Empty(rows[0].ByFeature);
 
         Assert.Equal(new DateOnly(2026, 12, 10), rows[2].PeriodEnd);
         Assert.Equal(0.5m, rows[2].EstimatedCostUsd);

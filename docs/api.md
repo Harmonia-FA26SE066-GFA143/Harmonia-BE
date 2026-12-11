@@ -759,8 +759,8 @@ Gồm mọi trường của `LiturgicalEventDto` (kể cả 4 tên danh mục), 
 | GET | `/api/reports/activity-trend` | `Admin`, `ChoirDirector` | `groupBy` (`Week` \| `Month` \| `Year`, mặc định `Month`), `fromDate`, `toDate` (bắt buộc, tối đa 3 năm), `choirId` | 200 `ActivityTrendDto[]`: mỗi kỳ một dòng, cũ trước, có cả kỳ trống | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) · 404 `CHOIR_NOT_FOUND` (như `rehearsal-attendance`) |
 | GET | `/api/reports/columns/{type}` | `ParishPriest`, `Admin`, `ChoirDirector` | `type` = tên `ReportType` (vd. `RehearsalAttendance`) | 200 `ReportColumnDto[]` (`key`, `title`): cột theo thứ tự, tiêu đề tiếng Việt trùng với file xuất | 400 `REPORT_TYPE_NOT_SUPPORTED` |
 | GET | `/api/reports/exports` | `Admin` | `pageNumber`, `pageSize` | 200 `PagedList<ReportExportDto>` | — |
-| GET | `/api/reports/ai-usage-logs` | `Admin` | `fromDate`, `toDate` (bắt buộc, tối đa 3 năm), `model`, `pageNumber`, `pageSize` | 200 `PagedList<AiUsageLogDto>`: từng lần gọi AI, mới trước | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) |
-| GET | `/api/reports/ai-usage` | `Admin` | `groupBy` (`Week` \| `Month` \| `Year`, mặc định `Month`), `fromDate`, `toDate` (bắt buộc, tối đa 3 năm), `model` | 200 `AiUsageStatDto[]`: mỗi kỳ một dòng, cũ trước, có cả kỳ trống | như trên |
+| GET | `/api/reports/ai-usage-logs` | `Admin` | `fromDate`, `toDate` (bắt buộc, tối đa 3 năm), `model`, `feature` (`LyricsExtraction` \| `PracticeScoreComment`), `pageNumber`, `pageSize` | 200 `PagedList<AiUsageLogDto>`: từng lần gọi AI, mới trước | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) |
+| GET | `/api/reports/ai-usage` | `Admin` | `groupBy` (`Week` \| `Month` \| `Year`, mặc định `Month`), `fromDate`, `toDate` (bắt buộc, tối đa 3 năm), `model`, `feature` | 200 `AiUsageStatDto[]`: mỗi kỳ một dòng, cũ trước, có cả kỳ trống | như trên |
 
 - `eventId` thu hẹp báo cáo về một sự kiện; `user-activity` bỏ qua tham số này.
 - Các bộ lọc đều tuỳ chọn, kết hợp AND; `fromDate`, `toDate` bao gồm hai đầu (`yyyy-MM-dd`, giờ Việt Nam).
@@ -791,12 +791,13 @@ kỳ đầu và kỳ cuối bị cắt theo `fromDate` / `toDate`.
 
 ### Sử dụng AI — `ai-usage-logs`, `ai-usage`
 
-Mỗi lần trích lời bài hát gọi tới Gemini (cả `extract-lyrics` lẫn job `lyrics-extractions`) được ghi một dòng, kể cả khi
-lỗi; lỗi trước khi gọi model (file sai, tải file hỏng) thì không ghi. Ngày theo giờ Việt Nam.
+Mỗi lần gọi tới Gemini được ghi một dòng, kể cả khi lỗi; lỗi trước khi gọi model (file sai, tải file hỏng) thì không ghi.
+`feature` cho biết dùng vào việc gì: `LyricsExtraction` (`extract-lyrics` và job `lyrics-extractions`; mọi dòng cũ) hoặc
+`PracticeScoreComment` (nhận xét khi chấm bài tập). Ngày theo giờ Việt Nam.
 
 ```json
 {
-  "id": "…", "createdAt": "2026-12-11T03:15:00Z", "model": "gemini-2.5-flash",
+  "id": "…", "feature": "LyricsExtraction", "createdAt": "2026-12-11T03:15:00Z", "model": "gemini-2.5-flash",
   "inputTokens": 1290, "outputTokens": 412, "estimatedCostUsd": 0.00141700,
   "isSuccess": true, "errorCode": null, "userId": "…", "userFullName": "Nguyễn Văn A"
 }
@@ -806,7 +807,11 @@ lỗi; lỗi trước khi gọi model (file sai, tải file hỏng) thì không 
 {
   "periodStart": "2026-12-01", "periodEnd": "2026-12-11",
   "callCount": 12, "failedCount": 1, "inputTokens": 15480, "outputTokens": 4944, "estimatedCostUsd": 0.017,
-  "byModel": [{ "model": "gemini-2.5-flash", "callCount": 12, "failedCount": 1, "inputTokens": 15480, "outputTokens": 4944, "estimatedCostUsd": 0.017 }]
+  "byModel": [{ "model": "gemini-2.5-flash", "callCount": 12, "failedCount": 1, "inputTokens": 15480, "outputTokens": 4944, "estimatedCostUsd": 0.017 }],
+  "byFeature": [
+    { "feature": "LyricsExtraction", "callCount": 4, "failedCount": 1, "inputTokens": 12280, "outputTokens": 4304, "estimatedCostUsd": 0.0145 },
+    { "feature": "PracticeScoreComment", "callCount": 8, "failedCount": 0, "inputTokens": 3200, "outputTokens": 640, "estimatedCostUsd": 0.0025 }
+  ]
 }
 ```
 
@@ -2176,19 +2181,35 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 | GET | `/api/practice-assignments/mine?isOpen=&status=&hasSubmission=&pageNumber=&pageSize=` | 200 `PagedList<PracticeAssignmentDetailDto>` | 404 `MEMBER_NOT_FOUND` |
 | GET | `/api/practice-assignments/mine/counts` | 200 `MyPracticeAssignmentCountsResponse` | 404 `MEMBER_NOT_FOUND` |
 | GET | `/api/practice-assignments/mine/{id}` | 200 `PracticeAssignmentDetailDto` | 404 `MEMBER_NOT_FOUND`, `PRACTICE_ASSIGNMENT_NOT_FOUND` |
-| POST | `/api/practice-assignments/mine/{id}/score` — multipart `file` (`.mp3`, `.m4a`, `.mp4`, `.wav`, ≤ 20 MB) | 200 `PracticeAudioScoreResponse` | 400 `PRACTICE_AUDIO_REQUIRED`, `PRACTICE_AUDIO_TYPE_NOT_ALLOWED` · 404 `MEMBER_NOT_FOUND`, `PRACTICE_ASSIGNMENT_NOT_FOUND` · 413 `PRACTICE_AUDIO_TOO_LARGE` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING` · 502 `EXTERNAL_STORAGE_FAILED` |
+| POST | `/api/practice-assignments/mine/{id}/score` — multipart `file` (`.mp3`, `.m4a`, `.mp4`, `.wav`, ≤ 20 MB) | 200 `PracticeAudioScoreResponse` | 400 `PRACTICE_AUDIO_REQUIRED`, `PRACTICE_AUDIO_TYPE_NOT_ALLOWED` · 404 `MEMBER_NOT_FOUND`, `PRACTICE_ASSIGNMENT_NOT_FOUND` · 413 `PRACTICE_AUDIO_TOO_LARGE` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_SUPPORTED` · 502 `EXTERNAL_STORAGE_FAILED` |
 
 **Chấm thử trước khi nộp — `POST mine/{id}/score`.** Điểm tham khảo, **không lưu**, không nộp bài; file phân tích xong bỏ
 luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản mẫu MIDI của bài tập (`notes.json` của tư liệu MIDI hoặc
 `InteractiveScore` gắn với bài); chưa có → 422 `PRACTICE_REFERENCE_MISSING`.
 
 ```json
-{ "score": 82, "pitchScore": 85, "rhythmScore": 75, "coveragePercent": 90, "trackName": "Soprano" }
+{
+  "score": 82, "pitchScore": 85, "rhythmScore": 75, "coveragePercent": 90, "trackName": "Soprano",
+  "issues": [
+    { "startSeconds": 12.3, "endSeconds": 17.1, "kind": "Flat", "amount": 0.6 },
+    { "startSeconds": 40.0, "endSeconds": 45.2, "kind": "Rushing", "amount": 25 }
+  ],
+  "aiComment": "Bạn vào nhịp đều và giữ đúng bè. Đoạn giây 12–17 bạn hát hơi thấp, hãy nghe lại và lấy hơi trước nốt cao."
+}
 ```
 
 - Thang 0–100; `score` = 70% `pitchScore` + 30% `rhythmScore`. `coveragePercent`: phần giai điệu mẫu bản thu đã hát
   tới, chỉ để xem, không tính vào điểm. `trackName`: track (bè) của MIDI khớp nhất với bản thu.
+- `issues`: tối đa 5 đoạn lệch nhiều nhất, xếp theo thời gian, **giây tính trong bản thu** (để ca viên nghe lại). Mỗi đoạn
+  ứng với ~5 giây của bài mẫu. `kind`: `Flat` (thấp) / `Sharp` (cao) — `amount` là số cung lệch trung bình (≥ 0,4);
+  `Rushing` (nhanh) / `Dragging` (chậm) — `amount` là % nhanh/chậm so với tempo mẫu (≥ 20). Không có đoạn nào → `[]`.
+- `aiComment`: 2–3 câu nhận xét tiếng Việt do AI (Gemini) viết **chỉ từ các con số trên** (không gửi file âm thanh hay
+  thông tin ca viên). AI lỗi, quá 20 giây hoặc hết lượt → `null`, điểm vẫn trả bình thường, không có mã lỗi. Mỗi lần gọi
+  AI ghi một dòng `ai-usage-logs` với `feature` = `PracticeScoreComment`. Áp cho cả `POST /api/practice-submissions/{id}/score`.
 - Bản thu không đọc được hoặc quá ít tiếng hát → 422 `PRACTICE_AUDIO_UNREADABLE`.
+- Bài giao theo nhóm kỹ năng mà người nộp chỉ nhận qua kỹ năng nhạc cụ (đã duyệt) → 422 `PRACTICE_SCORING_NOT_SUPPORTED`:
+  bộ chấm dò một cao độ mỗi khung, không đọc được hợp âm. Người có cả kỹ năng hát được giao vẫn chấm. Áp cho cả
+  `POST /api/practice-submissions/{id}/score` (xét theo người nộp).
 
 - Ca viên thấy bài tập khi: scope `All`; có tên trong target; hoặc **hiện đang** được duyệt một skill của target.
   Skill được duyệt sau vẫn thấy bài giao trước đó; ca viên vào đoàn sau thấy cả bài `All` cũ.
@@ -2286,7 +2307,7 @@ luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản 
 | GET | `/api/practice-assignments/{id}/submissions?status=&allAttempts=&pageNumber=&pageSize=` | 200 `PagedList<PracticeSubmissionDetailDto>` | 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` |
 | GET | `/api/practice-submissions?status=&allAttempts=&pageNumber=&pageSize=` | 200 `PagedList<PracticeSubmissionDetailDto>` | — |
 | GET | `/api/practice-submissions/{id}` | 200 `PracticeSubmissionDetailDto` | 404 `PRACTICE_SUBMISSION_NOT_FOUND` |
-| POST | `/api/practice-submissions/{id}/score` | 200 `PracticeAudioScoreResponse` — điểm tự động tham khảo cho ca trưởng, **không lưu** (cùng cách chấm với `POST /api/practice-assignments/mine/{id}/score`) | 404 `PRACTICE_SUBMISSION_NOT_FOUND` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING` · 502 `EXTERNAL_STORAGE_FAILED` |
+| POST | `/api/practice-submissions/{id}/score` | 200 `PracticeAudioScoreResponse` — điểm tự động tham khảo cho ca trưởng, **không lưu** (cùng cách chấm với `POST /api/practice-assignments/mine/{id}/score`) | 404 `PRACTICE_SUBMISSION_NOT_FOUND` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_SUPPORTED` · 502 `EXTERNAL_STORAGE_FAILED` |
 
 - `allAttempts`: mặc định `false` = mỗi ca viên chỉ lần nộp **mới nhất** của mỗi bài; `true` = mọi lần nộp.
 - `status` (`Submitted` | `Passed` | `NeedsRevision` | `Overdue`) lọc **sau** bước trên: hàng chờ chấm là

@@ -122,6 +122,12 @@ public static class DependencyInjection
         });
         // Downloads a 20 MB recording and a notes.json from signed storage URLs.
         services.AddHttpClient<IPracticeAudioScorer, PracticeAudioScorer>(client => client.Timeout = TimeSpan.FromSeconds(60));
+        services.AddHttpClient<IPracticeScoreCommenter, GeminiPracticeScoreCommenter>(client =>
+        {
+            client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
+            // The member is waiting on the score; past this the score goes back without a comment.
+            client.Timeout = TimeSpan.FromSeconds(20);
+        });
         services.AddHttpClient<ILiturgicalCalendarClient, LiturgicalCalendarApiClient>(client =>
         {
             client.BaseAddress = new Uri("https://litcal.johnromanodorazio.com/");

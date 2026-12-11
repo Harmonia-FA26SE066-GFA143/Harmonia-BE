@@ -323,6 +323,7 @@ một quyết định; đã quyết thì `Status` không còn `Submitted`).
 | `PRACTICE_AUDIO_TOO_LARGE` | 413 | Tệp ghi âm vượt quá dung lượng cho phép |
 | `PRACTICE_AUDIO_UNREADABLE` | 422 | Không đọc được bản thu hoặc bản thu quá ít tiếng hát để chấm |
 | `PRACTICE_REFERENCE_MISSING` | 422 | Bài tập chưa có bản mẫu MIDI nên không so sánh được |
+| `PRACTICE_SCORING_NOT_SUPPORTED` | 422 | Bài tập nhạc cụ không hỗ trợ chấm tự động, ca trưởng sẽ nghe và nhận xét |
 
 ## 12. Thông báo
 

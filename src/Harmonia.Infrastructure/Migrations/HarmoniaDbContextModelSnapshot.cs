@@ -39,6 +39,9 @@ namespace Harmonia.Infrastructure.Migrations
                         .HasPrecision(18, 8)
                         .HasColumnType("decimal(18,8)");
 
+                    b.Property<int>("Feature")
+                        .HasColumnType("int");
+
                     b.Property<int>("InputTokens")
                         .HasColumnType("int");
 

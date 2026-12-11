@@ -23,6 +23,7 @@ public class PracticeAssignmentService(
     ISystemSettingService systemSettingService,
     IChoirScopeService choirScope,
     IPracticeAudioScorer audioScorer,
+    IPracticeScoreCommentService scoreCommentService,
     IMapper mapper) : IPracticeAssignmentService
 {
     public const long MaxAudioSizeBytes = 20 * 1024 * 1024;
@@ -345,11 +346,15 @@ public class PracticeAssignmentService(
 
         if (CheckAudio(file) is { } fileError) return Result<PracticeAudioScoreResponse>.Failure(fileError);
 
+        if (await practiceAssignmentRepository.IsInstrumentOnlyForMemberAsync(assignment.Id, member.Id, cancellationToken))
+            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeScoringNotSupported);
+
         var notesId = await practiceAssignmentRepository.GetReferenceNotesPublicIdAsync(assignment.Id, cancellationToken);
         if (notesId is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
 
-        return await audioScorer.ScoreAsync(
+        var score = await audioScorer.ScoreAsync(
             file!.Content, file.FileName, fileStorageService.GetSignedUrl(notesId), cancellationToken);
+        return await scoreCommentService.AddCommentAsync(score, cancellationToken);
     }
 
     private static string? CheckAudio(FileContent? file)

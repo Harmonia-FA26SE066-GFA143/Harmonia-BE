@@ -22,6 +22,7 @@ public class PracticeSubmissionServiceTests
     private readonly IMemberProfileRepository _members = Substitute.For<IMemberProfileRepository>();
     private readonly IChoirScopeService _scope = ChoirScopeFakes.Unrestricted();
     private readonly IPracticeAudioScorer _scorer = Substitute.For<IPracticeAudioScorer>();
+    private readonly IPracticeScoreCommentService _comments = Substitute.For<IPracticeScoreCommentService>();
     private readonly PracticeSubmissionService _sut;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
@@ -42,7 +43,10 @@ public class PracticeSubmissionServiceTests
                 },
                 NullLoggerFactory.Instance)
             .CreateMapper();
-        _sut = new PracticeSubmissionService(_submissions, _assignments, _members, _notifications, _storage, _scope, _scorer, mapper);
+        _sut = new PracticeSubmissionService(_submissions, _assignments, _members, _notifications, _storage, _scope, _scorer, _comments, mapper);
+        // Passes the score through; PracticeScoreCommentServiceTests covers the comment.
+        _comments.AddCommentAsync(Arg.Any<Result<PracticeAudioScoreResponse>>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Result<PracticeAudioScoreResponse>>());
         _storage.GetSignedUrl(Arg.Any<string>()).Returns(call => $"signed:{call.Arg<string>()}");
 
         _submission = new PracticeSubmission
@@ -416,6 +420,18 @@ public class PracticeSubmissionServiceTests
         var result = await _sut.ScoreAsync(_submission.Id, _ct);
 
         Assert.Equal(expected, result.Value);
+    }
+
+    [Fact]
+    public async Task Score_InstrumentOnly_ReturnsNotSupportedWithoutScoring_Async()
+    {
+        _submissions.GetWithMemberAsync(_submission.Id, _ct).Returns(_submission);
+        _assignments.IsInstrumentOnlyForMemberAsync(_assignment.Id, _submission.MemberId, _ct).Returns(true);
+
+        var result = await _sut.ScoreAsync(_submission.Id, _ct);
+
+        Assert.Equal(ErrorCodes.PracticeScoringNotSupported, result.Code);
+        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(string)!, default!, default!, default);
     }
 
     [Fact]

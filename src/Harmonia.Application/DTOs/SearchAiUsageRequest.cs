@@ -19,4 +19,7 @@ public class SearchAiUsageRequest : PagingRequest
 
     /// <summary>Exact model id, e.g. "gemini-2.5-flash"; empty for every model.</summary>
     public string? Model { get; set; }
+
+    /// <summary>Only calls made for this feature; null for every feature.</summary>
+    public AiFeature? Feature { get; set; }
 }
