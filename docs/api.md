@@ -977,7 +977,6 @@ dữ liệu trong khoảng lọc vẫn hiện với các số bằng 0.
 | `Contact.Email` | String | rỗng | có | Email liên hệ hiển thị ở trang chủ và trang đăng nhập |
 | `System.Announcement` | String | rỗng | có | Thông báo chung cho mọi người dùng; rỗng thì không hiện |
 | `Roster.RecentServiceDays` | Int 1–365 | 60 | không | Số ngày tính "phục vụ gần đây" khi gợi ý phân công |
-| `Roster.AiSuggestionEnabled` | Bool | true | không | Tắt thì gợi ý phân công không gọi AI, chỉ xếp theo luật (`isAiGenerated` = `false`) |
 | `Participation.ChangeCutoffHours` | Int 0–168 | 24 | không | Ca viên đổi được câu trả lời lời mời đến trước giờ lễ N giờ (`EVENT_PARTICIPATION_CHANGE_CLOSED`). 0 = đổi được đến giờ lễ |
 | `Roster.EventOverlapMinutes` | Int 0–720 | 120 | không | Không phân công một ca viên vào hai lễ cùng ngày bắt đầu cách nhau ít hơn N phút (`ROSTER_MEMBER_TIME_CONFLICT`; gợi ý bỏ qua người đó). 0 = chỉ chặn hai lễ cùng giờ |
 | `Participation.ReminderCooldownHours` | Int 1–168 | 12 | không | Ca viên chưa trả lời lời mời không bị nhắc lại trong N giờ, dù nhắc tay (`POST /api/event-participations/reminders`) hay nhắc tự động |
@@ -1877,7 +1876,6 @@ Ca trưởng vẫn sửa được bằng `PUT /api/song-list-items/{id}/personne
   "eventId": "guid",
   "status": "Suggested",
   "generatedAt": "2026-10-06T08:00:00Z",
-  "isAiGenerated": true,
   "assignments": [{
     "id": "guid", "memberId": "guid", "memberName": "Nguyễn Văn An",
     "skillId": "guid", "skillName": "Soprano",
@@ -1998,11 +1996,8 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 - Ca viên đang có dòng `Active` ở lễ khác (chưa huỷ) cùng ngày, bắt đầu cách nhau ít hơn `Roster.EventOverlapMinutes`
   phút, bị bỏ khỏi ứng viên; thêm / thay tay người đó trả 409 `ROSTER_MEMBER_TIME_CONFLICT`. Chỉ so lễ cùng ngày; khi chốt
   không kiểm lại.
-- AI (Gemini) chọn trong ứng viên, ưu tiên người ít phục vụ trong 60 ngày gần nhất. Server
-  kiểm lại mọi lựa chọn của AI, rồi tự bù chỗ còn trống theo cùng tiêu chí. AI lỗi hoặc quá 20 giây thì
-  phần bù lo toàn bộ và `isAiGenerated = false`. Endpoint không trả lỗi vì AI.
-- AI được biết ô nào là cả buổi lễ (`isWholeService`) và được dặn rải đều, tránh giao thêm bài cho người đã giữ vai cả lễ.
-- Một ca viên có thể phục vụ nhiều bài, và nhiều skill trong cùng một bài. Phần bù theo luật **rải đều**: ưu tiên người
+- Server chọn theo luật, không dùng AI: ưu tiên người ít phục vụ trong `Roster.RecentServiceDays` ngày gần nhất (mặc định 60).
+- Một ca viên có thể phục vụ nhiều bài, và nhiều skill trong cùng một bài. Luật chọn **rải đều**: ưu tiên người
   đang giữ ít dòng nhất trong lần gợi ý này, cùng số dòng thì theo số lần phục vụ gần đây. Yêu cầu cả buổi lễ
   được xếp trước, nên organist ít khi bị giao thêm solo.
 - Gọi lại được nhiều lần cho tới khi chốt: dòng `source = Suggested` cũ bị thay; dòng `Manual` (ca trưởng sửa

@@ -101,7 +101,7 @@ public sealed class DataSeederTests : IDisposable
         var settings = await context.SystemSettings.ToDictionaryAsync(x => x.Key, x => x.Value, _ct);
         Assert.Equal(SystemSettingKeys.All.Select(x => x.Key).Order(), settings.Keys.Order());
         Assert.Equal("14", settings[SystemSettingKeys.RosterRecentServiceDays]);
-        Assert.Equal("true", settings[SystemSettingKeys.RosterAiSuggestionEnabled]);
+        Assert.Equal("true", settings[SystemSettingKeys.RehearsalAttendanceStartCheckEnabled]);
     }
 
     [Fact]

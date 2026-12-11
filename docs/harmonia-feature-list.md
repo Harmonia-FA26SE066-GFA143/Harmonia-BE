@@ -123,7 +123,7 @@ Hệ thống Harmonia gồm **15 feature**, bao phủ toàn bộ 54 function (FE
 | Function | Actor | Mã |
 | --- | --- | --- |
 | Định nghĩa nhân sự cần cho mỗi bài (số người mỗi bè, số người mỗi nhạc cụ) và cho cả buổi lễ (organ, bắt nhịp) | CD | UC-24 / FE-35 |
-| Yêu cầu hệ thống gợi ý danh sách phân công (AI, dự phòng bằng luật) | CD | UC-25 / FE-36 |
+| Yêu cầu hệ thống gợi ý danh sách phân công (theo luật) | CD | UC-25 / FE-36 |
 | Xem cảnh báo thiếu bè / nhạc cụ / vai trò | CD | UC-25a / FE-37 |
 | Xem cảnh báo ca viên trùng giờ tập ở ca đoàn khác | CD | UC-25a |
 | Điều chỉnh phân công thủ công (thêm, thay người, gỡ, ghi chú) | CD | UC-25b / FE-38 |

@@ -15,6 +15,11 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Phá vỡ
 
+- **[Phá vỡ]** `POST api/service-rosters/suggestions`: bỏ AI (Gemini), gợi ý chỉ chọn theo luật (ưu tiên người ít phục vụ
+  gần đây, rải đều). Response `RosterSuggestionResponse` **bỏ trường `isAiGenerated`** — Web bỏ nhãn / badge "AI" nếu có.
+  Bỏ luôn cấu hình `Roster.AiSuggestionEnabled`: không còn trong `SystemSettingKeys`; dòng cũ trong DB (nếu chưa xoá) vẫn
+  hiện cuối danh sách `GET api/system-settings` với tên là key, sửa được nhưng không còn tác dụng. Request, mã lỗi không đổi.
+
 - **[Phá vỡ]** `POST api/member-skills` (ca viên khai kỹ năng, Mobile): khai **nhiều kỹ năng một lần**. Request đổi
   `skillId` → `skillIds: Guid[]` (1–10, không trùng). Response đổi từ `MemberSkillDto` sang
   `{ declared: MemberSkillDto[], failed: [{ id: skillId, code }] }`. Lỗi theo từng kỹ năng (`SKILL_NOT_FOUND`, `SKILL_INACTIVE`,

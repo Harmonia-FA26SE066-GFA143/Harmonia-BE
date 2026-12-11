@@ -17,7 +17,6 @@ public class RosterServiceTests
 {
     private readonly IChoirScopeService _scope = ChoirScopeFakes.Unrestricted();
     private readonly IServiceRosterRepository _repository = Substitute.For<IServiceRosterRepository>();
-    private readonly IRosterSuggestionGenerator _generator = Substitute.For<IRosterSuggestionGenerator>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly ISystemSettingService _settings = Substitute.For<ISystemSettingService>();
@@ -33,7 +32,6 @@ public class RosterServiceTests
     private readonly LiturgicalEvent _event;
     private readonly SongList _songList;
     private readonly SongListItem _entrance;
-    private List<RosterSlotInput> _sentToAi = [];
 
     public RosterServiceTests()
     {
@@ -43,9 +41,8 @@ public class RosterServiceTests
             cfg.AddProfile<ServiceRosterProfile>();
         }, NullLoggerFactory.Instance).CreateMapper();
         _currentUser.UserId.Returns(_directorId);
-        _sut = new RosterService(_repository, _generator, _currentUser, _notifications, _settings, _scope, _rehearsals, mapper);
+        _sut = new RosterService(_repository, _currentUser, _notifications, _settings, _scope, _rehearsals, mapper);
         _settings.GetIntAsync(SystemSettingKeys.RosterRecentServiceDays, _ct).Returns(60);
-        _settings.GetBoolAsync(SystemSettingKeys.RosterAiSuggestionEnabled, _ct).Returns(true);
 
         _event = new LiturgicalEvent
         {
@@ -75,8 +72,6 @@ public class RosterServiceTests
         _repository.GetAssignmentsAsync(Arg.Any<Guid>(), _ct).Returns([]);
         _repository.GetMembersServingNearAsync(default!, default, default, default, default, default, default, default, default)
             .ReturnsForAnyArgs(new List<Guid>());
-
-        AiFails();
     }
 
     /// <summary>
@@ -92,94 +87,30 @@ public class RosterServiceTests
                     ? new List<Guid> { memberId }
                     : new List<Guid>());
 
-    private void AiFails() =>
-        _generator.GenerateAsync(Arg.Do<List<RosterSlotInput>>(x => _sentToAi = x), _ct)
-            .Returns(Result<List<RosterSlotPick>>.Failure(ErrorCodes.ExternalAiFailed));
-
-    private void AiReturns(Func<List<RosterSlotInput>, List<RosterSlotPick>> picks) =>
-        _generator.GenerateAsync(Arg.Do<List<RosterSlotInput>>(x => _sentToAi = x), _ct)
-            .Returns(call => Result<List<RosterSlotPick>>.Success(picks(call.Arg<List<RosterSlotInput>>())));
-
     private ServiceRoster ExistingRoster(RosterStatus status = RosterStatus.Draft)
     {
         _event.ServiceRoster = new ServiceRoster { Id = Guid.NewGuid(), EventId = _event.Id, Status = status };
         return _event.ServiceRoster;
     }
 
-    private static string CodeOf(List<RosterSlotInput> slots, string skillName, int recent) =>
-        slots.First(s => s.SkillName == skillName).Candidates.First(c => c.RecentServiceCount == recent).MemberCode;
-
     private Task<Result<RosterSuggestionResponse>> SuggestAsync() =>
         _sut.SuggestAsync(new SuggestServiceRosterRequest { EventId = _event.Id }, _ct);
 
     [Fact]
-    public async Task Suggest_AiPicksValidMembers_SavesThemAsSuggested_Async()
+    public async Task Suggest_PicksLeastRecentlyServedMembers_SavesThemAsSuggested_Async()
     {
         var roster = ExistingRoster();
-        // AI deliberately picks Chi over Binh; a valid choice must be kept as is.
-        AiReturns(slots =>
-        [
-            new() { SlotCode = "S1", MemberCodes = [CodeOf(slots, "Soprano", 3), CodeOf(slots, "Soprano", 5)] },
-            new() { SlotCode = "S2", MemberCodes = [CodeOf(slots, "Guitar", 5)] },
-        ]);
 
         var result = await SuggestAsync();
 
         Assert.True(result.IsSuccess);
-        Assert.True(result.Value!.IsAiGenerated);
-        Assert.Empty(result.Value.Shortages);
+        Assert.Empty(result.Value!.Shortages);
         Assert.Equal(RosterStatus.Suggested, roster.Status);
         Assert.Equal(_directorId, roster.GeneratedBy);
         Assert.All(roster.Assignments, x => Assert.Equal(AssignmentSource.Suggested, x.Source));
-        Assert.Equal([_chi, _an], roster.Assignments.Where(x => x.SkillId == _soprano.Id).Select(x => x.MemberId));
+        Assert.Equal([_binh, _chi], roster.Assignments.Where(x => x.SkillId == _soprano.Id).Select(x => x.MemberId));
         Assert.Equal([_an], roster.Assignments.Where(x => x.SkillId == _guitar.Id).Select(x => x.MemberId));
         await _repository.Received(1).SaveChangesAsync(_ct);
-    }
-
-    [Fact]
-    public async Task Suggest_SendsOnlyAnonymisedCodesToAi_Async()
-    {
-        ExistingRoster();
-
-        await SuggestAsync();
-
-        var codes = _sentToAi.SelectMany(x => x.Candidates).Select(x => x.MemberCode).Distinct().ToList();
-        Assert.Equal(3, codes.Count);
-        Assert.All(codes, x => Assert.Matches("^M[0-9]+$", x));
-    }
-
-    [Fact]
-    public async Task Suggest_AiReturnsInvalidPicks_DropsThemAndFillsByRules_Async()
-    {
-        var roster = ExistingRoster();
-        AiReturns(slots =>
-        [
-            // Unknown code and a repeat in the soprano slot.
-            new() { SlotCode = "S1", MemberCodes = ["M99", CodeOf(slots, "Soprano", 5), CodeOf(slots, "Soprano", 5)] },
-            // Chi does not play guitar, and the guitar slot needs only one person.
-            new() { SlotCode = "S2", MemberCodes = [CodeOf(slots, "Soprano", 3), CodeOf(slots, "Guitar", 5), "M1", "M2"] },
-            new() { SlotCode = "S9", MemberCodes = [CodeOf(slots, "Soprano", 1)] },
-        ]);
-
-        var result = await SuggestAsync();
-
-        Assert.True(result.Value!.IsAiGenerated);
-        // An kept from the AI, then the best remaining soprano (Binh: Advanced, fewer recent services).
-        Assert.Equal([_an, _binh], roster.Assignments.Where(x => x.SkillId == _soprano.Id).Select(x => x.MemberId));
-        Assert.Equal([_an], roster.Assignments.Where(x => x.SkillId == _guitar.Id).Select(x => x.MemberId));
-    }
-
-    [Fact]
-    public async Task Suggest_AiSwitchedOffInSettings_FillsByRulesWithoutCallingTheAi_Async()
-    {
-        var roster = ExistingRoster();
-        _settings.GetBoolAsync(SystemSettingKeys.RosterAiSuggestionEnabled, _ct).Returns(false);
-
-        var result = await SuggestAsync();
-
-        Assert.False(result.Value!.IsAiGenerated);
-        Assert.Equal([_binh, _chi], roster.Assignments.Where(x => x.SkillId == _soprano.Id).Select(x => x.MemberId));
-        await _generator.DidNotReceiveWithAnyArgs().GenerateAsync(default!, default);
     }
 
     [Fact]
@@ -192,18 +123,6 @@ public class RosterServiceTests
 
         await _repository.Received(1).CountRecentServicesAsync(
             Arg.Any<IReadOnlyCollection<Guid>>(), _event.EventDate.AddDays(-30), _event.EventDate, _ct);
-    }
-
-    [Fact]
-    public async Task Suggest_AiFails_FallsBackToRules_Async()
-    {
-        var roster = ExistingRoster();
-
-        var result = await SuggestAsync();
-
-        Assert.True(result.IsSuccess);
-        Assert.False(result.Value!.IsAiGenerated);
-        Assert.Equal([_binh, _chi], roster.Assignments.Where(x => x.SkillId == _soprano.Id).Select(x => x.MemberId));
     }
 
     [Fact]
@@ -281,7 +200,6 @@ public class RosterServiceTests
         Assert.DoesNotContain(oldSuggestion, roster.Assignments);
         // Chi already fills one soprano place by hand, so only one more is picked and Chi is not a candidate again.
         Assert.Equal([_chi, _binh], roster.Assignments.Where(x => x.SkillId == _soprano.Id).Select(x => x.MemberId));
-        Assert.DoesNotContain(_sentToAi.First(x => x.SkillName == "Soprano").Candidates, c => c.RecentServiceCount == 3);
     }
 
     [Fact]
@@ -346,7 +264,6 @@ public class RosterServiceTests
         var result = await SuggestAsync();
 
         Assert.Equal(ErrorCodes.RosterAlreadyFinalized, result.Code);
-        await _generator.DidNotReceiveWithAnyArgs().GenerateAsync(default!, _ct);
         await _repository.DidNotReceiveWithAnyArgs().SaveChangesAsync(_ct);
     }
 
@@ -442,7 +359,6 @@ public class RosterServiceTests
         await SuggestAsync();
 
         Assert.Contains(replaced, roster.Assignments);
-        Assert.DoesNotContain(_sentToAi.First(x => x.SkillName == "Soprano").Candidates, c => c.RecentServiceCount == 1);
         Assert.Equal([_chi, _an], roster.Assignments
             .Where(x => x.SkillId == _soprano.Id && x.Status == RosterAssignmentStatus.Active).Select(x => x.MemberId));
     }

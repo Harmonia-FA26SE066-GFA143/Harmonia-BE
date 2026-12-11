@@ -127,7 +127,7 @@ Hộp tên `IChoirScopeService` ← `RosterService`, `SongPersonnelRequirementSe
 | UC | Sơ đồ | Sequence |
 |---|---|---|
 | UC-24 | Define Song Personnel Requirements | Vẽ |
-| UC-25 | Request Service Roster Suggestion | Vẽ — gọi Gemini, có luật dự phòng |
+| UC-25 | Request Service Roster Suggestion | Vẽ — chọn theo luật, không gọi AI |
 | UC-25a | View Shortage Warning | Trong UC-25 |
 | UC-25b | Adjust Roster Manually | Trong UC-25 |
 | UC-26 | Finalize Service Roster | Vẽ |

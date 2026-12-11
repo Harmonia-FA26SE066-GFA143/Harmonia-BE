@@ -38,7 +38,7 @@ Khối Mermaid ở mục 4 chỉ là **hình mẫu để nhìn theo**.
 | Brevo (email) | `BrevoEmailSender` | Gửi mật khẩu đầu tiên, link đặt lại mật khẩu |
 | Cloudinary (lưu file) | `CloudinaryFileStorageService` | Lưu tư liệu bài hát, bản thu nộp; cấp URL có ký |
 | Liturgical Calendar API (`litcal.johnromanodorazio.com`) | `LiturgicalCalendarApiClient` | Lấy lịch phụng vụ Công giáo theo năm |
-| Google Gemini | `GeminiRosterSuggestionGenerator` | Gợi ý phân công phục vụ |
+| Google Gemini | `GeminiLyricsExtractor` | Trích lời bài hát từ bản nhạc |
 
 ### Không vẽ thành tác nhân
 
@@ -79,7 +79,7 @@ hoặc tách 2–3 mũi tên nếu đủ chỗ.
 | Brevo | — | Email (mật khẩu đầu tiên, link đặt lại mật khẩu) |
 | Cloudinary | URL file có ký | File tư liệu, file bản thu |
 | Liturgical Calendar API | Ngày phụng vụ (tên lễ, bậc lễ, mùa, màu áo lễ) | Yêu cầu lịch theo năm |
-| Gemini | Đề xuất phân công | Vị trí cần người, ca viên ứng viên và kỹ năng |
+| Gemini | Bản nháp lời bài hát | File bản nhạc |
 
 Luồng "Thông tin đăng nhập / Token truy cập / thông báo" chung cho cả 4 actor: hoặc vẽ ở từng actor,
 hoặc ghi chú một lần "áp dụng cho mọi actor" để đỡ rối.
@@ -135,8 +135,8 @@ flowchart LR
     CL -- "URL có ký" --> H
     H -- "Yêu cầu lịch theo năm" --> LC
     LC -- "Ngày phụng vụ" --> H
-    H -- "Vị trí cần người, ứng viên" --> GE
-    GE -- "Đề xuất phân công" --> H
+    H -- "File bản nhạc" --> GE
+    GE -- "Bản nháp lời bài hát" --> H
 ```
 
 Mermaid không đặt được tác nhân hai bên hình tròn như vẽ tay — chỉ dùng để kiểm đủ luồng.

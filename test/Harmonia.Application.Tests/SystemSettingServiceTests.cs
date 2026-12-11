@@ -135,7 +135,7 @@ public class SystemSettingServiceTests
         Rows(new SystemSetting { Key = SystemSettingKeys.RosterRecentServiceDays, Value = "broken", DataType = SettingDataType.Int });
 
         Assert.Equal(60, await _sut.GetIntAsync(SystemSettingKeys.RosterRecentServiceDays, _ct));
-        Assert.True(await _sut.GetBoolAsync(SystemSettingKeys.RosterAiSuggestionEnabled, _ct));
+        Assert.True(await _sut.GetBoolAsync(SystemSettingKeys.RehearsalAttendanceStartCheckEnabled, _ct));
         Assert.False(await _sut.GetBoolAsync(SystemSettingKeys.PracticeAllowLateSubmission, _ct));
     }
 }

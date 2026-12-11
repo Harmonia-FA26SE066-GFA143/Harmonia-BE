@@ -18,8 +18,6 @@ public static class SystemSettingKeys
 
     public const string RosterRecentServiceDays = "Roster.RecentServiceDays";
 
-    public const string RosterAiSuggestionEnabled = "Roster.AiSuggestionEnabled";
-
     public const string RosterEventOverlapMinutes = "Roster.EventOverlapMinutes";
 
     public const string RosterDifferentLocationExtraMinutes = "Roster.DifferentLocationExtraMinutes";
@@ -65,8 +63,6 @@ public static class SystemSettingKeys
             "Thông báo hiển thị cho mọi người dùng; để trống thì không hiển thị.", IsPublic: true),
         new(RosterRecentServiceDays, SettingDataType.Int, "60", "Số ngày tính là phục vụ gần đây", "Phân công",
             "Số ngày gần nhất được tính là đã phục vụ gần đây khi đề xuất phân công.", MinValue: 1, MaxValue: 365),
-        new(RosterAiSuggestionEnabled, SettingDataType.Bool, "true", "Đề xuất phân công bằng AI", "Phân công",
-            "Có dùng AI để đề xuất phân công không; tắt thì chỉ dùng quy tắc có sẵn."),
         new(RosterEventOverlapMinutes, SettingDataType.Int, "120", "Khoảng cách tối thiểu giữa hai lễ (phút)", "Phân công",
             "Không phân công một ca viên vào hai lễ cùng ngày bắt đầu cách nhau ít hơn số phút này; 0 thì chỉ chặn hai lễ cùng giờ.",
             MinValue: 0, MaxValue: 720),

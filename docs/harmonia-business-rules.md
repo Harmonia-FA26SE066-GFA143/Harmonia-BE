@@ -256,7 +256,7 @@ Trạng thái bảng: `Draft` / `Suggested` → `Finalized`, mở lại thì v�
 | BR-RST-04 | Người cả buổi lễ được tính cho mọi bài: bài chỉ cần thêm phần chênh lệch | — |
 | BR-RST-05 | Phân công theo bài cần danh sách bài đã duyệt; phân công cả buổi lễ thì không. Vị trí phải có yêu cầu nhân sự | `ROSTER_SONG_LIST_NOT_APPROVED`, `PERSONNEL_REQUIREMENT_NOT_FOUND`, `ROSTER_NO_PERSONNEL_REQUIREMENT` |
 | BR-RST-06 | Gợi ý chỉ chọn ca viên `Active` thuộc ca đoàn phục vụ, có kỹ năng đã duyệt, đã `Confirmed`, không trùng lễ khác và không trùng buổi tập | — |
-| BR-RST-07 | Gợi ý ưu tiên người phục vụ ít trong 60 ngày (cấu hình) và chia đều việc. AI lỗi hoặc bị tắt thì dùng quy tắc có sẵn. Dữ liệu gửi AI không có tên hay liên hệ | — |
+| BR-RST-07 | Gợi ý theo luật cố định (không dùng AI): ưu tiên người phục vụ ít trong 60 ngày (cấu hình) và chia đều việc | — |
 | BR-RST-08 | Gợi ý lại chỉ thay dòng do gợi ý sinh ra; giữ dòng chọn tay, dòng đã bị thay, và phần cả buổi lễ đã chốt. Người ca trưởng đã thay ra không được gợi ý lại vào vị trí đó | — |
 | BR-RST-09 | Chọn tay: ca viên `Active`, thuộc ca đoàn phục vụ, đã `Confirmed` hoặc `Unsure`. Không bắt buộc kỹ năng đã duyệt | `MEMBER_NOT_FOUND`, `MEMBER_NOT_ACTIVE`, `ROSTER_ASSIGNMENT_MEMBER_NOT_CONFIRMED` |
 | BR-RST-10 | Một người không giữ trùng kỹ năng trong cùng bài, hoặc vừa cả buổi lễ vừa ở một bài | `ROSTER_ASSIGNMENT_DUPLICATE` |
@@ -339,7 +339,6 @@ Trạng thái: `Pending` → `Approved` → `InTraining` → `Trained` → `Appo
 | Key | Mặc định | Khoảng |
 |---|---|---|
 | `Roster.RecentServiceDays` | 60 ngày | 1–365 |
-| `Roster.AiSuggestionEnabled` | bật | |
 | `Roster.EventOverlapMinutes` | 120 phút | 0–720 |
 | `Roster.DifferentLocationExtraMinutes` | 0 phút | 0–240 |
 | `Participation.ChangeCutoffHours` | 24 giờ | 0–168 |

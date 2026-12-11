@@ -11,7 +11,6 @@ namespace Harmonia.Application.Services;
 
 public class RosterService(
     IServiceRosterRepository rosterRepository,
-    IRosterSuggestionGenerator suggestionGenerator,
     ICurrentUserService currentUser,
     INotificationService notificationService,
     ISystemSettingService systemSettingService,
@@ -25,7 +24,7 @@ public class RosterService(
     private sealed record Need(SongListItem? Item, Guid SkillId, Skill Skill, int RequiredCount);
 
     /// <summary>One requirement still to be staffed; Candidates are ordered best first for the rule-based fill.</summary>
-    private sealed record Slot(string Code, Need Need, int ManualCount, List<Candidate> Candidates)
+    private sealed record Slot(Need Need, int ManualCount, List<Candidate> Candidates)
     {
         public int NeededCount => Math.Max(0, Need.RequiredCount - ManualCount);
 
@@ -56,7 +55,6 @@ public class RosterService(
         if (roster is { Status: RosterStatus.Finalized }) return Result<RosterSuggestionResponse>.Failure(ErrorCodes.RosterAlreadyFinalized);
 
         var slots = await BuildSlotsAsync(liturgicalEvent, requirements, roster, cancellationToken);
-        var isAiGenerated = await PickWithAiAsync(slots, cancellationToken);
         FillByRules(slots);
 
         if (roster is null)
@@ -100,7 +98,6 @@ public class RosterService(
             EventId = liturgicalEvent.Id,
             Status = roster.Status,
             GeneratedAt = roster.GeneratedAt,
-            IsAiGenerated = isAiGenerated,
             Assignments = await ToAssignmentDtosAsync(liturgicalEvent, assignments, cancellationToken),
             Shortages = slots
                 .Where(x => x.Picked.Count < x.NeededCount)
@@ -776,7 +773,7 @@ public class RosterService(
                 && (a.Source == AssignmentSource.Manual || roster.WholeServiceFinalizedAt is not null))
             .ToList() ?? [];
 
-        return requirements.Select((x, index) =>
+        return requirements.Select(x =>
         {
             var inSlot = kept.Where(a => a.SongListItemId == x.Item?.Id && a.SkillId == x.SkillId).ToList();
             var manualCount = inSlot.Count(a => a.Status == RosterAssignmentStatus.Active);
@@ -794,79 +791,17 @@ public class RosterService(
                 .ThenBy(c => c.MemberId)
                 .ToList();
 
-            return new Slot($"S{index + 1}", x, manualCount, candidates);
+            return new Slot(x, manualCount, candidates);
         }).ToList();
     }
 
     /// <summary>
-    /// Asks the AI to pick within each slot's candidates, then keeps only picks that are real candidates of
-    /// that slot, not repeated, and within the needed count. Returns false when the AI was not used or failed.
-    /// </summary>
-    private async Task<bool> PickWithAiAsync(List<Slot> slots, CancellationToken cancellationToken)
-    {
-        var open = slots.Where(x => x.NeededCount > 0 && x.Candidates.Count > 0).ToList();
-        if (open.Count == 0) return false;
-
-        // Switched off by the Admin: the caller then fills every slot by the built-in rules, as after an AI failure.
-        if (!await systemSettingService.GetBoolAsync(SystemSettingKeys.RosterAiSuggestionEnabled, cancellationToken))
-        {
-            return false;
-        }
-
-        // Codes instead of ids, and no names or contact details, ever leave the server.
-        var codes = open.SelectMany(x => x.Candidates).Select(x => x.MemberId).Distinct()
-            .Select((id, index) => (Id: id, Code: $"M{index + 1}"))
-            .ToList();
-        var codeOf = codes.ToDictionary(x => x.Id, x => x.Code);
-        var idOf = codes.ToDictionary(x => x.Code, x => x.Id);
-
-        var input = open.Select(x => new RosterSlotInput
-        {
-            SlotCode = x.Code,
-            SkillName = x.Need.Skill.Name,
-            NeededCount = x.NeededCount,
-            IsWholeService = x.Need.Item is null,
-            Candidates = x.Candidates.Select(c => new RosterCandidateInput
-            {
-                MemberCode = codeOf[c.MemberId],
-                RecentServiceCount = c.RecentServiceCount,
-            }).ToList(),
-        }).ToList();
-
-        var result = await suggestionGenerator.GenerateAsync(input, cancellationToken);
-        if (!result.IsSuccess) return false;
-
-        ApplyAiPicks(open.ToDictionary(x => x.Code), result.Value!, idOf);
-        DropWholeServiceRepeats(slots);
-        return true;
-    }
-
-    /// <summary>Keeps only AI picks that are real candidates of their slot, not repeated, and within the needed count.</summary>
-    private static void ApplyAiPicks(
-        Dictionary<string, Slot> slotByCode, IEnumerable<RosterSlotPick> picks, Dictionary<string, Guid> idOf)
-    {
-        foreach (var pick in picks)
-        {
-            if (!slotByCode.TryGetValue(pick.SlotCode, out var slot)) continue;
-
-            foreach (var code in pick.MemberCodes)
-            {
-                if (slot.Picked.Count >= slot.NeededCount) break;
-                if (idOf.TryGetValue(code, out var memberId)
-                    && slot.Candidates.Any(c => c.MemberId == memberId)
-                    && !slot.Picked.Contains(memberId))
-                    slot.Picked.Add(memberId);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Tops every slot up from its remaining candidates. The whole fallback when the AI failed. Members holding fewer
-    /// lines in this suggestion come first, best first among equals, so solos spread instead of piling on one singer.
+    /// Fills every slot from its candidates. Members holding fewer lines in this suggestion come first, best first
+    /// among equals, so solos spread instead of piling on one singer.
     /// </summary>
     private static void FillByRules(List<Slot> slots)
     {
-        var load = slots.SelectMany(x => x.Picked).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
+        var load = new Dictionary<Guid, int>();
 
         // Whole-service slots come first in the list, so their picks are known before any song slot of the same skill.
         foreach (var slot in slots)
@@ -887,11 +822,4 @@ public class RosterService(
     private static bool HoldsWholeService(List<Slot> slots, Slot slot, Guid memberId) =>
         slot.Need.Item is not null
         && slots.Any(x => x.Need.Item is null && x.Need.SkillId == slot.Need.SkillId && x.Picked.Contains(memberId));
-
-    /// <summary>Removes AI picks that put a whole-service member on a song slot of the same skill; the rules refill them.</summary>
-    private static void DropWholeServiceRepeats(List<Slot> slots)
-    {
-        foreach (var slot in slots)
-            slot.Picked.RemoveAll(memberId => HoldsWholeService(slots, slot, memberId));
-    }
 }

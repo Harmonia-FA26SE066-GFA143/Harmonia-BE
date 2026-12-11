@@ -113,12 +113,6 @@ public static class DependencyInjection
         services.AddScoped<ISongListItemRepository, SongListItemRepository>();
         services.AddScoped<ISongListRepository, SongListRepository>();
         services.AddScoped<IServiceRosterRepository, ServiceRosterRepository>();
-        services.AddHttpClient<IRosterSuggestionGenerator, GeminiRosterSuggestionGenerator>(client =>
-        {
-            client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
-            // Short on purpose: RosterService falls back to rules, so a slow model only delays the answer.
-            client.Timeout = TimeSpan.FromSeconds(20);
-        });
         services.AddHttpClient<ILyricsExtractor, GeminiLyricsExtractor>(client =>
         {
             client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");
