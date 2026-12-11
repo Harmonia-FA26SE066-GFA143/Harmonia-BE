@@ -18,6 +18,7 @@ public class DirectorTrainingServiceTests
 {
     private readonly IGenericRepository<DirectorTraining> _trainings = Substitute.For<IGenericRepository<DirectorTraining>>();
     private readonly IDirectorNominationRepository _nominations = Substitute.For<IDirectorNominationRepository>();
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly IFileStorageService _storage = Substitute.For<IFileStorageService>();
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
@@ -35,7 +36,7 @@ public class DirectorTrainingServiceTests
         var mapper = new MapperConfiguration(
                 cfg => cfg.AddProfile<DirectorTrainingProfile>(), NullLoggerFactory.Instance)
             .CreateMapper();
-        _sut = new DirectorTrainingService(_trainings, _nominations, _storage, _notifications, _currentUser, mapper);
+        _sut = new DirectorTrainingService(_trainings, _nominations, _users, _storage, _notifications, _currentUser, mapper);
 
         _currentUser.RoleName.Returns(RoleNames.ParishPriest);
         _currentUser.UserId.Returns(_priestId);
@@ -43,7 +44,7 @@ public class DirectorTrainingServiceTests
         _nomination = new DirectorNomination
         {
             Id = Guid.NewGuid(), NominatedById = _directorId, Status = DirectorNominationStatus.Approved,
-            Member = new MemberProfile { UserId = _memberUserId },
+            Member = new MemberProfile { UserId = _memberUserId, User = new User { FullName = "Anna" } },
         };
         _nominations.GetByIdAsync(_nomination.Id, _ct).Returns(_nomination);
         _nominations.GetWithDetailsAsync(_nomination.Id, Arg.Any<Guid?>(), Arg.Any<Guid?>(), _ct).Returns(_nomination);
@@ -65,6 +66,12 @@ public class DirectorTrainingServiceTests
         };
         _stored.Add(training);
         return training;
+    }
+
+    private void ActAsTrainee()
+    {
+        _currentUser.RoleName.Returns(RoleNames.ChoirMember);
+        _currentUser.UserId.Returns(_memberUserId);
     }
 
     private static CreateDirectorTrainingRequest NewRequest() => new()
@@ -126,6 +133,7 @@ public class DirectorTrainingServiceTests
     {
         _nomination.Status = DirectorNominationStatus.InTraining;
         var training = StoreTraining(DirectorTrainingResult.InProgress);
+        training.CertificatePublicId = "cert.pdf";
 
         var result = await _sut.RecordResultAsync(_nomination.Id, training.Id,
             new RecordDirectorTrainingResultRequest { Result = DirectorTrainingResult.Passed, Note = " Good " }, _ct);
@@ -135,6 +143,20 @@ public class DirectorTrainingServiceTests
         Assert.Equal("Good", training.ResultNote);
         Assert.NotNull(training.ResultRecordedAt);
         Assert.Equal(DirectorNominationStatus.Trained, _nomination.Status);
+    }
+
+    [Fact]
+    public async Task RecordResult_PassedWithoutCertificate_ReturnsCertificateMissing_Async()
+    {
+        _nomination.Status = DirectorNominationStatus.InTraining;
+        var training = StoreTraining(DirectorTrainingResult.InProgress);
+
+        var result = await _sut.RecordResultAsync(_nomination.Id, training.Id,
+            new RecordDirectorTrainingResultRequest { Result = DirectorTrainingResult.Passed }, _ct);
+
+        Assert.Equal(ErrorCodes.DirectorTrainingCertificateMissing, result.Code);
+        Assert.Equal(DirectorTrainingResult.InProgress, training.Result);
+        Assert.Equal(DirectorNominationStatus.InTraining, _nomination.Status);
     }
 
     [Fact]
@@ -185,10 +207,14 @@ public class DirectorTrainingServiceTests
     }
 
     [Fact]
-    public async Task UploadCertificate_ValidPdf_StoresPrivately_AndReplacesOldFile_Async()
+    public async Task UploadCertificate_ValidPdf_StoresPrivately_ReplacesOldFile_AndNotifiesPriests_Async()
     {
-        var training = StoreTraining(DirectorTrainingResult.Passed);
+        ActAsTrainee();
+        var training = StoreTraining(DirectorTrainingResult.InProgress);
         training.CertificatePublicId = "old.pdf";
+        _users.GetActiveUserIdsByRolesAsync(
+                Arg.Is<IReadOnlyCollection<string>>(x => x.Contains(RoleNames.ParishPriest)), _ct)
+            .Returns([_priestId]);
         _storage.UploadAsync(Arg.Any<Stream>(), "cert.pdf", Arg.Any<string>(), true, _ct)
             .Returns(Result<FileUploadResponse>.Success(new FileUploadResponse("new.pdf", string.Empty)));
 
@@ -199,6 +225,40 @@ public class DirectorTrainingServiceTests
         Assert.Equal("new.pdf", training.CertificatePublicId);
         Assert.Equal("https://signed/new.pdf", result.Value!.CertificateUrl);
         await _storage.Received(1).DeleteAsync("old.pdf", true, CancellationToken.None);
+        await _notifications.Received(1).SendAsync(
+            Arg.Is<SendNotificationRequest>(x => x.RecipientUserIds.SequenceEqual(new[] { _priestId })), _ct);
+    }
+
+    [Fact]
+    public async Task UploadCertificate_NotTheTrainee_ReturnsNotFound_Async()
+    {
+        _currentUser.RoleName.Returns(RoleNames.ChoirMember);
+        _currentUser.UserId.Returns(Guid.NewGuid());
+        // The repository's member filter hides another member's nomination.
+        _nominations.GetWithDetailsAsync(_nomination.Id, Arg.Any<Guid?>(), Arg.Any<Guid?>(), _ct)
+            .Returns((DirectorNomination?)null);
+        var training = StoreTraining(DirectorTrainingResult.InProgress);
+
+        var result = await _sut.UploadCertificateAsync(
+            _nomination.Id, training.Id, new FileContent(Stream.Null, "cert.pdf", 1024), _ct);
+
+        Assert.Equal(ErrorCodes.DirectorTrainingNotFound, result.Code);
+        await _storage.DidNotReceive().UploadAsync(
+            Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), _ct);
+    }
+
+    [Fact]
+    public async Task UploadCertificate_ResultAlreadyRecorded_ReturnsAlreadyRecorded_Async()
+    {
+        ActAsTrainee();
+        var training = StoreTraining(DirectorTrainingResult.Passed);
+
+        var result = await _sut.UploadCertificateAsync(
+            _nomination.Id, training.Id, new FileContent(Stream.Null, "cert.pdf", 1024), _ct);
+
+        Assert.Equal(ErrorCodes.DirectorTrainingAlreadyRecorded, result.Code);
+        await _storage.DidNotReceive().UploadAsync(
+            Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), _ct);
     }
 
     [Theory]
@@ -207,7 +267,8 @@ public class DirectorTrainingServiceTests
     [InlineData("cert.pdf", 0, ErrorCodes.DirectorTrainingCertificateRequired)]
     public async Task UploadCertificate_BadFile_IsRejectedBeforeUpload_Async(string fileName, long length, string code)
     {
-        var training = StoreTraining(DirectorTrainingResult.Passed);
+        ActAsTrainee();
+        var training = StoreTraining(DirectorTrainingResult.InProgress);
 
         var result = await _sut.UploadCertificateAsync(
             _nomination.Id, training.Id, new FileContent(Stream.Null, fileName, length), _ct);

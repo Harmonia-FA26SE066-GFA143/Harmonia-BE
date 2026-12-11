@@ -517,4 +517,6 @@ public static class ErrorCodes
     public const string DirectorTrainingCertificateTypeNotAllowed = "DIRECTOR_TRAINING_CERTIFICATE_TYPE_NOT_ALLOWED";
 
     public const string DirectorTrainingCertificateTooLarge = "DIRECTOR_TRAINING_CERTIFICATE_TOO_LARGE";
+
+    public const string DirectorTrainingCertificateMissing = "DIRECTOR_TRAINING_CERTIFICATE_MISSING";
 }

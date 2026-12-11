@@ -14,7 +14,7 @@ Bản đề xuất ngày 2026-11-09, chưa triển khai. Phần **Còn phải ch
 | 6 | Đi tập, làm bài tập, phục vụ lễ: tích lũy thành tích | Ca viên | Đã có |
 | 7 | **Tạo đề cử**, kèm bảng thành tích và cảnh báo nếu chưa đủ ngưỡng | Ca trưởng (ca viên của ca đoàn mình) hoặc cha xứ (ca viên bất kỳ) | Đã làm BE (UC-46), chờ migration |
 | 8 | **Duyệt hoặc từ chối** | Cha xứ | Đã làm BE (UC-46), chờ migration |
-| 9 | **Cử đi học** lớp ca trưởng, ghi kết quả; được học nhiều lần hoặc được miễn (bắt buộc ghi lý do) | Cha xứ | Đã làm BE (UC-46), chờ migration |
+| 9 | **Cử đi học** lớp ca trưởng; học xong người học nộp chứng chỉ, cha xứ duyệt bằng việc ghi kết quả; được học nhiều lần hoặc được miễn (bắt buộc ghi lý do) | Cha xứ, người học (nộp chứng chỉ) | Đã làm BE (UC-46), chờ migration |
 | 10 | **Bổ nhiệm**: đổi role sang ca trưởng, chưa gán ca đoàn. Admin gán `Choir.DirectorId` sau, ở màn quản lý ca đoàn | Admin | Đã làm BE (UC-46), chờ migration |
 | 11 | **Bàn giao tự động** (xem bên dưới) | Hệ thống | Đã làm BE |
 
@@ -69,7 +69,7 @@ stateDiagram-v2
     Failed --> [*]
 ```
 
-Mỗi lần học gồm: đề cử, tên khoá, nơi tổ chức, ngày bắt đầu, ngày kết thúc, kết quả, nhận xét, chứng chỉ (tuỳ chọn).
+Mỗi lần học gồm: đề cử, tên khoá, nơi tổ chức, ngày bắt đầu, ngày kết thúc, kết quả, nhận xét, chứng chỉ (người học nộp; ghi kết quả Đạt bắt buộc đã có).
 
 ## 3. Luật chính
 
@@ -91,7 +91,8 @@ Mỗi lần học gồm: đề cử, tên khoá, nơi tổ chức, ngày bắt �
 | Số lễ đã phục vụ | ≥ 20 | `RosterAssignment` |
 | Kỹ năng hỗ trợ điều khiển | Đã duyệt | `MemberSkill` thuộc `SkillCategory` = Conducting support |
 
-**Chứng chỉ:** nhận `.pdf`, `.jpg`, `.png`, tối đa 20 MB, lưu private.
+**Chứng chỉ:** nhận `.pdf`, `.jpg`, `.png`, tối đa 20 MB, lưu private. Chỉ người học nộp, khi khoá còn `InProgress`;
+nộp lại thì thay file cũ. Nộp xong hệ thống báo cho cha xứ. Đã có kết quả thì không nộp lại được.
 
 ## 4. Phân quyền
 
@@ -100,6 +101,7 @@ Mỗi lần học gồm: đề cử, tên khoá, nơi tổ chức, ngày bắt �
 | Tạo đề cử | | ✓ | ✓ (ca đoàn mình) | |
 | Rút đề cử | | ✓ (của mình) | ✓ (của mình) | |
 | Duyệt, từ chối, huỷ, miễn đào tạo | | ✓ | | |
-| Cử đi học, ghi kết quả | | ✓ | | |
+| Cử đi học, ghi kết quả (duyệt chứng chỉ) | | ✓ | | |
+| Nộp chứng chỉ | | | | ✓ (khoá mình đang học) |
 | Bổ nhiệm | ✓ | | | |
 | Xem đề cử và lịch sử học | ✓ | ✓ | ✓ (đề cử mình tạo) | ✓ (của chính mình) |

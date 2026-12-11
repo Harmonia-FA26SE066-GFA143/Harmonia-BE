@@ -105,4 +105,5 @@ Không commit. Báo lại:
 1. Hợp đồng endpoint mới (khối SUMMARIZE).
 2. File đã sửa / tạo.
 3. Mã lỗi mới (nếu có) và đã cập nhật `docs/error-codes.md` chưa.
-4. Nhắc chạy `/update-sheet` để đẩy endpoint lên `docs/api.md` và Google Sheet cho FE/mobile.
+4. Đã ghi dòng vào `docs/api-changelog.md` (mục ngày hôm nay, thêm endpoint là Không phá vỡ) — làm luôn, không chỉ nhắc.
+5. Nhắc chạy `/update-sheet` để đẩy endpoint lên `docs/api.md` và Google Sheet cho FE/mobile.

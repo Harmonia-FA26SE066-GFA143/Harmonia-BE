@@ -98,9 +98,11 @@ Từ trong ra ngoài, controller sửa cuối cùng. Bước nào không cần t
 
 ## STOP
 
-Không commit. Báo lại ba thứ:
+Không commit. Báo lại bốn thứ:
 
 1. Hợp đồng trước / sau, dạng như mục SUMMARIZE — đây là thứ gửi cho nhóm FE và mobile.
-2. Có mã lỗi mới không. Có thì nhắc cập nhật `docs/error-codes.md` **trong cùng PR**, nếu không FE sẽ hiển thị mã thô cho ca viên xem.
-3. Thay đổi phá client thì nói rõ bên nào phải sửa gì, và PR này **không được merge**
+2. Đã ghi dòng vào `docs/api-changelog.md` (mục ngày hôm nay, đánh dấu **[Phá vỡ]** nếu đổi/bỏ trường, siết quyền, đổi mã
+   lỗi) — làm luôn, không chỉ nhắc.
+3. Có mã lỗi mới không. Có thì nhắc cập nhật `docs/error-codes.md` **trong cùng PR**, nếu không FE sẽ hiển thị mã thô cho ca viên xem.
+4. Thay đổi phá client thì nói rõ bên nào phải sửa gì, và PR này **không được merge**
    trước khi hai bên hẹn nhau.

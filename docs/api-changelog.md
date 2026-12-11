@@ -11,6 +11,24 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-12-11
+
+### Phá vỡ
+
+- **[Phá vỡ]** `PUT api/director-nominations/{id}/trainings/{trainingId}/certificate`: chuyển từ `ParishPriest` sang
+  `ChoirMember` — chỉ **người được đề cử đang đi học** upload chứng chỉ khi học xong (cha xứ gọi → 403; ca viên khác → 404
+  `DIRECTOR_TRAINING_NOT_FOUND`). Chỉ upload khi khoá còn `InProgress`; đã có kết quả → 409
+  `DIRECTOR_TRAINING_ALREADY_RECORDED` (trước đây upload được cả sau khi có kết quả). Mobile thêm nút "Nộp chứng chỉ" ở khoá
+  đang học; Web bỏ nút upload của cha xứ.
+- **[Phá vỡ]** `PUT api/director-nominations/{id}/trainings/{trainingId}/result`: cha xứ duyệt chứng chỉ bằng bước này —
+  `Passed` khi khoá chưa có chứng chỉ → 409 `DIRECTOR_TRAINING_CERTIFICATE_MISSING` (mã mới). `Failed` không cần chứng chỉ.
+  Web nên tắt nút "Đạt" khi `certificateUrl` là `null`.
+
+### Không phá vỡ
+
+- Người học upload chứng chỉ xong → gửi thông báo loại `DirectorNomination` cho mọi cha xứ đang hoạt động, `referenceType`
+  `DirectorNomination`, `referenceId` = id đề cử.
+
 ## 2026-12-10
 
 ### Phá vỡ

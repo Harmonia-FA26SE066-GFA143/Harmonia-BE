@@ -398,6 +398,7 @@ lọc theo cặp `(NotificationId, UserId)` nên "không tồn tại" và "của
 | `DIRECTOR_TRAINING_CERTIFICATE_REQUIRED` | 400 | Vui lòng chọn file chứng chỉ |
 | `DIRECTOR_TRAINING_CERTIFICATE_TYPE_NOT_ALLOWED` | 400 | Chứng chỉ chỉ nhận PDF, JPG hoặc PNG |
 | `DIRECTOR_TRAINING_CERTIFICATE_TOO_LARGE` | 413 | Chứng chỉ tối đa 20 MB |
+| `DIRECTOR_TRAINING_CERTIFICATE_MISSING` | 409 | Người học chưa nộp chứng chỉ, chưa ghi kết quả Đạt được |
 
 ---
 

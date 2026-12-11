@@ -64,8 +64,12 @@ Nêu rõ tính năng nào đang dùng entity đó và có vỡ không.
 - `dotnet build Harmonia.Solution.slnx`, và `dotnet test` nếu có test.
 - Đối chiếu file thực tế với PLAN, lệch chỗ nào nói chỗ đó.
 - Tự soát theo `01-layer-boundaries.md` và `03-security.md` ở những file vừa đụng.
+- Đụng API thì **luôn** ghi `docs/api-changelog.md`, không chờ người dùng nhắc. API ở đây gồm: thêm, sửa hoặc bỏ endpoint;
+  đổi request, response hay DTO trả ra; đổi quyền; đổi mã lỗi hoặc hành vi mà FE thấy được; thêm `NotificationType`.
+  Ghi vào mục ngày hôm nay, đánh dấu **[Phá vỡ]** hay Không phá vỡ theo quy ước ở đầu file. Cùng lúc đó cập nhật
+  `docs/api.md` (hoặc nhắc chạy `/update-sheet`), và `docs/error-codes.md` nếu có mã mới (chốt 2026-12-11).
 
 ## STOP
 
-Không commit. Không chạy `dotnet ef`. Báo lại: file đã tạo/sửa, việc còn lại cần
-làm tay, và những gì đã cố ý bỏ qua kèm lý do.
+Không commit. Không chạy `dotnet ef`. Báo lại: file đã tạo/sửa (kể cả dòng đã ghi vào `api-changelog.md`),
+việc còn lại cần làm tay, và những gì đã cố ý bỏ qua kèm lý do.

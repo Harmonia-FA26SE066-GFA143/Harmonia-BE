@@ -1265,18 +1265,21 @@ endpoint khoá học ở cuối mục này đổi.
 |---|---|---|---|---|---|
 | GET | `/api/director-nominations/{id}/trainings` | mọi role | — | 200 `DirectorTrainingDto[]` | 404 `DIRECTOR_NOMINATION_NOT_FOUND` |
 | POST | `/api/director-nominations/{id}/trainings` | `ParishPriest` | `{ "courseName", "organizer?", "startDate", "endDate?" }` | 200 `DirectorTrainingDto` | 400 `VALIDATION_FAILED` · 404 `DIRECTOR_NOMINATION_NOT_FOUND` · 409 `DIRECTOR_TRAINING_IN_PROGRESS`, `DIRECTOR_NOMINATION_INVALID_STATUS` |
-| PUT | `/api/director-nominations/{id}/trainings/{trainingId}/result` | `ParishPriest` | `{ "result": "Passed" hoặc "Failed", "note?" }` | 200 `DirectorTrainingDto` | 400 `VALIDATION_FAILED` · 404 `DIRECTOR_TRAINING_NOT_FOUND` · 409 `DIRECTOR_TRAINING_ALREADY_RECORDED` |
-| PUT | `/api/director-nominations/{id}/trainings/{trainingId}/certificate` | `ParishPriest` | multipart `file` | 200 `DirectorTrainingDto` | 400 `DIRECTOR_TRAINING_CERTIFICATE_REQUIRED`, `DIRECTOR_TRAINING_CERTIFICATE_TYPE_NOT_ALLOWED` · 404 `DIRECTOR_TRAINING_NOT_FOUND` · 413 `DIRECTOR_TRAINING_CERTIFICATE_TOO_LARGE` · 502 `EXTERNAL_STORAGE_FAILED` |
+| PUT | `/api/director-nominations/{id}/trainings/{trainingId}/result` | `ParishPriest` | `{ "result": "Passed" hoặc "Failed", "note?" }` | 200 `DirectorTrainingDto` | 400 `VALIDATION_FAILED` · 404 `DIRECTOR_TRAINING_NOT_FOUND` · 409 `DIRECTOR_TRAINING_ALREADY_RECORDED`, `DIRECTOR_TRAINING_CERTIFICATE_MISSING` |
+| PUT | `/api/director-nominations/{id}/trainings/{trainingId}/certificate` | `ChoirMember` (người học) | multipart `file` | 200 `DirectorTrainingDto` | 400 `DIRECTOR_TRAINING_CERTIFICATE_REQUIRED`, `DIRECTOR_TRAINING_CERTIFICATE_TYPE_NOT_ALLOWED` · 404 `DIRECTOR_TRAINING_NOT_FOUND` · 409 `DIRECTOR_TRAINING_ALREADY_RECORDED` · 413 `DIRECTOR_TRAINING_CERTIFICATE_TOO_LARGE` · 502 `EXTERNAL_STORAGE_FAILED` |
 | DELETE | `/api/director-nominations/{id}/trainings/{trainingId}` | `ParishPriest` | — | 204 | 404 `DIRECTOR_TRAINING_NOT_FOUND` · 409 `DIRECTOR_TRAINING_ALREADY_RECORDED` |
 
 - Xem: cùng phạm vi với đề cử (ca trưởng — đề cử mình tạo; ca viên — đề cử của mình đã được duyệt). Sắp theo `startDate`.
 - **Cử đi học** (`POST`): đề cử phải `Approved` hoặc `Trained` (đã đạt lớp cơ bản, học tiếp lớp nâng cao) → `InTraining`.
   Mỗi đề cử chỉ một khoá đang học (`InProgress`). `courseName`, `organizer` ≤ 200; `endDate` ≥ `startDate`. Báo ca viên
   và người đề cử.
-- **Ghi kết quả**: chỉ khoá `InProgress`. `Passed` → đề cử `Trained`. `Failed` → đề cử về `Trained` nếu ca viên đã đạt
+- **Ghi kết quả** (cha xứ duyệt chứng chỉ người học nộp): chỉ khoá `InProgress`. `Passed` bắt buộc khoá đã có chứng chỉ,
+  chưa có → 409 `DIRECTOR_TRAINING_CERTIFICATE_MISSING`; `Failed` không cần. `Passed` → đề cử `Trained`. `Failed` → đề cử về `Trained` nếu ca viên đã đạt
   khoá khác hoặc đã được miễn, còn lại về `Approved` (cha xứ cử học lại hoặc huỷ). `note` ≤ 500. Báo ca viên và người đề cử.
-- **Chứng chỉ**: `.pdf`, `.jpg`, `.png` ≤ 20 MB, lưu private, đọc qua `certificateUrl`; upload lại thay file cũ. Được
-  upload cả khi khoá đang học hoặc đã có kết quả.
+- **Chứng chỉ**: chỉ ca viên là người được đề cử upload (người khác → 404 `DIRECTOR_TRAINING_NOT_FOUND`), chỉ khi khoá
+  còn `InProgress` (đã có kết quả → 409 `DIRECTOR_TRAINING_ALREADY_RECORDED`). `.pdf`, `.jpg`, `.png` ≤ 20 MB, lưu private,
+  đọc qua `certificateUrl`; upload lại thay file cũ. Upload xong báo mọi cha xứ đang hoạt động (`DirectorNomination`,
+  `referenceId` = id đề cử).
 - **Xoá**: chỉ khoá `InProgress` (nhập nhầm); đề cử về `Trained` hoặc `Approved` theo quy tắc như `Failed`. Khoá đã có
   kết quả là lịch sử, không xoá.
 

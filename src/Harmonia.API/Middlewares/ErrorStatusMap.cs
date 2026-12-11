@@ -271,6 +271,7 @@ public static class ErrorStatusMap
         [ErrorCodes.DirectorTrainingCertificateRequired] = StatusCodes.Status400BadRequest,
         [ErrorCodes.DirectorTrainingCertificateTypeNotAllowed] = StatusCodes.Status400BadRequest,
         [ErrorCodes.DirectorTrainingCertificateTooLarge] = StatusCodes.Status413PayloadTooLarge,
+        [ErrorCodes.DirectorTrainingCertificateMissing] = StatusCodes.Status409Conflict,
     };
 
     public static int StatusFor(string code, int fallback) => StatusByCode.GetValueOrDefault(code, fallback);

@@ -101,9 +101,12 @@ public class DirectorNominationsController(
         CancellationToken cancellationToken) =>
         ToActionResult(await directorTrainingService.RecordResultAsync(id, trainingId, request, cancellationToken));
 
-    /// <summary>Certificate file (.pdf, .jpg, .png, max 20 MB), stored private; a new upload replaces the old one.</summary>
+    /// <summary>
+    /// The trainee uploads the certificate (.pdf, .jpg, .png, max 20 MB) while the course is in progress; stored
+    /// private, a new upload replaces the old one. The Parish Priest then approves it by recording the result.
+    /// </summary>
     [HttpPut("{id:guid}/trainings/{trainingId:guid}/certificate")]
-    [Authorize(Roles = RoleNames.ParishPriest)]
+    [Authorize(Roles = RoleNames.ChoirMember)]
     [ProducesResponseType<DirectorTrainingDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> UploadTrainingCertificateAsync(
         Guid id, Guid trainingId, IFormFile? file, CancellationToken cancellationToken)

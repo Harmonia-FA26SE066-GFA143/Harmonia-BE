@@ -12,6 +12,7 @@ namespace Harmonia.Application.Services;
 public class DirectorTrainingService(
     IGenericRepository<DirectorTraining> trainingRepository,
     IDirectorNominationRepository nominationRepository,
+    IUserRepository userRepository,
     IFileStorageService fileStorageService,
     INotificationService notificationService,
     ICurrentUserService currentUser,
@@ -98,6 +99,12 @@ public class DirectorTrainingService(
             return Result<DirectorTrainingDto>.Failure(ErrorCodes.DirectorTrainingAlreadyRecorded);
         }
 
+        // The certificate the trainee uploaded is what the Parish Priest approves.
+        if (request.Result == DirectorTrainingResult.Passed && training.CertificatePublicId is null)
+        {
+            return Result<DirectorTrainingDto>.Failure(ErrorCodes.DirectorTrainingCertificateMissing);
+        }
+
         var nomination = (await nominationRepository.GetByIdAsync(nominationId, cancellationToken))!;
         var qualifiedBefore = await HasQualifiedAsync(nomination, trainingId, cancellationToken);
 
@@ -123,6 +130,20 @@ public class DirectorTrainingService(
         if (training is null)
         {
             return Result<DirectorTrainingDto>.Failure(ErrorCodes.DirectorTrainingNotFound);
+        }
+
+        // Only the trainee uploads; anyone else gets 404 so the course's existence is not revealed.
+        var nomination = await nominationRepository.GetWithDetailsAsync(
+            nominationId, null, currentUser.UserId, cancellationToken);
+        if (nomination is null)
+        {
+            return Result<DirectorTrainingDto>.Failure(ErrorCodes.DirectorTrainingNotFound);
+        }
+
+        // Once the Parish Priest has recorded the result, the approved file must not change.
+        if (training.Result != DirectorTrainingResult.InProgress)
+        {
+            return Result<DirectorTrainingDto>.Failure(ErrorCodes.DirectorTrainingAlreadyRecorded);
         }
 
         if (CheckCertificate(file) is { } fileError)
@@ -158,6 +179,16 @@ public class DirectorTrainingService(
         if (previousPublicId is not null)
         {
             await fileStorageService.DeleteAsync(previousPublicId, isPrivate: true, CancellationToken.None);
+        }
+
+        var priestIds = await userRepository.GetActiveUserIdsByRolesAsync([RoleNames.ParishPriest], cancellationToken);
+        if (priestIds.Count > 0)
+        {
+            await notificationService.SendAsync(
+                new SendNotificationRequest(NotificationType.DirectorNomination, "Chứng chỉ lớp ca trưởng",
+                    $"{nomination.Member.User.FullName} đã nộp chứng chỉ khoá \"{training.CourseName}\", chờ cha xứ ghi kết quả.",
+                    priestIds, nameof(DirectorNomination), nominationId),
+                cancellationToken);
         }
 
         return Result<DirectorTrainingDto>.Success(ToDto(training));
