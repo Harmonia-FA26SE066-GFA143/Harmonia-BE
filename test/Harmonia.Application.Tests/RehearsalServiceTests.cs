@@ -171,6 +171,46 @@ public class RehearsalServiceTests
     }
 
     [Fact]
+    public async Task Create_ChoirBusyAtThatTimeElsewhere_ReturnsChoirTimeConflict_Async()
+    {
+        var request = NewRequest();
+        _rehearsals.HasChoirConflictAsync(request.ChoirId, null, Start, Start.AddHours(2), null, _ct).Returns(true);
+
+        var result = await _sut.CreateAsync(request, _ct);
+
+        Assert.Equal(ErrorCodes.RehearsalChoirTimeConflict, result.Code);
+        Assert.Empty(_added);
+    }
+
+    [Fact]
+    public async Task Create_Joint_ChecksChoirConflictByEvent_Async()
+    {
+        var request = NewRequest();
+        request.IsJoint = true;
+        _rehearsals.HasChoirConflictAsync(null, _event.Id, Start, Start.AddHours(2), null, _ct).Returns(true);
+
+        Assert.Equal(ErrorCodes.RehearsalChoirTimeConflict, (await _sut.CreateAsync(request, _ct)).Code);
+    }
+
+    [Fact]
+    public async Task Update_RescheduledOntoChoirClash_ReturnsChoirTimeConflict_ButNoteEditIsNotChecked_Async()
+    {
+        var choirId = Guid.NewGuid();
+        var rehearsal = Existing(Start.AddDays(1));
+        rehearsal.ChoirId = choirId;
+        _rehearsals.GetWithDetailsForUpdateAsync(rehearsal.Id, _ct).Returns(rehearsal);
+        _rehearsals.HasChoirConflictAsync(choirId, null, Arg.Any<DateTime>(), Arg.Any<DateTime>(), rehearsal.Id, _ct)
+            .Returns(true);
+
+        Assert.Equal(ErrorCodes.RehearsalChoirTimeConflict, (await _sut.UpdateAsync(rehearsal.Id, UpdateRequest(), _ct)).Code);
+
+        var sameTime = UpdateRequest();
+        // No event: the existing slot is after the Mass, which would fail the event check instead.
+        (sameTime.EventId, sameTime.StartTime, sameTime.EndTime) = (null, rehearsal.StartTime, rehearsal.EndTime);
+        Assert.True((await _sut.UpdateAsync(rehearsal.Id, sameTime, _ct)).IsSuccess);
+    }
+
+    [Fact]
     public async Task Create_UnknownSong_ReturnsSongNotFound_Async()
     {
         var result = await _sut.CreateAsync(NewRequest((_kyrie.Id, null), (Guid.NewGuid(), null)), _ct);

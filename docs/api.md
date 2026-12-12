@@ -2417,9 +2417,9 @@ phục vụ, không phụ trách sự kiện (sửa sẽ trả 403 `CHOIR_NOT_LE
 
 | Method | Route | Body | Thành công | Lỗi |
 |---|---|---|---|---|
-| POST | `/api/rehearsals` · `ChoirDirector` | `{ "choirId?", "isJoint?", "eventId?", "locationId?", "startTime", "endTime", "note?", "songs": [{ "songId", "note" }] }` | 200 `RehearsalDto` | 400 `VALIDATION_FAILED` (`REHEARSAL_TIME_INVALID`, `REHEARSAL_START_IN_PAST`, `REHEARSAL_SONG_DUPLICATE`) · 403 `CHOIR_NOT_LEAD` (buổi tập chung) · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND`, `SONG_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `LOOKUP_INACTIVE`, `REHEARSAL_TIME_CONFLICT`, `SONG_INACTIVE`, `REHEARSAL_AFTER_EVENT` |
+| POST | `/api/rehearsals` · `ChoirDirector` | `{ "choirId?", "isJoint?", "eventId?", "locationId?", "startTime", "endTime", "note?", "songs": [{ "songId", "note" }] }` | 200 `RehearsalDto` | 400 `VALIDATION_FAILED` (`REHEARSAL_TIME_INVALID`, `REHEARSAL_START_IN_PAST`, `REHEARSAL_SONG_DUPLICATE`) · 403 `CHOIR_NOT_LEAD` (buổi tập chung) · 404 `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND`, `SONG_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `LOOKUP_INACTIVE`, `REHEARSAL_TIME_CONFLICT`, `REHEARSAL_CHOIR_TIME_CONFLICT`, `SONG_INACTIVE`, `REHEARSAL_AFTER_EVENT` |
 | GET | `/api/rehearsals?eventId=&fromDate=&toDate=&pageNumber=&pageSize=` · `ChoirDirector` | — | 200 `PagedList<RehearsalDto>` | 400 `VALIDATION_FAILED` (`REPORT_DATE_RANGE_INVALID`) |
-| PUT | `/api/rehearsals/{id}` · `ChoirDirector` | `{ "eventId?", "locationId?", "startTime", "endTime", "note?" }` | 200 `RehearsalDto` | 400 `VALIDATION_FAILED` (`REHEARSAL_TIME_INVALID`), `REHEARSAL_START_IN_PAST` · 404 `REHEARSAL_NOT_FOUND`, `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `REHEARSAL_ALREADY_PASSED`, `LITURGICAL_EVENT_CANCELLED`, `LOOKUP_INACTIVE`, `REHEARSAL_TIME_CONFLICT`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT` (đổi sự kiện), `REHEARSAL_JOINT_EVENT_LOCKED`, `REHEARSAL_AFTER_EVENT` · 403 `CHOIR_NOT_LEAD` (buổi tập chung) |
+| PUT | `/api/rehearsals/{id}` · `ChoirDirector` | `{ "eventId?", "locationId?", "startTime", "endTime", "note?" }` | 200 `RehearsalDto` | 400 `VALIDATION_FAILED` (`REHEARSAL_TIME_INVALID`), `REHEARSAL_START_IN_PAST` · 404 `REHEARSAL_NOT_FOUND`, `LITURGICAL_EVENT_NOT_FOUND`, `LOOKUP_NOT_FOUND` · 409 `REHEARSAL_ALREADY_PASSED`, `LITURGICAL_EVENT_CANCELLED`, `LOOKUP_INACTIVE`, `REHEARSAL_TIME_CONFLICT`, `REHEARSAL_CHOIR_TIME_CONFLICT`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT` (đổi sự kiện), `REHEARSAL_JOINT_EVENT_LOCKED`, `REHEARSAL_AFTER_EVENT` · 403 `CHOIR_NOT_LEAD` (buổi tập chung) |
 | DELETE | `/api/rehearsals/{id}` · `ChoirDirector` | — | 204 | 404 `REHEARSAL_NOT_FOUND` · 409 `REHEARSAL_HAS_ATTENDANCE` |
 | GET | `/api/rehearsals/default-songs?eventId=` · `ChoirDirector` | — | 200 `RehearsalSongDto[]` | 404 `LITURGICAL_EVENT_NOT_FOUND` |
 
@@ -2437,6 +2437,8 @@ phục vụ, không phụ trách sự kiện (sửa sẽ trả 403 `CHOIR_NOT_LE
   diễn ra giữ giờ bắt đầu cũ vẫn sửa được).
 - Có `eventId` thì `endTime` không được sau giờ lễ (409 `REHEARSAL_AFTER_EVENT`); kết thúc đúng giờ lễ thì được.
 - 409 `REHEARSAL_TIME_CONFLICT`: nơi tập đã có buổi tập khác trùng giờ. Không chọn `locationId` thì không kiểm trùng.
+- 409 `REHEARSAL_CHOIR_TIME_CONFLICT`: ca đoàn đã có buổi tập khác trùng giờ (dù khác nơi tập, dù không chọn `locationId`).
+  Buổi tập chung tính cho mọi ca đoàn phục vụ sự kiện. Khi sửa chỉ kiểm nếu đổi `startTime` / `endTime`.
 - `songs` bắt buộc gửi (có thể `[]`), không trùng `songId`; thứ tự trong mảng là thứ tự hiển thị — server tự đánh
   `displayOrder` từ 1. `note` của từng bài tối đa 500 ký tự.
 - `GET`: mọi buổi tập — đã qua, đang diễn ra, sắp tới — giờ bắt đầu muộn nhất trước. `fromDate` / `toDate` là ngày theo giờ

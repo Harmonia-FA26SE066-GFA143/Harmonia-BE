@@ -69,6 +69,14 @@ public class RehearsalService(
             return Result<RehearsalDto>.Failure(locationError);
         }
 
+        // A choir cannot be at two rehearsals at once, whatever the location.
+        if (await rehearsalRepository.HasChoirConflictAsync(
+                request.IsJoint ? null : request.ChoirId, request.IsJoint ? request.EventId : null,
+                request.StartTime, request.EndTime, null, cancellationToken))
+        {
+            return Result<RehearsalDto>.Failure(ErrorCodes.RehearsalChoirTimeConflict);
+        }
+
         var songIds = request.Songs.Select(i => i.SongId).ToList();
         var songs = await songRepository.ListAsync(x => songIds.Contains(x.Id), cancellationToken);
         if (songs.Count != songIds.Count)
@@ -176,9 +184,17 @@ public class RehearsalService(
             return Result<RehearsalDto>.Failure(locationError);
         }
 
+        // Checked only on a time change, so a note edit is not blocked by a clash saved before this rule.
+        var isRescheduled = rehearsal.StartTime != request.StartTime || rehearsal.EndTime != request.EndTime;
+        if (isRescheduled && await rehearsalRepository.HasChoirConflictAsync(
+                rehearsal.ChoirId, rehearsal.IsJoint ? rehearsal.EventId : null,
+                request.StartTime, request.EndTime, rehearsal.Id, cancellationToken))
+        {
+            return Result<RehearsalDto>.Failure(ErrorCodes.RehearsalChoirTimeConflict);
+        }
+
         // Members only need to hear about a new time or place, not a note or program edit.
-        var isTimeOrPlaceChanged = rehearsal.StartTime != request.StartTime || rehearsal.EndTime != request.EndTime
-            || rehearsal.LocationId != request.LocationId;
+        var isTimeOrPlaceChanged = isRescheduled || rehearsal.LocationId != request.LocationId;
 
         rehearsal.EventId = request.EventId;
         rehearsal.LocationId = request.LocationId;

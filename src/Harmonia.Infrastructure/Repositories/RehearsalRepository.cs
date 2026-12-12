@@ -177,6 +177,29 @@ public class RehearsalRepository(HarmoniaDbContext dbContext)
             x => x.LocationId == locationId && x.StartTime < end && start < x.EndTime && x.Id != excludeId,
             cancellationToken);
 
+    public async Task<bool> HasChoirConflictAsync(
+        Guid? choirId, Guid? jointEventId, DateTime start, DateTime end, Guid? excludeId,
+        CancellationToken cancellationToken)
+    {
+        List<Guid> choirIds = choirId is { } id
+            ? [id]
+            : jointEventId is { } eventId
+                ? await DbContext.LiturgicalEventChoirs.AsNoTracking()
+                    .Where(x => x.EventId == eventId).Select(x => x.ChoirId).ToListAsync(cancellationToken)
+                : [];
+        if (choirIds.Count == 0)
+        {
+            return false;
+        }
+
+        return await DbContext.Rehearsals.AsNoTracking().AnyAsync(
+            x => x.StartTime < end && start < x.EndTime && x.Id != excludeId
+                && ((x.ChoirId != null && choirIds.Contains(x.ChoirId.Value))
+                    || (x.IsJoint && DbContext.LiturgicalEventChoirs.Any(
+                        c => c.EventId == x.EventId && choirIds.Contains(c.ChoirId)))),
+            cancellationToken);
+    }
+
     public Task<bool> HasEndingAfterAsync(Guid eventId, DateTime utc, CancellationToken cancellationToken) =>
         DbContext.Rehearsals.AnyAsync(x => x.EventId == eventId && x.EndTime > utc, cancellationToken);
 

@@ -2922,6 +2922,38 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task RehearsalHasChoirConflict_MatchesSameChoirAndJointRehearsalsOfServedEvents_Async()
+    {
+        var location = new WorshipLocation { Id = Guid.NewGuid(), Name = "Main church" };
+        var paul = new Choir { Id = Guid.NewGuid(), Name = "Paul" };
+        var cecilia = new Choir { Id = Guid.NewGuid(), Name = "Cecilia" };
+        var idle = new Choir { Id = Guid.NewGuid(), Name = "Idle" };
+        var mass = new LiturgicalEvent { Id = Guid.NewGuid(), EventDate = VietnamTime.Today.AddDays(5), LocationId = location.Id };
+        var start = DateTime.UtcNow.AddDays(1);
+        var own = new Rehearsal { Id = Guid.NewGuid(), ChoirId = paul.Id, StartTime = start, EndTime = start.AddHours(1) };
+        var joint = new Rehearsal { Id = Guid.NewGuid(), IsJoint = true, EventId = mass.Id, StartTime = start.AddHours(3), EndTime = start.AddHours(4) };
+        await using (var seed = _db.NewContext())
+        {
+            seed.AddRange(location, paul, cecilia, idle, mass, own, joint);
+            seed.LiturgicalEventChoirs.Add(new LiturgicalEventChoir { Id = Guid.NewGuid(), EventId = mass.Id, ChoirId = cecilia.Id });
+            await seed.SaveChangesAsync(_ct);
+        }
+
+        await using var context = _db.NewContext();
+        var repository = new RehearsalRepository(context);
+
+        // Same choir at another place; the rehearsal itself is skipped on edit; touching ends do not clash.
+        Assert.True(await repository.HasChoirConflictAsync(paul.Id, null, start, start.AddHours(1), null, _ct));
+        Assert.False(await repository.HasChoirConflictAsync(paul.Id, null, start, start.AddHours(1), own.Id, _ct));
+        Assert.False(await repository.HasChoirConflictAsync(paul.Id, null, start.AddHours(1), start.AddHours(2), null, _ct));
+        // A joint rehearsal blocks the choirs serving its event, and a new joint one checks each of them.
+        Assert.True(await repository.HasChoirConflictAsync(cecilia.Id, null, start.AddHours(3), start.AddHours(4), null, _ct));
+        Assert.False(await repository.HasChoirConflictAsync(idle.Id, null, start.AddHours(3), start.AddHours(4), null, _ct));
+        Assert.True(await repository.HasChoirConflictAsync(null, mass.Id, start.AddHours(3), start.AddHours(4), null, _ct));
+        Assert.False(await repository.HasChoirConflictAsync(null, null, start, start.AddHours(4), null, _ct));
+    }
+
+    [Fact]
     public async Task RehearsalUpcomingAndSearch_IncludeOngoing_AndFilterByParishDate_Async()
     {
         var now = DateTime.UtcNow;

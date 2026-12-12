@@ -184,6 +184,7 @@ public static class ErrorStatusMap
         [ErrorCodes.RehearsalStartInPast] = StatusCodes.Status400BadRequest,
         [ErrorCodes.RehearsalAfterEvent] = StatusCodes.Status409Conflict,
         [ErrorCodes.RehearsalTimeConflict] = StatusCodes.Status409Conflict,
+        [ErrorCodes.RehearsalChoirTimeConflict] = StatusCodes.Status409Conflict,
         [ErrorCodes.RehearsalAlreadyPassed] = StatusCodes.Status409Conflict,
         [ErrorCodes.RehearsalHasAttendance] = StatusCodes.Status409Conflict,
         [ErrorCodes.RehearsalJointEventLocked] = StatusCodes.Status409Conflict,

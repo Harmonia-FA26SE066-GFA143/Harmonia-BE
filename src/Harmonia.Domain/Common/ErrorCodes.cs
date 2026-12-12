@@ -359,6 +359,8 @@ public static class ErrorCodes
 
     public const string RehearsalTimeConflict = "REHEARSAL_TIME_CONFLICT";
 
+    public const string RehearsalChoirTimeConflict = "REHEARSAL_CHOIR_TIME_CONFLICT";
+
     public const string RehearsalAlreadyPassed = "REHEARSAL_ALREADY_PASSED";
 
     public const string RehearsalAttendanceNotFound = "REHEARSAL_ATTENDANCE_NOT_FOUND";

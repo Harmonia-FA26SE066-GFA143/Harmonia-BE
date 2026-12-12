@@ -11,6 +11,14 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-12-12
+
+### Không phá vỡ
+
+- `POST api/rehearsals`, `PUT api/rehearsals/{id}`: thêm 409 `REHEARSAL_CHOIR_TIME_CONFLICT` (mã mới) — ca đoàn đã có buổi
+  tập khác trùng giờ, dù khác địa điểm. Buổi tập chung tính cho mọi ca đoàn phục vụ sự kiện. Khi sửa chỉ kiểm nếu đổi giờ.
+  Web hiện câu "Ca đoàn đã có buổi tập khác vào giờ này".
+
 ## 2026-12-11
 
 ### Phá vỡ

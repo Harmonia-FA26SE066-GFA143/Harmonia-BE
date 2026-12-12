@@ -279,6 +279,7 @@ Trạng thái bảng: `Draft` / `Suggested` → `Finalized`, mở lại thì v�
 | BR-RHS-03 | Buổi tập chung phải gắn sự kiện, không gắn ca đoàn, chỉ ca trưởng ca đoàn phụ trách tạo và quản lý; không chuyển sang sự kiện khác | `CHOIR_NOT_LEAD`, `REHEARSAL_JOINT_EVENT_LOCKED` |
 | BR-RHS-04 | Không gắn sự kiện đã huỷ | `LITURGICAL_EVENT_CANCELLED` |
 | BR-RHS-05 | Một địa điểm không có hai buổi tập chồng giờ | `REHEARSAL_TIME_CONFLICT` |
+| BR-RHS-05a | Một ca đoàn không có hai buổi tập chồng giờ, dù khác địa điểm; buổi tập chung tính cho mọi ca đoàn phục vụ sự kiện; khi sửa chỉ kiểm nếu đổi giờ | `REHEARSAL_CHOIR_TIME_CONFLICT` |
 | BR-RHS-06 | Ca viên trùng lễ khác thì chỉ cảnh báo khi tạo / sửa buổi tập | — |
 | BR-RHS-07 | Không sửa buổi tập hay danh sách bài của nó sau khi đã kết thúc | `REHEARSAL_ALREADY_PASSED` |
 | BR-RHS-08 | Không xoá buổi tập đã có điểm danh | `REHEARSAL_HAS_ATTENDANCE` |
