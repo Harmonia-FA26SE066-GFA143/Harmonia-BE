@@ -141,11 +141,23 @@ public class SongRepository(HarmoniaDbContext dbContext)
             })
             .ToListAsync(cancellationToken);
 
+        // Separate query: a nested collection here needs SQL APPLY. Inactive slots stay listed, as on the classification screen.
+        var slots = (await (
+                from c in DbContext.SongClassifications
+                where ids.Contains(c.SongId) && c.TargetType == ClassificationTarget.LiturgicalSlot
+                join sl in DbContext.LiturgicalSlots on c.TargetId equals sl.Id
+                orderby sl.DefaultOrder, sl.Name
+                select new { c.SongId, sl.Id, sl.Name })
+            .AsNoTracking()
+            .ToListAsync(cancellationToken))
+            .ToLookup(x => x.SongId, x => (x.Id, x.Name));
+
         return rows.ToDictionary(
             x => x.Id,
             x => new SongStats(
                 Enum.GetValues<MaterialType>().ToDictionary(t => t, t => x.MaterialTypes.Count(m => m == t)),
-                x.IsClassified, x.TimesUsed, x.LastUsedDate, x.SheetMusicPublicId));
+                x.IsClassified, x.TimesUsed, x.LastUsedDate, x.SheetMusicPublicId,
+                slots[x.Id].ToList()));
     }
 
     public async Task<bool> IsInUseAsync(Guid id, CancellationToken cancellationToken) =>

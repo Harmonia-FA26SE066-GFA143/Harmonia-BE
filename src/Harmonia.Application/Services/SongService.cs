@@ -215,6 +215,8 @@ public class SongService(ISongRepository songRepository, IFileStorageService fil
             dto.SheetMusicThumbnailUrl = songStats?.SheetMusicPublicId is { } publicId
                 ? fileStorageService.GetThumbnailUrl(publicId)
                 : null;
+            dto.LiturgicalSlots = songStats?.LiturgicalSlots?
+                .Select(x => new SongClassificationSummaryDto { Id = x.Id, Name = x.Name }).ToList() ?? [];
         }
 
         return dtos;

@@ -53,6 +53,23 @@ public class SongServiceTests
     }
 
     [Fact]
+    public async Task GetById_ReturnsClassifiedLiturgicalSlots_Async()
+    {
+        var song = StubSong();
+        var slotId = Guid.NewGuid();
+        _repository.GetStatsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateOnly>(), _ct)
+            .Returns(new Dictionary<Guid, SongStats>
+            {
+                [song.Id] = new(new Dictionary<MaterialType, int>(), true, 0, null, null, [(slotId, "Entrance")]),
+            });
+
+        var dto = (await _sut.GetByIdAsync(song.Id, _ct)).Value!;
+
+        var slot = Assert.Single(dto.LiturgicalSlots);
+        Assert.Equal((slotId, "Entrance"), (slot.Id, slot.Name));
+    }
+
+    [Fact]
     public async Task GetById_SheetMusic_ReturnsThumbnailUrl_Async()
     {
         var song = StubSong();

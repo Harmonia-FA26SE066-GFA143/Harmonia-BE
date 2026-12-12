@@ -2367,6 +2367,29 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task SongStats_LiturgicalSlots_ComeFromClassification_NotFromPastSongLists_Async()
+    {
+        var seed = await SeedReportsAsync();
+        var entrance = new LiturgicalSlot { Id = Guid.NewGuid(), Name = "Entrance", DefaultOrder = 1 };
+        var closing = new LiturgicalSlot { Id = Guid.NewGuid(), Name = "Closing", DefaultOrder = 5, IsActive = false };
+        await using (var arrange = _db.NewContext())
+        {
+            arrange.AddRange(entrance, closing);
+            arrange.AddRange(
+                new SongClassification { Id = Guid.NewGuid(), SongId = seed.KyrieId, TargetType = ClassificationTarget.LiturgicalSlot, TargetId = closing.Id },
+                new SongClassification { Id = Guid.NewGuid(), SongId = seed.KyrieId, TargetType = ClassificationTarget.LiturgicalSlot, TargetId = entrance.Id });
+            await arrange.SaveChangesAsync(_ct);
+        }
+        await using var context = _db.NewContext();
+
+        var stats = await new SongRepository(context).GetStatsAsync([seed.KyrieId, seed.GloriaId], VietnamTime.Today, _ct);
+
+        // Kyrie served in "Report slot" in past lists; only its classified slots count, inactive one included.
+        Assert.Equal([(entrance.Id, "Entrance"), (closing.Id, "Closing")], stats[seed.KyrieId].LiturgicalSlots!);
+        Assert.Empty(stats[seed.GloriaId].LiturgicalSlots!);
+    }
+
+    [Fact]
     public async Task GetUsage_CountsPastPublishedEventsWithApprovedList_AndListsUnusedActiveSongs_Async()
     {
         var seed = await SeedReportsAsync();

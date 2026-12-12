@@ -1436,7 +1436,8 @@ Thư viện bài hát và phân loại bài hát (UC-21 / FE-27, FE-29).
   "isClassified": true,
   "timesUsed": 3,
   "lastUsedDate": "2026-10-18",
-  "sheetMusicThumbnailUrl": "https://res.cloudinary.com/.../authenticated/s--sig--/pg_1,w_160,h_220,c_limit,q_auto:low,f_auto/....jpg"
+  "sheetMusicThumbnailUrl": "https://res.cloudinary.com/.../authenticated/s--sig--/pg_1,w_160,h_220,c_limit,q_auto:low,f_auto/....jpg",
+  "liturgicalSlots": [{ "id": "guid", "name": "Nhập lễ" }, { "id": "guid", "name": "Hiệp lễ" }]
 }
 ```
 
@@ -1447,6 +1448,8 @@ Thư viện bài hát và phân loại bài hát (UC-21 / FE-27, FE-29).
 - `sheetMusicThumbnailUrl`: ảnh xem trước trang 1 của bản nhạc (`SheetMusic`) đang hoạt động cũ nhất, tối đa 160×220,
   WebP/AVIF/JPEG tuỳ trình duyệt; `null` khi bài chưa có bản nhạc. URL **không hết hạn** (quyết định 2026-11-10, chấp
   nhận rủi ro chia sẻ link vì ảnh quá nhỏ để đọc/in) — xem bản đầy đủ qua `GET api/music-materials?songId=` (URL ngắn hạn).
+- `liturgicalSlots`: vị trí trong lễ ca trưởng gán cho bài qua `PUT api/songs/{id}/classification`, xếp theo thứ tự
+  vị trí; `[]` khi chưa gán. Vị trí đã bị tắt vẫn hiện. **Không** suy từ vị trí bài từng hát trong các danh sách đã qua.
 
 | Method | Route | Body | Thành công | Lỗi |
 |---|---|---|---|---|

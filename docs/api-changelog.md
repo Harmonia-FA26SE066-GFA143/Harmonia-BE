@@ -15,6 +15,9 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- `GET api/songs`, `GET/POST/PUT api/songs/{id}`: `SongDto` thêm `liturgicalSlots: [{ id, name }]` — vị trí trong lễ ca
+  trưởng gán khi phân loại bài (kể cả vị trí đã tắt), xếp theo thứ tự vị trí, `[]` khi chưa gán. Web dùng trường này để
+  hiện phần phụng vụ trong kho bài hát, thay cho việc suy từ các lễ đã hát trước đây.
 - `POST api/rehearsals`, `PUT api/rehearsals/{id}`: thêm 409 `REHEARSAL_CHOIR_TIME_CONFLICT` (mã mới) — ca đoàn đã có buổi
   tập khác trùng giờ, dù khác địa điểm. Buổi tập chung tính cho mọi ca đoàn phục vụ sự kiện. Khi sửa chỉ kiểm nếu đổi giờ.
   Web hiện câu "Ca đoàn đã có buổi tập khác vào giờ này".

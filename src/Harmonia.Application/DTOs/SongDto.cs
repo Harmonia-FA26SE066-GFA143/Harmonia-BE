@@ -35,4 +35,10 @@ public class SongDto
     /// Open the full score through the music-materials list, whose URLs are short-lived.
     /// </summary>
     public string? SheetMusicThumbnailUrl { get; set; }
+
+    /// <summary>
+    /// Liturgical slots the director classified the song under, by slot order; inactive slots included.
+    /// Not derived from the slots the song filled in past song lists.
+    /// </summary>
+    public List<SongClassificationSummaryDto> LiturgicalSlots { get; set; } = [];
 }
