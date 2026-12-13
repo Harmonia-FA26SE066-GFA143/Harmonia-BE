@@ -2,13 +2,25 @@ namespace Harmonia.Application.DTOs;
 
 /// <summary>
 /// Advisory score of a recording against the assignment's MIDI reference, computed on request and never stored.
-/// Scores are 0–100; <see cref="Score"/> weighs pitch 70% and rhythm 30%.
+/// Scores are 0–100. A sung recording (<see cref="Vocal"/>): <see cref="Score"/> weighs pitch 70% and rhythm 30%.
+/// An instrument recording (<see cref="Instrument"/>): chords 60% and rhythm 40%, with no pitch score or track.
 /// </summary>
-/// <param name="CoveragePercent">Share of the reference melody the recording reached; informational, not in the score.</param>
-/// <param name="TrackName">The MIDI track (voice part) the recording matched best.</param>
+/// <param name="PitchScore">Null for an instrument recording.</param>
+/// <param name="CoveragePercent">Share of the reference the recording reached; informational, not in the score.</param>
+/// <param name="TrackName">The MIDI track (voice part) the recording matched best; null for an instrument recording,
+/// which is compared with every track together.</param>
 public record PracticeAudioScoreResponse(
-    int Score, int PitchScore, int RhythmScore, int CoveragePercent, string TrackName)
+    int Score, int? PitchScore, int RhythmScore, int CoveragePercent, string? TrackName)
 {
+    public const string Vocal = "Vocal";
+    public const string Instrument = "Instrument";
+
+    /// <summary><see cref="Vocal"/> or <see cref="Instrument"/>: which way the recording was scored.</summary>
+    public string RecordingKind { get; init; } = Vocal;
+
+    /// <summary>Share of chords played right (root and major/minor); null for a sung recording.</summary>
+    public int? ChordScore { get; init; }
+
     /// <summary>The worst stretches of the recording, at most five, in recording order.</summary>
     public IReadOnlyList<PracticeScoreIssue> Issues { get; init; } = [];
 

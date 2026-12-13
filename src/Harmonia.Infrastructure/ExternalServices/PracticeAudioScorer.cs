@@ -11,7 +11,7 @@ using NAudio.Wave.SampleProviders;
 namespace Harmonia.Infrastructure.ExternalServices;
 
 /// <summary>
-/// Signal-analysis scoring of a sung recording against the notes.json of a MIDI material:
+/// Signal-analysis scoring of a recording against the notes.json of a MIDI material. A sung recording:
 /// 1. decode to mono 16 kHz (WAV in managed code, MP3/M4A through Windows Media Foundation);
 /// 2. track the sung pitch with YIN, one frame every 100 ms;
 /// 3. align the sung frames to each reference track with subsequence DTW, ignoring the octave so a man singing
@@ -19,8 +19,9 @@ namespace Harmonia.Infrastructure.ExternalServices;
 /// 4. pitch = share of frames within half a semitone; rhythm = how steady the singing is within each 5-second stretch
 ///    and how little the tempo changes between stretches. The overall tempo is the singer's choice, not scored;
 /// 5. list the worst 5-second stretches (flat, sharp, rushing, dragging) for the AI comment and the client.
+/// An instrument recording is scored on chords instead (PracticeAudioScorer.Chords.cs).
 /// </summary>
-public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioScorer> logger) : IPracticeAudioScorer
+public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioScorer> logger) : IPracticeAudioScorer
 {
     public const int SampleRate = 16000;
 
@@ -46,44 +47,63 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
     private const double IssueTempoPercent = 20;
 
     public async Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
-        Stream audio, string fileName, string notesUrl, CancellationToken cancellationToken)
+        Stream audio, string fileName, string notesUrl, bool asInstrument, CancellationToken cancellationToken)
     {
         var notes = await DownloadAsync(notesUrl, cancellationToken);
         return notes is null
             ? Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.ExternalStorageFailed)
-            : Score(audio, fileName, notes);
+            : Score(audio, fileName, notes, asInstrument);
     }
 
     public async Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
-        string audioUrl, string fileName, string notesUrl, CancellationToken cancellationToken)
+        string audioUrl, string fileName, string notesUrl, bool asInstrument, CancellationToken cancellationToken)
     {
         var audio = await DownloadAsync(audioUrl, cancellationToken);
         if (audio is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.ExternalStorageFailed);
 
         using var stream = new MemoryStream(audio);
-        return await ScoreAsync(stream, fileName, notesUrl, cancellationToken);
+        return await ScoreAsync(stream, fileName, notesUrl, asInstrument, cancellationToken);
     }
 
-    /// <summary>The whole analysis, without network access.</summary>
-    public static Result<PracticeAudioScoreResponse> Score(Stream audio, string fileName, byte[] notesJson)
+    /// <summary>One reference note of notes.json, times in seconds.</summary>
+    private readonly record struct Note(int Track, int Pitch, double Start, double End);
+
+    /// <summary>
+    /// Where the matched frames sit in time (frame indexes, 100 ms each) and which reference frames start something
+    /// new: a note for a sung line, a chord for an instrument. Timing is judged only at those onsets.
+    /// </summary>
+    private sealed record Timeline(int[] SungFrames, int[] RefFrames, bool[] RefOnsets);
+
+    /// <summary>
+    /// The whole analysis, without network access. <paramref name="asInstrument"/> scores chords against every track
+    /// together instead of a sung line against the best track.
+    /// </summary>
+    public static Result<PracticeAudioScoreResponse> Score(Stream audio, string fileName, byte[] notesJson, bool asInstrument = false)
     {
         var samples = Decode(audio, fileName);
         if (samples is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
 
-        var sung = Voiced(TrackPitch(samples)).Take(MaxSungFrames).ToList();
-        if (sung.Count < MinVoicedFrames) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
-
-        List<(string Name, List<(int Frame, double Pitch)> Frames)> tracks;
+        List<(int Id, string Name)> tracks;
+        List<Note> notes;
         try
         {
-            tracks = ReadReference(notesJson);
+            (tracks, notes) = ReadNotes(notesJson);
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
         {
             return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
         }
 
+        return asInstrument ? ScoreChords(samples, notes) : ScoreVoice(samples, tracks, notes);
+    }
+
+    private static Result<PracticeAudioScoreResponse> ScoreVoice(float[] samples, List<(int Id, string Name)> tracks, List<Note> notes)
+    {
+        var sung = Voiced(TrackPitch(samples)).Take(MaxSungFrames).ToList();
+        if (sung.Count < MinVoicedFrames) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
+
         var best = tracks
+            .Select(t => (t.Name, Frames: ReferencePitches(notes.Where(n => n.Track == t.Id).ToList())))
             .Where(t => t.Frames.Count > 0)
             .Select(t => Compare(sung, t.Frames, t.Name))
             .MaxBy(x => x.Score);
@@ -159,8 +179,7 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
             rms[f] = Math.Sqrt(sum / Window);
         }
 
-        // Relative to the loud part of the recording, so a quiet phone mic still counts; 95th percentile ignores clicks.
-        var gate = Math.Max(1e-3, 0.1 * rms.Order().ElementAt((int)(frameCount * 0.95)));
+        var gate = Gate(rms);
 
         var pitches = new double[frameCount];
         var d = new double[MaxLag + 2];
@@ -207,39 +226,44 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
         return pitches;
     }
 
+    /// <summary>Loudness below which a frame is silence: relative to the loud part of the recording, so a quiet phone mic
+    /// still counts; the 95th percentile ignores clicks.</summary>
+    private static double Gate(double[] rms) => Math.Max(1e-3, 0.1 * rms.Order().ElementAt((int)(rms.Length * 0.95)));
+
     private static IEnumerable<(int Frame, double Pitch)> Voiced(double[] pitches) =>
         pitches.Select((p, i) => (Frame: i, Pitch: p)).Where(x => !double.IsNaN(x.Pitch));
 
-    /// <summary>Per track of notes.json (schema v1): the highest note sounding at each frame centre.</summary>
-    private static List<(string Name, List<(int Frame, double Pitch)> Frames)> ReadReference(byte[] notesJson)
+    /// <summary>Tracks and notes of notes.json (schema v1).</summary>
+    private static (List<(int Id, string Name)> Tracks, List<Note> Notes) ReadNotes(byte[] notesJson)
     {
         using var document = JsonDocument.Parse(notesJson);
         var root = document.RootElement;
         var notes = root.GetProperty("notes").EnumerateArray()
-            .Select(n => (
-                Track: n.GetProperty("track").GetInt32(),
-                Pitch: n.GetProperty("pitch").GetInt32(),
-                Start: n.GetProperty("start").GetDouble(),
-                End: n.GetProperty("start").GetDouble() + n.GetProperty("duration").GetDouble()))
+            .Select(n => new Note(
+                n.GetProperty("track").GetInt32(),
+                n.GetProperty("pitch").GetInt32(),
+                n.GetProperty("start").GetDouble(),
+                n.GetProperty("start").GetDouble() + n.GetProperty("duration").GetDouble()))
             .ToList();
-
-        return root.GetProperty("tracks").EnumerateArray()
+        var tracks = root.GetProperty("tracks").EnumerateArray()
             .Select(t => (Id: t.GetProperty("id").GetInt32(), Name: t.GetProperty("name").GetString() ?? string.Empty))
-            .Select(t =>
-            {
-                var trackNotes = notes.Where(n => n.Track == t.Id).ToList();
-                var end = trackNotes.Count == 0 ? 0 : trackNotes.Max(n => n.End);
-                var pitches = new double[(int)Math.Ceiling(end / FrameSeconds)];
-                for (var f = 0; f < pitches.Length; f++)
-                {
-                    var time = (f + 0.5) * FrameSeconds;
-                    pitches[f] = trackNotes.Where(n => n.Start <= time && time < n.End)
-                        .Select(n => (double)n.Pitch).DefaultIfEmpty(double.NaN).Max();
-                }
-
-                return (t.Name, Voiced(pitches).ToList());
-            })
             .ToList();
+        return (tracks, notes);
+    }
+
+    /// <summary>The highest of <paramref name="notes"/> sounding at each frame centre, silent frames left out.</summary>
+    private static List<(int Frame, double Pitch)> ReferencePitches(List<Note> notes)
+    {
+        var end = notes.Count == 0 ? 0 : notes.Max(n => n.End);
+        var pitches = new double[(int)Math.Ceiling(end / FrameSeconds)];
+        for (var f = 0; f < pitches.Length; f++)
+        {
+            var time = (f + 0.5) * FrameSeconds;
+            pitches[f] = notes.Where(n => n.Start <= time && time < n.End)
+                .Select(n => (double)n.Pitch).DefaultIfEmpty(double.NaN).Max();
+        }
+
+        return Voiced(pitches).ToList();
     }
 
     /// <summary>Distance in semitones ignoring the octave, 0..6.</summary>
@@ -256,41 +280,40 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
         return d > 6 ? d - 12 : d;
     }
 
-    private static PracticeAudioScoreResponse Compare(
-        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, string trackName)
+    /// <summary>
+    /// Subsequence DTW of n recording frames against m reference frames: the recording may cover only part of the
+    /// reference, so it may start and end anywhere in it. Walks back from the cheapest end; a recording frame matched
+    /// to several reference frames keeps its closest distance and its earliest reference frame.
+    /// </summary>
+    private static (int I, int J, double Distance)[] Align(int n, int m, Func<int, int, double> cost)
     {
-        int n = sung.Count, m = reference.Count;
-        // Subsequence DTW: the recording may cover only part of the reference, so it may start and end anywhere in it.
         var direction = new byte[n * m];
         var previous = new double[m];
         var current = new double[m];
-        for (var j = 0; j < m; j++) previous[j] = PitchDistance(sung[0].Pitch, reference[j].Pitch);
+        for (var j = 0; j < m; j++) previous[j] = cost(0, j);
 
         for (var i = 1; i < n; i++)
         {
-            current[0] = previous[0] + PitchDistance(sung[i].Pitch, reference[0].Pitch);
+            current[0] = previous[0] + cost(i, 0);
             direction[i * m] = 1;
             for (var j = 1; j < m; j++)
             {
-                var cost = PitchDistance(sung[i].Pitch, reference[j].Pitch);
                 var (best, step) = (previous[j - 1], (byte)0);
                 if (previous[j] < best) (best, step) = (previous[j], (byte)1);
                 if (current[j - 1] < best) (best, step) = (current[j - 1], (byte)2);
-                current[j] = best + cost;
+                current[j] = best + cost(i, j);
                 direction[i * m + j] = step;
             }
 
             (previous, current) = (current, previous);
         }
 
-        // Walk back from the cheapest end. A sung frame matched to several reference frames keeps its closest
-        // pitch and its earliest reference frame.
         var end = Array.IndexOf(previous, previous.Min());
         var matches = new (int I, int J, double Distance)[n];
         var bestDistance = Enumerable.Repeat(double.MaxValue, n).ToArray();
         for (int i = n - 1, j = end; ;)
         {
-            var distance = PitchDistance(sung[i].Pitch, reference[j].Pitch);
+            var distance = cost(i, j);
             if (distance < bestDistance[i]) bestDistance[i] = distance;
             matches[i] = (i, j, bestDistance[i]);
             if (i == 0) break;
@@ -302,22 +325,56 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
             }
         }
 
+        return matches;
+    }
+
+    /// <summary>Onset flags: the first reference frame, the frame after a rest, and every frame whose label changes.</summary>
+    private static bool[] OnsetsWhere(int[] refFrames, Func<int, bool> sameAsPrevious) =>
+        refFrames.Select((frame, j) => j == 0 || frame != refFrames[j - 1] + 1 || !sameAsPrevious(j)).ToArray();
+
+    private static double Coverage(Timeline timeline, (int I, int J, double Distance)[] matches)
+    {
+        var refFrames = timeline.RefFrames;
+        var span = refFrames[^1] - refFrames[0] + 1;
+        var covered = refFrames[matches[^1].J] - refFrames[matches[0].J] + 1;
+        return Math.Clamp((double)covered / span, 0, 1);
+    }
+
+    private static PracticeAudioScoreResponse Compare(
+        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, string trackName)
+    {
+        var matches = Align(sung.Count, reference.Count, (i, j) => PitchDistance(sung[i].Pitch, reference[j].Pitch));
+        var refFrames = reference.Select(x => x.Frame).ToArray();
+        var timeline = new Timeline(
+            sung.Select(x => x.Frame).ToArray(), refFrames,
+            OnsetsWhere(refFrames, j => reference[j].Pitch == reference[j - 1].Pitch));
+
         var pitch = matches.Average(x => x.Distance <= 0.5 ? 1 : x.Distance <= 1 ? 0.5 : 0);
+        var rhythm = Rhythm(timeline, matches);
 
-        var rhythm = Rhythm(sung, reference, matches);
+        var issues = new List<(double Severity, PracticeScoreIssue Issue)>();
+        foreach (var stretch in Stretches(timeline, matches))
+        {
+            // Wrong notes (over two semitones off) are mistakes, not tuning, and are left out of the offset.
+            var offsets = stretch.Matches.Select(x => SignedPitchDistance(sung[x.I].Pitch, reference[x.J].Pitch))
+                .Where(d => Math.Abs(d) <= 2).ToList();
+            if (offsets.Count * 2 >= stretch.Matches.Count && Math.Abs(offsets.Average()) is var offset && offset >= IssueSemitones)
+            {
+                issues.Add((offset / IssueSemitones, new PracticeScoreIssue(stretch.Start, stretch.End,
+                    offsets.Average() < 0 ? PracticeScoreIssue.Flat : PracticeScoreIssue.Sharp, Math.Round(offset, 1))));
+            }
 
-        var span = reference[^1].Frame - reference[0].Frame + 1;
-        var covered = reference[matches[^1].J].Frame - reference[matches[0].J].Frame + 1;
-        var coverage = Math.Clamp((double)covered / span, 0, 1);
+            if (TempoIssue(stretch) is { } tempo) issues.Add(tempo);
+        }
 
         return new PracticeAudioScoreResponse(
             Score: (int)Math.Round(100 * (0.7 * pitch + 0.3 * rhythm)),
             PitchScore: (int)Math.Round(100 * pitch),
             RhythmScore: (int)Math.Round(100 * rhythm),
-            CoveragePercent: (int)Math.Round(100 * coverage),
+            CoveragePercent: (int)Math.Round(100 * Coverage(timeline, matches)),
             TrackName: trackName)
         {
-            Issues = FindIssues(sung, reference, matches),
+            Issues = Worst(issues),
         };
     }
 
@@ -335,51 +392,49 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
     }
 
     /// <summary>
-    /// The first sung frame matched to each reference note onset (the pitch changes, or a rest ends), as times in
-    /// seconds. Inside one held pitch every alignment costs the same, so DTW places frames there arbitrarily;
-    /// onsets are where the alignment is pinned down, and only they are used to judge timing.
+    /// The first recording frame matched to each reference onset, as times in seconds. Inside one held note or chord
+    /// every alignment costs the same, so DTW places frames there arbitrarily; onsets are where the alignment is
+    /// pinned down, and only they are used to judge timing.
     /// </summary>
-    private static (double[] RefTimes, double[] SungTimes) Onsets(
-        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, IEnumerable<(int I, int J, double Distance)> matches)
+    private static (double[] RefTimes, double[] SungTimes) Onsets(Timeline timeline, IEnumerable<(int I, int J, double Distance)> matches)
     {
-        var onsets = matches
-            .Where(x => x.J == 0 || reference[x.J].Pitch != reference[x.J - 1].Pitch || reference[x.J].Frame != reference[x.J - 1].Frame + 1)
-            .GroupBy(x => x.J)
-            .Select(g => g.First())
-            .ToList();
-        return (onsets.Select(x => reference[x.J].Frame * FrameSeconds).ToArray(),
-            onsets.Select(x => sung[x.I].Frame * FrameSeconds).ToArray());
+        var onsets = matches.Where(x => timeline.RefOnsets[x.J]).GroupBy(x => x.J).Select(g => g.First()).ToList();
+        return (onsets.Select(x => timeline.RefFrames[x.J] * FrameSeconds).ToArray(),
+            onsets.Select(x => timeline.SungFrames[x.I] * FrameSeconds).ToArray());
     }
 
     /// <summary>
-    /// Matches grouped by <see cref="IssueSeconds"/> of reference time, keeping groups with a second of singing and
-    /// three onsets over two seconds of reference; that is enough to fit a line through the onsets.
+    /// Matches grouped by <see cref="IssueSeconds"/> of reference time, keeping groups with a second of recording and
+    /// three onsets over two seconds of reference; that is enough to fit a line through the onsets. Start and End are
+    /// recording seconds, for issues.
     /// </summary>
-    private static IEnumerable<(double[] RefTimes, double[] SungTimes, List<(int I, int J, double Distance)> Matches)> Stretches(
-        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, (int I, int J, double Distance)[] matches) =>
-        matches.GroupBy(x => (int)(reference[x.J].Frame * FrameSeconds / IssueSeconds))
+    private static IEnumerable<(double[] RefTimes, double[] SungTimes, List<(int I, int J, double Distance)> Matches, double Start, double End)> Stretches(
+        Timeline timeline, (int I, int J, double Distance)[] matches) =>
+        matches.GroupBy(x => (int)(timeline.RefFrames[x.J] * FrameSeconds / IssueSeconds))
             .Select(g => g.ToList())
             .Where(w => w.Count >= MinVoicedFrames / 2)
             .Select(w =>
             {
-                var (refTimes, sungTimes) = Onsets(sung, reference, w);
-                return (RefTimes: refTimes, SungTimes: sungTimes, Matches: w);
+                var (refTimes, sungTimes) = Onsets(timeline, w);
+                return (RefTimes: refTimes, SungTimes: sungTimes, Matches: w,
+                    Start: Math.Round(timeline.SungFrames[w[0].I] * FrameSeconds, 1),
+                    End: Math.Round((timeline.SungFrames[w[^1].I] + 1) * FrameSeconds, 1));
             })
             .Where(w => w.RefTimes.Length >= 3 && w.RefTimes[^1] - w.RefTimes[0] >= 2);
 
     /// <summary>
-    /// Steadiness: mean distance of the onsets from each stretch's own line, 0.08 s free (the pitch tracker needs a
-    /// frame or so to lock on), zero at 0.38 s. Stability: spread of the stretches' tempos around their median, 10% free, zero at 50%.
-    /// A breath or a slowing down costs only the stretches it falls in, instead of adding up over the whole song.
+    /// Steadiness: mean distance of the onsets from each stretch's own line, 0.08 s free (the analysis needs a frame
+    /// or so to lock on), zero at 0.38 s. Stability: spread of the stretches' tempos around their median, 10% free,
+    /// zero at 50%. A breath or a slowing down costs only the stretches it falls in, instead of adding up over the
+    /// whole song. The overall tempo is the performer's choice and is not scored.
     /// </summary>
-    private static double Rhythm(
-        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, (int I, int J, double Distance)[] matches)
+    private static double Rhythm(Timeline timeline, (int I, int J, double Distance)[] matches)
     {
-        var fits = Stretches(sung, reference, matches).Select(w => Fit(w.RefTimes, w.SungTimes)).ToList();
+        var fits = Stretches(timeline, matches).Select(w => Fit(w.RefTimes, w.SungTimes)).ToList();
         if (fits.Count == 0)
         {
             // A recording too short to cut: judge it whole.
-            var (refTimes, sungTimes) = Onsets(sung, reference, matches);
+            var (refTimes, sungTimes) = Onsets(timeline, matches);
             if (refTimes.Length < 2) return 0;
             var whole = Fit(refTimes, sungTimes);
             if (whole.Slope <= 0) return 0;
@@ -396,37 +451,19 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
         return steadiness * stability;
     }
 
-    /// <summary>
-    /// Per stretch of reference time: a steady pitch offset (wrong notes, over two semitones off, left out: they are
-    /// mistakes, not tuning) and a local tempo off the reference. Keeps the worst, in recording order.
-    /// </summary>
-    private static List<PracticeScoreIssue> FindIssues(
-        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, (int I, int J, double Distance)[] matches)
+    /// <summary>A stretch whose local tempo is well off the reference's.</summary>
+    private static (double Severity, PracticeScoreIssue Issue)? TempoIssue(
+        (double[] RefTimes, double[] SungTimes, List<(int I, int J, double Distance)> Matches, double Start, double End) stretch)
     {
-        var issues = new List<(double Severity, PracticeScoreIssue Issue)>();
-        foreach (var (refTimes, sungTimes, window) in Stretches(sung, reference, matches))
-        {
-            var start = Math.Round(sungTimes[0], 1);
-            var end = Math.Round(sungTimes[^1] + FrameSeconds, 1);
+        var percent = (Fit(stretch.RefTimes, stretch.SungTimes).Slope - 1) * 100;
+        if (Math.Abs(percent) < IssueTempoPercent) return null;
 
-            var offsets = window.Select(x => SignedPitchDistance(sung[x.I].Pitch, reference[x.J].Pitch))
-                .Where(d => Math.Abs(d) <= 2).ToList();
-            if (offsets.Count * 2 >= window.Count && Math.Abs(offsets.Average()) is var offset && offset >= IssueSemitones)
-            {
-                issues.Add((offset / IssueSemitones, new PracticeScoreIssue(
-                    start, end, offsets.Average() < 0 ? PracticeScoreIssue.Flat : PracticeScoreIssue.Sharp, Math.Round(offset, 1))));
-            }
-
-            var percent = (Fit(refTimes, sungTimes).Slope - 1) * 100;
-            if (Math.Abs(percent) >= IssueTempoPercent)
-            {
-                // Taking less time than the reference means singing faster.
-                issues.Add((Math.Abs(percent) / IssueTempoPercent, new PracticeScoreIssue(
-                    start, end, percent < 0 ? PracticeScoreIssue.Rushing : PracticeScoreIssue.Dragging, Math.Round(Math.Abs(percent)))));
-            }
-        }
-
-        return issues.OrderByDescending(x => x.Severity).Take(MaxIssues)
-            .Select(x => x.Issue).OrderBy(x => x.StartSeconds).ToList();
+        // Taking less time than the reference means playing or singing faster.
+        return (Math.Abs(percent) / IssueTempoPercent, new PracticeScoreIssue(stretch.Start, stretch.End,
+            percent < 0 ? PracticeScoreIssue.Rushing : PracticeScoreIssue.Dragging, Math.Round(Math.Abs(percent))));
     }
+
+    /// <summary>The <see cref="MaxIssues"/> most severe, in recording order.</summary>
+    private static List<PracticeScoreIssue> Worst(IEnumerable<(double Severity, PracticeScoreIssue Issue)> issues) =>
+        issues.OrderByDescending(x => x.Severity).Take(MaxIssues).Select(x => x.Issue).OrderBy(x => x.StartSeconds).ToList();
 }

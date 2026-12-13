@@ -430,9 +430,8 @@ public static class ErrorCodes
     // Automatic scoring compares against a MIDI material; the assignment has none attached.
     public const string PracticeReferenceMissing = "PRACTICE_REFERENCE_MISSING";
 
-    // The member receives the assignment only through instrument skills; pitch tracking cannot read chords,
-    // so the director listens instead.
-    public const string PracticeScoringNotSupported = "PRACTICE_SCORING_NOT_SUPPORTED";
+    // The director marked the assignment PracticeKind.Other: nothing the scorer can measure, the director listens.
+    public const string PracticeScoringNotApplicable = "PRACTICE_SCORING_NOT_APPLICABLE";
 
     // 12. Notification.
     // A notification belonging to someone else is reported as NOTIFICATION_NOT_FOUND, so there is

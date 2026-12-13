@@ -1339,6 +1339,9 @@ namespace Harmonia.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("MaterialId")
                         .HasColumnType("uniqueidentifier");
 

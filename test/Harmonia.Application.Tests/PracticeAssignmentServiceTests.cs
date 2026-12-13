@@ -50,7 +50,8 @@ public class PracticeAssignmentServiceTests
             _assignments, _events, _songs, _materials, _skills, _members, _memberSkills, _submissions,
             _notifications, _storage, _settings, _scope, _scorer, _comments, mapper);
         // Passes the score through; PracticeScoreCommentServiceTests covers the comment.
-        _comments.AddCommentAsync(Arg.Any<Result<PracticeAudioScoreResponse>>(), Arg.Any<CancellationToken>())
+        _comments.AddCommentAsync(
+                Arg.Any<Result<PracticeAudioScoreResponse>>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<Result<PracticeAudioScoreResponse>>());
 
         _storage.UploadAsync(default!, default!, default!, default, default)
@@ -111,6 +112,20 @@ public class PracticeAssignmentServiceTests
                 && x.ReferenceId == result.Value.Id
                 && x.RecipientUserIds.SequenceEqual(new[] { _activeMember.UserId })),
             _ct);
+    }
+
+    [Fact]
+    public async Task Create_SavesKind_DefaultsToAny_Async()
+    {
+        var instrument = Request(AssignmentScope.All);
+        instrument.Kind = PracticeKind.Instrument;
+
+        var result = await _sut.CreateAsync(instrument, _ct);
+        await _sut.CreateAsync(Request(AssignmentScope.All), _ct);
+
+        Assert.Equal(PracticeKind.Instrument, result.Value!.Kind);
+        await _assignments.Received(1).AddAsync(Arg.Is<PracticeAssignment>(x => x.Kind == PracticeKind.Instrument), _ct);
+        await _assignments.Received(1).AddAsync(Arg.Is<PracticeAssignment>(x => x.Kind == PracticeKind.Any), _ct);
     }
 
     [Fact]
@@ -220,6 +235,21 @@ public class PracticeAssignmentServiceTests
         Assert.Equal(("New", "Bars 1-8", due), (assignment.Title, assignment.Instruction, assignment.DueDate));
         Assert.Null(result.Value!.RecipientCount);
         await _assignments.Received(1).SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Update_KindLeftOut_KeepsIt_KindSent_ChangesIt_Async()
+    {
+        var assignment = Existing();
+        assignment.Kind = PracticeKind.Vocal;
+        var due = assignment.DueDate;
+
+        await _sut.UpdateAsync(assignment.Id, new UpdatePracticeAssignmentRequest { Title = "T", DueDate = due }, _ct);
+        Assert.Equal(PracticeKind.Vocal, assignment.Kind);
+
+        await _sut.UpdateAsync(
+            assignment.Id, new UpdatePracticeAssignmentRequest { Title = "T", DueDate = due, Kind = PracticeKind.Other }, _ct);
+        Assert.Equal(PracticeKind.Other, assignment.Kind);
     }
 
     /// <summary>A published event two days ahead at 18:00 Vietnam time (11:00 UTC).</summary>
@@ -767,7 +797,7 @@ public class PracticeAssignmentServiceTests
         var assignment = ReceivedAssignment();
         var expected = new PracticeAudioScoreResponse(90, 92, 85, 100, "Alto");
         _assignments.GetReferenceNotesPublicIdAsync(assignment.Id, _ct).Returns("notes.json");
-        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", _ct)
+        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", false, _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
@@ -782,7 +812,7 @@ public class PracticeAssignmentServiceTests
         var assignment = ReceivedAssignment();
         var expected = new PracticeAudioScoreResponse(90, 92, 85, 100, "Alto");
         _assignments.GetReferenceNotesPublicIdAsync(assignment.Id, _ct).Returns("notes.json");
-        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.mp4", "signed:notes.json", _ct)
+        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.mp4", "signed:notes.json", false, _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio("take.mp4"), _ct);
@@ -791,15 +821,56 @@ public class PracticeAssignmentServiceTests
     }
 
     [Fact]
-    public async Task ScoreMyRecording_InstrumentOnly_ReturnsNotSupportedWithoutScoring_Async()
+    public async Task ScoreMyRecording_InstrumentOnly_ScoresChords_Async()
     {
         var assignment = ReceivedAssignment();
+        var expected = new PracticeAudioScoreResponse(75, null, 70, 100, null)
+        {
+            RecordingKind = PracticeAudioScoreResponse.Instrument, ChordScore = 78,
+        };
         _assignments.IsInstrumentOnlyForMemberAsync(assignment.Id, _activeMember.Id, _ct).Returns(true);
+        _assignments.GetReferenceNotesPublicIdAsync(assignment.Id, _ct).Returns("notes.json");
+        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", true, _ct)
+            .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
 
-        Assert.Equal(ErrorCodes.PracticeScoringNotSupported, result.Code);
-        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(Stream)!, default!, default!, default);
+        Assert.Equal(expected, result.Value);
+    }
+
+    [Fact]
+    public async Task ScoreMyRecording_KindOther_ReturnsNotApplicableWithoutScoring_Async()
+    {
+        var assignment = ReceivedAssignment();
+        assignment.Kind = PracticeKind.Other;
+
+        var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
+
+        Assert.Equal(ErrorCodes.PracticeScoringNotApplicable, result.Code);
+        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(Stream)!, default!, default!, default, default);
+    }
+
+    [Theory]
+    [InlineData(PracticeKind.Vocal, false)]
+    [InlineData(PracticeKind.Instrument, true)]
+    public async Task ScoreMyRecording_KindChosen_WinsOverSkills_AndPassesAssignmentTextToAi_Async(PracticeKind kind, bool asInstrument)
+    {
+        var assignment = ReceivedAssignment();
+        assignment.Kind = kind;
+        assignment.Title = "Kyrie";
+        assignment.Instruction = "Mind the refrain";
+        var expected = new PracticeAudioScoreResponse(80, 80, 80, 100, "Alto");
+        _assignments.IsInstrumentOnlyForMemberAsync(assignment.Id, _activeMember.Id, _ct).Returns(!asInstrument);
+        _assignments.GetReferenceNotesPublicIdAsync(assignment.Id, _ct).Returns("notes.json");
+        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", asInstrument, _ct)
+            .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
+
+        var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
+
+        Assert.Equal(expected, result.Value);
+        await _assignments.DidNotReceiveWithAnyArgs().IsInstrumentOnlyForMemberAsync(default, default, default);
+        await _comments.Received(1).AddCommentAsync(
+            Arg.Any<Result<PracticeAudioScoreResponse>>(), "Kyrie", "Mind the refrain", _ct);
     }
 
     [Fact]

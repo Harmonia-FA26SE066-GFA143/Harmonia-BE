@@ -25,6 +25,8 @@ public class PracticeAssignmentDto
 
     public AssignmentScope Scope { get; set; }
 
+    public PracticeKind Kind { get; set; }
+
     public DateTime DueDate { get; set; }
 
     public List<Guid> SkillIds { get; set; } = [];

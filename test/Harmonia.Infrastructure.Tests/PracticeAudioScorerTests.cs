@@ -138,6 +138,104 @@ public class PracticeAudioScorerTests
         Assert.True(result.Value!.RhythmScore <= 50, $"rhythm {result.Value.RhythmScore}");
     }
 
+    // C – G – Am – F three times, bass note first.
+    private static readonly int[][] Progression = Enumerable.Repeat(new[]
+    {
+        new[] { 48, 55, 60, 64 }, new[] { 43, 50, 55, 59 }, new[] { 45, 52, 57, 60 }, new[] { 41, 48, 53, 57 },
+    }, 3).SelectMany(x => x).ToArray();
+    private const double ChordSeconds = 2;
+
+    /// <summary>Plucked chords: each note with four harmonics, decaying like a strummed string. Null plays silence.</summary>
+    private static MemoryStream Strum(IEnumerable<int[]?> chords, double seconds = ChordSeconds)
+    {
+        const int rate = 22050;
+        var samples = new List<float>();
+        foreach (var chord in chords)
+        {
+            for (var i = 0; i < rate * seconds; i++)
+            {
+                if (chord is null) { samples.Add(0); continue; }
+                var t = (double)i / rate;
+                var value = chord.Sum(pitch =>
+                {
+                    var f = 440 * Math.Pow(2, (pitch - 69) / 12.0);
+                    return Enumerable.Range(1, 4).Sum(h => Math.Sin(2 * Math.PI * f * h * t) / h);
+                });
+                samples.Add((float)(0.1 * value * Math.Exp(-1.5 * t)));
+            }
+        }
+
+        return Wav(samples.ToArray(), rate);
+    }
+
+    /// <summary>notes.json schema v1 of a progression: bass notes on one track, the rest on another.</summary>
+    private static byte[] ChordNotes(int[][] chords) =>
+        JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            schemaVersion = 1,
+            tracks = new[] { new { id = 0, name = "Bass" }, new { id = 1, name = "Upper" } },
+            notes = chords.SelectMany((chord, n) => chord.Select((pitch, k) =>
+                new { pitch, start = n * ChordSeconds, duration = ChordSeconds, velocity = 90, track = k == 0 ? 0 : 1 })),
+        });
+
+    [Fact]
+    public void ScoreInstrument_RightChords_ScoresChordsHigh()
+    {
+        var result = PracticeAudioScorer.Score(Strum(Progression), "take.wav", ChordNotes(Progression), asInstrument: true);
+
+        Assert.True(result.IsSuccess, result.Code);
+        var score = result.Value!;
+        Assert.Equal("Instrument", score.RecordingKind);
+        Assert.Null(score.PitchScore);
+        Assert.Null(score.TrackName);
+        Assert.True(score.ChordScore >= 80, $"chords {score.ChordScore}");
+        Assert.True(score.RhythmScore >= 80, $"rhythm {score.RhythmScore}");
+        Assert.DoesNotContain(score.Issues, x => x.Kind is "KeyShift" or "WrongChord" or "Stopped");
+    }
+
+    [Fact]
+    public void ScoreInstrument_EveryOtherChordWrong_ScoresChordsLow()
+    {
+        // A tritone away shares at most one note with the right chord.
+        var played = Progression.Select((chord, n) => n % 2 == 1 ? chord.Select(p => p + 6).ToArray() : chord);
+
+        var result = PracticeAudioScorer.Score(Strum(played), "take.wav", ChordNotes(Progression), asInstrument: true);
+
+        Assert.True(result.Value!.ChordScore <= 60, $"chords {result.Value.ChordScore}");
+        Assert.Contains(result.Value.Issues, x => x.Kind == "WrongChord");
+    }
+
+    [Fact]
+    public void ScoreInstrument_TwoSemitonesHigher_ReportsKeyShiftAndScoresInThatKey()
+    {
+        var played = Progression.Select(chord => chord.Select(p => p + 2).ToArray());
+
+        var result = PracticeAudioScorer.Score(Strum(played), "take.wav", ChordNotes(Progression), asInstrument: true);
+
+        Assert.Contains(result.Value!.Issues, x => x is { Kind: "KeyShift", Amount: 2 });
+        Assert.True(result.Value.ChordScore >= 80, $"chords {result.Value.ChordScore}");
+    }
+
+    [Fact]
+    public void ScoreInstrument_StopsForTwoSeconds_ReportsStop()
+    {
+        int[]?[] played = [.. Progression.Take(6), null, .. Progression.Skip(6)];
+
+        var result = PracticeAudioScorer.Score(Strum(played), "take.wav", ChordNotes(Progression), asInstrument: true);
+
+        var stop = Assert.Single(result.Value!.Issues, x => x.Kind == "Stopped");
+        Assert.InRange(stop.Amount, 1.5, 2.5);
+    }
+
+    [Fact]
+    public void ScoreInstrument_SteadyButSlower_IsNotPenalised()
+    {
+        var result = PracticeAudioScorer.Score(Strum(Progression, seconds: 3), "take.wav", ChordNotes(Progression), asInstrument: true);
+
+        Assert.True(result.Value!.RhythmScore >= 80, $"rhythm {result.Value.RhythmScore}");
+        Assert.True(result.Value.ChordScore >= 80, $"chords {result.Value.ChordScore}");
+    }
+
     [Fact]
     public void Score_Silence_ReturnsAudioUnreadable()
     {

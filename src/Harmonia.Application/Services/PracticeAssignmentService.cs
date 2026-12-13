@@ -76,6 +76,7 @@ public class PracticeAssignmentService(
             Title = request.Title,
             Instruction = request.Instruction,
             Scope = request.Scope,
+            Kind = request.Kind,
             DueDate = request.DueDate,
             Materials = materialIds
                 .Select((id, i) => new PracticeAssignmentMaterial { Id = Guid.NewGuid(), MaterialId = id, DisplayOrder = i })
@@ -180,6 +181,7 @@ public class PracticeAssignmentService(
         assignment.Title = request.Title;
         assignment.Instruction = request.Instruction;
         assignment.DueDate = request.DueDate;
+        if (request.Kind is { } kind) assignment.Kind = kind;
         await practiceAssignmentRepository.SaveChangesAsync(cancellationToken);
 
         return Result<PracticeAssignmentDto>.Success(mapper.Map<PracticeAssignmentDto>(assignment));
@@ -347,17 +349,25 @@ public class PracticeAssignmentService(
         var assignment = await practiceAssignmentRepository.GetByIdForMemberAsync(assignmentId, member.Id, cancellationToken);
         if (assignment is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAssignmentNotFound);
 
+        if (assignment.Kind == PracticeKind.Other)
+            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeScoringNotApplicable);
+
         if (CheckAudio(file) is { } fileError) return Result<PracticeAudioScoreResponse>.Failure(fileError);
 
-        if (await practiceAssignmentRepository.IsInstrumentOnlyForMemberAsync(assignment.Id, member.Id, cancellationToken))
-            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeScoringNotSupported);
+        // The director's kind wins; with Any, a member reached only through instrument skills gets chords scored.
+        var asInstrument = assignment.Kind switch
+        {
+            PracticeKind.Vocal => false,
+            PracticeKind.Instrument => true,
+            _ => await practiceAssignmentRepository.IsInstrumentOnlyForMemberAsync(assignment.Id, member.Id, cancellationToken),
+        };
 
         var notesId = await practiceAssignmentRepository.GetReferenceNotesPublicIdAsync(assignment.Id, cancellationToken);
         if (notesId is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
 
         var score = await audioScorer.ScoreAsync(
-            file!.Content, file.FileName, fileStorageService.GetSignedUrl(notesId), cancellationToken);
-        return await scoreCommentService.AddCommentAsync(score, cancellationToken);
+            file!.Content, file.FileName, fileStorageService.GetSignedUrl(notesId), asInstrument, cancellationToken);
+        return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction, cancellationToken);
     }
 
     private static string? CheckAudio(FileContent? file)

@@ -42,7 +42,8 @@ public interface IPracticeAssignmentRepository : IGenericRepository<PracticeAssi
 
     /// <summary>
     /// True when a skill-group assignment reaches the member only through approved instrument skills, so there is
-    /// no sung line to score. A member who also matches a vocal (or any non-instrument) target is scored.
+    /// no sung line and the chords are scored instead. A member who also matches a vocal (or any non-instrument)
+    /// target is scored as a singer.
     /// </summary>
     Task<bool> IsInstrumentOnlyForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken);
 

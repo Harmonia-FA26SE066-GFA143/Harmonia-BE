@@ -21,6 +21,8 @@ public class PracticeAssignment : BaseAuditableEntity
 
     public AssignmentScope Scope { get; set; }
 
+    public PracticeKind Kind { get; set; }
+
     public DateTime DueDate { get; set; }
 
     public Guid? ChoirId { get; set; }

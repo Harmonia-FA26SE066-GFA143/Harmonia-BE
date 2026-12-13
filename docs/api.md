@@ -2128,6 +2128,7 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
   "title": "Tập bài Nhập lễ",
   "instruction": "Thu âm bè Soprano, đoạn điệp khúc | null",
   "scope": "SkillGroup",
+  "kind": "Vocal",
   "dueDate": "2026-10-12T15:00:00Z",
   "skillIds": ["guid"],
   "memberIds": [],
@@ -2140,9 +2141,9 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 | Method | Path | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | GET | `/api/practice-assignments?eventId=&songId=&choirId=&skillId=&keyword=&pageNumber=&pageSize=` | — | 200 `PagedList<PracticeAssignmentDto>` | 404 `CHOIR_NOT_FOUND` (`choirId` không phải ca đoàn mình phụ trách) |
-| PUT | `/api/practice-assignments/{id}` — chỉ sửa tiêu đề, hướng dẫn, hạn nộp; người nhận và tài liệu giữ nguyên; sửa được cả khi đã có bài nộp | `{ "title", "instruction?", "dueDate" }` | 200 `PracticeAssignmentDto` | 400 `PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_DUE_DATE_AFTER_EVENT` (cả hai chỉ kiểm khi đổi `dueDate`; bài quá hạn vẫn sửa được tiêu đề) · 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` (cả bài của ca đoàn khác) |
+| PUT | `/api/practice-assignments/{id}` — chỉ sửa tiêu đề, hướng dẫn, hạn nộp, loại bài; người nhận và tài liệu giữ nguyên; sửa được cả khi đã có bài nộp | `{ "title", "instruction?", "dueDate", "kind?" }` (`kind` bỏ trống / `null` = giữ nguyên) | 200 `PracticeAssignmentDto` | 400 `PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_DUE_DATE_AFTER_EVENT` (cả hai chỉ kiểm khi đổi `dueDate`; bài quá hạn vẫn sửa được tiêu đề) · 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` (cả bài của ca đoàn khác) |
 | DELETE | `/api/practice-assignments/{id}` — huỷ bài khi chưa ai nộp; không gửi thông báo (thông báo cũ mở ra 404) | — | 204 | 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` · 409 `PRACTICE_ASSIGNMENT_HAS_SUBMISSIONS` |
-| POST | `/api/practice-assignments` | `{ "choirId", "title", "instruction?", "scope", "dueDate", "eventId?", "songId?", "materialIds?", "materialId?", "skillIds?", "memberIds?" }` | 200 `PracticeAssignmentDto` | 400 `VALIDATION_FAILED` (`PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_TARGET_REQUIRED`), `PRACTICE_DUE_DATE_AFTER_EVENT` (có `eventId` mà hạn nộp sau giờ bắt đầu lễ) · 404 `LITURGICAL_EVENT_NOT_FOUND`, `SONG_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `SKILL_NOT_FOUND`, `MEMBER_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `SONG_INACTIVE`, `SKILL_INACTIVE` · 422 `PRACTICE_ASSIGNMENT_NO_RECIPIENTS` |
+| POST | `/api/practice-assignments` | `{ "choirId", "title", "instruction?", "scope", "kind?", "dueDate", "eventId?", "songId?", "materialIds?", "materialId?", "skillIds?", "memberIds?" }` | 200 `PracticeAssignmentDto` | 400 `VALIDATION_FAILED` (`PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_TARGET_REQUIRED`), `PRACTICE_DUE_DATE_AFTER_EVENT` (có `eventId` mà hạn nộp sau giờ bắt đầu lễ) · 404 `LITURGICAL_EVENT_NOT_FOUND`, `SONG_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `SKILL_NOT_FOUND`, `MEMBER_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `SONG_INACTIVE`, `SKILL_INACTIVE` · 422 `PRACTICE_ASSIGNMENT_NO_RECIPIENTS` |
 
 - `GET`: bài tập ca trưởng đã giao, tất cả hoặc của một sự kiện (`eventId`), hạn nộp muộn nhất trước.
   Tên bài hát / tư liệu lấy theo `songId` / `materialId`; bài nộp của từng bài tập xem ở `GET …/{id}/submissions`.
@@ -2171,6 +2172,7 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
   "title": "Tập bài Nhập lễ",
   "instruction": "Thu âm bè Soprano, đoạn điệp khúc | null",
   "scope": "SkillGroup",
+  "kind": "Vocal",
   "dueDate": "2026-10-12T15:00:00Z",
   "eventId": "guid | null",
   "eventDate": "2026-10-13 | null",
@@ -2198,7 +2200,7 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 | GET | `/api/practice-assignments/mine?isOpen=&status=&hasSubmission=&pageNumber=&pageSize=` | 200 `PagedList<PracticeAssignmentDetailDto>` | 404 `MEMBER_NOT_FOUND` |
 | GET | `/api/practice-assignments/mine/counts` | 200 `MyPracticeAssignmentCountsResponse` | 404 `MEMBER_NOT_FOUND` |
 | GET | `/api/practice-assignments/mine/{id}` | 200 `PracticeAssignmentDetailDto` | 404 `MEMBER_NOT_FOUND`, `PRACTICE_ASSIGNMENT_NOT_FOUND` |
-| POST | `/api/practice-assignments/mine/{id}/score` — multipart `file` (`.mp3`, `.m4a`, `.mp4`, `.wav`, ≤ 20 MB) | 200 `PracticeAudioScoreResponse` | 400 `PRACTICE_AUDIO_REQUIRED`, `PRACTICE_AUDIO_TYPE_NOT_ALLOWED` · 404 `MEMBER_NOT_FOUND`, `PRACTICE_ASSIGNMENT_NOT_FOUND` · 413 `PRACTICE_AUDIO_TOO_LARGE` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_SUPPORTED` · 502 `EXTERNAL_STORAGE_FAILED` |
+| POST | `/api/practice-assignments/mine/{id}/score` — multipart `file` (`.mp3`, `.m4a`, `.mp4`, `.wav`, ≤ 20 MB) | 200 `PracticeAudioScoreResponse` | 400 `PRACTICE_AUDIO_REQUIRED`, `PRACTICE_AUDIO_TYPE_NOT_ALLOWED` · 404 `MEMBER_NOT_FOUND`, `PRACTICE_ASSIGNMENT_NOT_FOUND` · 413 `PRACTICE_AUDIO_TOO_LARGE` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_APPLICABLE` · 502 `EXTERNAL_STORAGE_FAILED` |
 
 **Chấm thử trước khi nộp — `POST mine/{id}/score`.** Điểm tham khảo, **không lưu**, không nộp bài; file phân tích xong bỏ
 luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản mẫu MIDI của bài tập (`notes.json` của tư liệu MIDI hoặc
@@ -2211,25 +2213,53 @@ luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản 
     { "startSeconds": 12.3, "endSeconds": 17.1, "kind": "Flat", "amount": 0.6 },
     { "startSeconds": 40.0, "endSeconds": 45.2, "kind": "Rushing", "amount": 25 }
   ],
-  "aiComment": "Bạn vào nhịp đều và giữ đúng bè. Đoạn giây 12–17 bạn hát hơi thấp, hãy nghe lại và lấy hơi trước nốt cao."
+  "aiComment": "Bạn vào nhịp đều và giữ đúng bè. Đoạn giây 12–17 bạn hát hơi thấp, hãy nghe lại và lấy hơi trước nốt cao.",
+  "recordingKind": "Vocal", "chordScore": null
 }
 ```
 
-- Thang 0–100; `score` = 70% `pitchScore` + 30% `rhythmScore`. `coveragePercent`: phần giai điệu mẫu bản thu đã hát
-  tới, chỉ để xem, không tính vào điểm. `trackName`: track (bè) của MIDI khớp nhất với bản thu.
+Bản thu nhạc cụ (`recordingKind` = `Instrument`):
+
+```json
+{
+  "score": 74, "pitchScore": null, "chordScore": 78, "rhythmScore": 68, "coveragePercent": 95, "trackName": null,
+  "recordingKind": "Instrument",
+  "issues": [
+    { "startSeconds": 0.0, "endSeconds": 92.4, "kind": "KeyShift", "amount": 2 },
+    { "startSeconds": 31.2, "endSeconds": 33.5, "kind": "Stopped", "amount": 2.3 },
+    { "startSeconds": 50.1, "endSeconds": 55.0, "kind": "WrongChord", "amount": 60 }
+  ],
+  "aiComment": "…"
+}
+```
+
+- `recordingKind`: cách chấm, theo **`kind` của bài tập** (ca trưởng chọn lúc tạo / sửa bài):
+  - `Vocal` → chấm giọng hát, `Instrument` → chấm hợp âm — cho **mọi** người nộp, bất kể kỹ năng.
+  - `Any` (mặc định, cả bài cũ) → người nộp chỉ nhận bài qua kỹ năng nhạc cụ đã duyệt (Guitar, Organ…) thì chấm
+    `Instrument`, còn lại `Vocal` (người có cả kỹ năng hát được giao vẫn chấm `Vocal`).
+  - `Other` (đọc Thánh vịnh, bắt nhịp…) → **không chấm tự động**: 422 `PRACTICE_SCORING_NOT_APPLICABLE`; ca viên vẫn nộp
+    bài bình thường, ca trưởng nghe và nhận xét. FE nên ẩn nút chấm thử khi `kind` = `Other`.
+  Áp cho cả `POST /api/practice-submissions/{id}/score`.
+- Thang 0–100. `Vocal`: `score` = 70% `pitchScore` + 30% `rhythmScore`, `chordScore` = `null`. `Instrument`: `score` =
+  60% `chordScore` + 40% `rhythmScore`, `pitchScore` = `null`, `trackName` = `null` (so với **mọi track cộng lại** — hòa
+  âm của bài). `coveragePercent`: phần bài mẫu bản thu đã tới, chỉ để xem, không tính vào điểm. `trackName`: track (bè)
+  của MIDI khớp nhất với bản thu.
+- `chordScore`: tỉ lệ khung đúng hợp âm — so **gốc hợp âm và trưởng/thứ** (24 hợp âm ba), không phân biệt hợp âm 7, sus,
+  thế bấm hay đảo. Khung bản mẫu không thành hợp âm (một nốt đơn) không tính. Nếu cả bản thu ở tông khác hẳn bản mẫu
+  thì báo `KeyShift` và chấm hợp âm theo tông đó (không trừ điểm — có thể ca trưởng cố ý đổi tông).
 - `rhythmScore`: độ đều của nhịp, đo ở các điểm vào nốt theo từng đoạn ~5 giây — trong đoạn có giữ nhịp đều không, và
   tempo giữa các đoạn có nhảy thất thường không. **Hát cả bài nhanh hay chậm đều hơn tempo của file mẫu không bị trừ**
   (tempo trong file thường không phải tempo ca đoàn hát); đoạn nhanh/chậm hẳn so với mẫu vẫn hiện ở `issues`.
 - `issues`: tối đa 5 đoạn lệch nhiều nhất, xếp theo thời gian, **giây tính trong bản thu** (để ca viên nghe lại). Mỗi đoạn
   ứng với ~5 giây của bài mẫu. `kind`: `Flat` (thấp) / `Sharp` (cao) — `amount` là số cung lệch trung bình (≥ 0,4);
-  `Rushing` (nhanh) / `Dragging` (chậm) — `amount` là % nhanh/chậm so với tempo mẫu (≥ 20). Không có đoạn nào → `[]`.
-- `aiComment`: 2–3 câu nhận xét tiếng Việt do AI (Gemini) viết **chỉ từ các con số trên** (không gửi file âm thanh hay
-  thông tin ca viên). AI lỗi, quá 20 giây hoặc hết lượt → `null`, điểm vẫn trả bình thường, không có mã lỗi. Mỗi lần gọi
+  `Rushing` (nhanh) / `Dragging` (chậm) — `amount` là % nhanh/chậm so với tempo mẫu (≥ 20). Riêng `Instrument`:
+  `WrongChord` — `amount` là % hợp âm sai trong đoạn (≥ 40); `Stopped` — dừng ≥ 1 giây khi bản mẫu vẫn đang vang,
+  `amount` là số giây; `KeyShift` — cả bản thu lệch tông, `amount` là số cung có dấu (dương = cao hơn), luôn hiện nếu
+  có. Không có đoạn nào → `[]`.
+- `aiComment`: 2–3 câu nhận xét tiếng Việt do AI (Gemini) viết từ các con số trên **và tiêu đề + hướng dẫn của bài tập**
+  (để nhận xét bám yêu cầu của ca trưởng; không gửi file âm thanh hay thông tin ca viên). AI lỗi, quá 20 giây hoặc hết lượt → `null`, điểm vẫn trả bình thường, không có mã lỗi. Mỗi lần gọi
   AI ghi một dòng `ai-usage-logs` với `feature` = `PracticeScoreComment`. Áp cho cả `POST /api/practice-submissions/{id}/score`.
-- Bản thu không đọc được hoặc quá ít tiếng hát → 422 `PRACTICE_AUDIO_UNREADABLE`.
-- Bài giao theo nhóm kỹ năng mà người nộp chỉ nhận qua kỹ năng nhạc cụ (đã duyệt) → 422 `PRACTICE_SCORING_NOT_SUPPORTED`:
-  bộ chấm dò một cao độ mỗi khung, không đọc được hợp âm. Người có cả kỹ năng hát được giao vẫn chấm. Áp cho cả
-  `POST /api/practice-submissions/{id}/score` (xét theo người nộp).
+- Bản thu không đọc được hoặc quá ít âm thanh để chấm → 422 `PRACTICE_AUDIO_UNREADABLE`.
 
 - Ca viên thấy bài tập khi: scope `All`; có tên trong target; hoặc **hiện đang** được duyệt một skill của target.
   Skill được duyệt sau vẫn thấy bài giao trước đó; ca viên vào đoàn sau thấy cả bài `All` cũ.
@@ -2332,7 +2362,7 @@ của người nộp); `keyword` (≤ 100 ký tự, không phân biệt hoa thư
 tiêu đề hoặc tên ca viên được giao đích danh. Mọi bộ lọc vẫn nằm trong phạm vi ca đoàn ca trưởng phụ trách (và bài chưa gắn ca
 đoàn). `.../{id}/submissions` bỏ qua `choirId`, `skillId`.
 | GET | `/api/practice-submissions/{id}` | 200 `PracticeSubmissionDetailDto` | 404 `PRACTICE_SUBMISSION_NOT_FOUND` |
-| POST | `/api/practice-submissions/{id}/score` | 200 `PracticeAudioScoreResponse` — điểm tự động tham khảo cho ca trưởng, **không lưu** (cùng cách chấm với `POST /api/practice-assignments/mine/{id}/score`) | 404 `PRACTICE_SUBMISSION_NOT_FOUND` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_SUPPORTED` · 502 `EXTERNAL_STORAGE_FAILED` |
+| POST | `/api/practice-submissions/{id}/score` | 200 `PracticeAudioScoreResponse` — điểm tự động tham khảo cho ca trưởng, **không lưu** (cùng cách chấm với `POST /api/practice-assignments/mine/{id}/score`) | 404 `PRACTICE_SUBMISSION_NOT_FOUND` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_APPLICABLE` · 502 `EXTERNAL_STORAGE_FAILED` |
 
 - `allAttempts`: mặc định `false` = mỗi ca viên chỉ lần nộp **mới nhất** của mỗi bài; `true` = mọi lần nộp.
 - `status` (`Submitted` | `Passed` | `NeedsRevision` | `Overdue`) lọc **sau** bước trên: hàng chờ chấm là

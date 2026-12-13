@@ -13,12 +13,33 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ## 2026-12-13
 
+### Phá vỡ
+
+- **[Phá vỡ]** Bỏ mã `PRACTICE_SCORING_NOT_SUPPORTED`: bài nhạc cụ giờ được chấm hợp âm thay vì trả 422.
+  **FE:** gỡ phần xử lý mã này.
+
 ### Không phá vỡ
 
-- `rhythmScore` của `POST api/practice-assignments/mine/{id}/score` và `POST api/practice-submissions/{id}/score` đổi
-  cách tính: đo độ đều ở các điểm vào nốt theo từng đoạn ~5 giây, **không còn trừ điểm khi cả bài hát nhanh / chậm đều
-  so với tempo file mẫu** (trước đây chậm hơn ~65% là 0 điểm nhịp), lấy hơi chỉ trừ ở đoạn có nó thay vì cộng dồn cả bài.
-  Trường và kiểu không đổi; điểm nhịp của cùng bản thu thường cao hơn trước.
+- **Loại bài tập `kind`** (`Any` | `Vocal` | `Instrument` | `Other`): `POST api/practice-assignments` nhận `kind?` (mặc định
+  `Any`), `PUT api/practice-assignments/{id}` nhận `kind?` (bỏ trống / `null` = giữ nguyên); `PracticeAssignmentDto` và
+  `PracticeAssignmentDetailDto` trả `kind`. Bài cũ là `Any`. Cần migration thêm cột `PracticeAssignments.Kind` trước khi deploy.
+  **Web (ca trưởng):** form tạo / sửa bài thêm ô "Loại bài tập": Không chỉ định (`Any`) / Giọng hát (`Vocal`) / Nhạc cụ
+  (`Instrument`) / Khác (`Other`).
+- **Chấm điểm theo `kind`** (`POST api/practice-assignments/mine/{id}/score`, `POST api/practice-submissions/{id}/score`):
+  `Vocal` → chấm giọng hát, `Instrument` → chấm hợp âm, cho mọi người nộp; `Any` → như trước (chỉ nhận bài qua kỹ năng nhạc
+  cụ thì chấm hợp âm, còn lại giọng hát); `Other` → 422 `PRACTICE_SCORING_NOT_APPLICABLE` (mã mới), không chấm tự động.
+  **Mobile:** bài `kind` = `Other` thì ẩn nút "Chấm thử"; nhận mã này thì hiện "Bài này không chấm tự động, ca trưởng sẽ
+  nghe và nhận xét".
+- **Chấm nhạc cụ:** `PracticeAudioScoreResponse` thêm `recordingKind` (`Vocal` | `Instrument`) và `chordScore` (`int?`).
+  `Instrument`: `score` = 60% `chordScore` + 40% `rhythmScore`, **`pitchScore` và `trackName` là `null`**. Bản thu giọng hát
+  không đổi (`recordingKind` = `Vocal`, `chordScore` = `null`). `issues` thêm `WrongChord` (`amount` = % hợp âm sai),
+  `Stopped` (số giây dừng), `KeyShift` (số cung lệch, dương = cao hơn).
+  **FE:** hiện bộ điểm theo `recordingKind` — `Instrument` thì hiện "Hợp âm" thay "Cao độ" và ẩn tên bè; `KeyShift` hiện như
+  cảnh báo ("lệch tông, hỏi lại ca trưởng"), không phải lỗi.
+- **`rhythmScore` đổi cách tính:** đo độ đều ở các điểm vào nốt (hoặc chỗ đổi hợp âm) theo từng đoạn ~5 giây, **không còn
+  trừ điểm khi cả bài nhanh / chậm đều so với tempo file mẫu** (trước đây chậm hơn ~65% là 0 điểm nhịp); lấy hơi chỉ trừ ở
+  đoạn có nó. Trường và kiểu không đổi; điểm nhịp của cùng bản thu thường cao hơn trước.
+- **`aiComment`** nay dựa thêm vào tiêu đề và hướng dẫn của bài tập, và nhận xét theo kiểu người hát / người đệm đàn.
 
 ## 2026-12-12
 

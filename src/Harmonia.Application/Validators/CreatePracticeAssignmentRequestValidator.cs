@@ -13,6 +13,7 @@ public class CreatePracticeAssignmentRequestValidator : AbstractValidator<Create
         RuleFor(x => x.Title).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Instruction).MaximumLength(1000);
         RuleFor(x => x.Scope).IsInEnum();
+        RuleFor(x => x.Kind).IsInEnum();
 
         RuleFor(x => x.DueDate)
             .GreaterThan(_ => DateTime.UtcNow)

@@ -29,9 +29,18 @@ public class PracticeSubmissionService(
             return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeSubmissionNotFound);
         }
 
-        if (await practiceAssignmentRepository.IsInstrumentOnlyForMemberAsync(
-                submission.PracticeAssignmentId, submission.MemberId, cancellationToken))
-            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeScoringNotSupported);
+        var assignment = submission.PracticeAssignment;
+        if (assignment.Kind == PracticeKind.Other)
+            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeScoringNotApplicable);
+
+        // The director's kind wins; with Any, a member reached only through instrument skills gets chords scored.
+        var asInstrument = assignment.Kind switch
+        {
+            PracticeKind.Vocal => false,
+            PracticeKind.Instrument => true,
+            _ => await practiceAssignmentRepository.IsInstrumentOnlyForMemberAsync(
+                submission.PracticeAssignmentId, submission.MemberId, cancellationToken),
+        };
 
         var notesId = await practiceAssignmentRepository.GetReferenceNotesPublicIdAsync(
             submission.PracticeAssignmentId, cancellationToken);
@@ -40,8 +49,8 @@ public class PracticeSubmissionService(
         // The public id keeps the file extension, which picks the decoder.
         var score = await audioScorer.ScoreAsync(
             fileStorageService.GetSignedUrl(submission.AudioPublicId), submission.AudioPublicId,
-            fileStorageService.GetSignedUrl(notesId), cancellationToken);
-        return await scoreCommentService.AddCommentAsync(score, cancellationToken);
+            fileStorageService.GetSignedUrl(notesId), asInstrument, cancellationToken);
+        return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction, cancellationToken);
     }
 
     public async Task<Result<PagedList<PracticeSubmissionDetailDto>>> GetByAssignmentAsync(

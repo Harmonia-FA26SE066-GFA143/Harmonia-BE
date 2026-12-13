@@ -29,6 +29,9 @@ public class CreatePracticeAssignmentRequest
 
     public AssignmentScope Scope { get; set; }
 
+    /// <summary>How recordings are scored automatically; Any when left out.</summary>
+    public PracticeKind Kind { get; set; } = PracticeKind.Any;
+
     /// <summary>UTC.</summary>
     public DateTime DueDate { get; set; }
 

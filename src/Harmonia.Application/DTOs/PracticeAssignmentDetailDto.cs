@@ -13,6 +13,8 @@ public class PracticeAssignmentDetailDto
 
     public AssignmentScope Scope { get; set; }
 
+    public PracticeKind Kind { get; set; }
+
     public DateTime DueDate { get; set; }
 
     public Guid? EventId { get; set; }

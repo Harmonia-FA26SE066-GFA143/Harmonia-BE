@@ -186,7 +186,7 @@ Not a `SongList`: no version, no review, no liturgical slot. The director edits 
 Not a `PracticeSubmission`: recorded by the director, not graded. Members of the rehearsal's choir can listen to it.
 
 **33. `PracticeAssignment`** — practice task from the director (FE-41) ***auditable***
-`eventId` Guid? → LiturgicalEvent · `songId` Guid? → Song · `materialId` Guid? → MusicMaterial (first of the attached materials, kept for older clients) · `title` string(200) · `instruction` string(1000)? · `scope` AssignmentScope · `dueDate` DateTime · `choirId` Guid? → Choir (D7)
+`eventId` Guid? → LiturgicalEvent · `songId` Guid? → Song · `materialId` Guid? → MusicMaterial (first of the attached materials, kept for older clients) · `title` string(200) · `instruction` string(1000)? · `scope` AssignmentScope · `kind` PracticeKind (how recordings are scored; Any = by the member's skills) · `dueDate` DateTime · `choirId` Guid? → Choir (D7)
 
 **49. `PracticeAssignmentMaterial`** — one material attached to a practice assignment (e.g. sheet music + sample audio, 2026-10-25)
 `practiceAssignmentId` Guid → PracticeAssignment (cascade) · `materialId` Guid → MusicMaterial (restrict) · `displayOrder` int · unique `(practiceAssignmentId, materialId)`
@@ -270,8 +270,9 @@ Kept (2026-10-11): every export is stored privately and recorded here. `fileUrl`
 | `LiturgicalNameKind` | Celebration, Rank, Season |
 | `PlaybackInstrument` | Piano, Organ, Guitar, StringEnsemble |
 | `AiFeature` | LyricsExtraction, PracticeScoreComment |
+| `PracticeKind` | Any, Vocal, Instrument, Other |
 
-31 enums. `PracticeFeedback.result` reuses `SubmissionStatus` rather than adding a near-duplicate enum.
+32 enums. `PracticeFeedback.result` reuses `SubmissionStatus` rather than adding a near-duplicate enum.
 
 ---
 
@@ -393,3 +394,4 @@ Sửa: `SongVocalRequirement`, `SongInstrumentRequirement` thêm `requiredCount`
 - 2026-11-18: synced with the code — count corrected to 58 entities (the 2026-10-26 change added `EventPersonnelRequirement` + `LiturgicalSlotRequirement` and dropped `RosterShortage`, net +1, never counted) and 30 enums (`PlaybackInstrument` was missing). Attributes already in the code added to their entity: `Skill.gender`, `LiturgicalSeason.calendarKey`, `MemberSkill.revoked*`, `MusicMaterial.playback*`, `LiturgicalEventChoir.substituteDirectorId`/`reason`, `Rehearsal.isJoint`, `EventParticipation.lastReminderAt`, `requiredCount`, `RosterAssignment.note`, `ServiceRoster.wholeServiceFinalizedAt`. No schema change.
 - 2026-12-11: `AiUsageLog` added (58 → 59 entities) for the Admin's AI usage and estimated cost reports. Enums stay 30. Needs a migration.
 - 2026-12-11: `AiUsageLog.feature` + enum `AiFeature` (30 → 31 enums), now that practice scoring also calls the AI for a comment. Existing rows read as `LyricsExtraction` (0). Needs a migration.
+- 2026-12-13: `PracticeAssignment.kind` + enum `PracticeKind` (31 → 32 enums): the director says whether an assignment is singing, an instrument or something else, which picks how recordings are scored (Other = no automatic score). Existing rows read as `Any` (0). Needs a migration.
