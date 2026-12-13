@@ -18,6 +18,17 @@ public class PracticeSubmission : BaseEntity
 
     public DateTime SubmittedAt { get; set; }
 
+    public DateTime? ScoredAt { get; set; }
+
+    public Guid? ScoreMaterialId { get; set; }
+
+    public int? ScoreFileRevision { get; set; }
+
+    public Guid? ScoreVoiceSkillId { get; set; }
+
+    /// <summary>Reference measures and issues for this attempt, without audio or member details.</summary>
+    public string? ScoreAnalysisJson { get; set; }
+
     public SubmissionStatus Status { get; set; }
 
     public PracticeAssignment PracticeAssignment { get; set; } = null!;

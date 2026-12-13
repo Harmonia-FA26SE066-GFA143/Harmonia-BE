@@ -30,13 +30,13 @@ public class ScoreTimelineReader(HttpClient httpClient) : IScoreTimelineReader
         }
     }
 
-    internal static ScoreTimelineMetadata Read(JsonElement root)
+    internal static ScoreTimelineMetadata Read(JsonElement root, string? selectedPart = null)
     {
         if (!root.TryGetProperty("measures", out var measures)) return new(new HashSet<string>(), new Dictionary<int, (double, double)>());
 
         var partIds = root.GetProperty("tracks").EnumerateArray()
             .Select(track => track.TryGetProperty("partId", out var partId) ? partId.GetString() : null)
-            .OfType<string>().ToHashSet(StringComparer.Ordinal);
+            .OfType<string>().Where(id => selectedPart == null || id == selectedPart).ToHashSet(StringComparer.Ordinal);
         var bounds = measures.EnumerateArray()
             .Where(x => partIds.Contains(x.GetProperty("partId").GetString() ?? string.Empty))
             .Select(x => (Position: x.GetProperty("measureIndex").GetInt32() + 1,

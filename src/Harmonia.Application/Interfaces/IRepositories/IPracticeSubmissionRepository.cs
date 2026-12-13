@@ -6,6 +6,14 @@ namespace Harmonia.Application.Interfaces.IRepositories;
 
 public interface IPracticeSubmissionRepository : IGenericRepository<PracticeSubmission>
 {
+    Task SaveAnalysisAsync(PracticeSubmission submission, CancellationToken cancellationToken);
+
+    Task<Skill?> GetVoiceSkillAsync(Guid skillId, CancellationToken cancellationToken);
+
+    /// <summary>One newest scored recording per member in the requested reference and choir scope.</summary>
+    Task<List<PracticeSubmission>> GetLatestAnalysesAsync(Guid? assignmentId, Guid? songId, Guid materialId,
+        int fileRevision, Guid skillId, IReadOnlyCollection<Guid>? choirIds, CancellationToken cancellationToken);
+
     /// <summary>
     /// Inserts the submission and saves. Returns false when a concurrent request already inserted the same
     /// attempt number for this assignment and member, so the unique index rejected this one.

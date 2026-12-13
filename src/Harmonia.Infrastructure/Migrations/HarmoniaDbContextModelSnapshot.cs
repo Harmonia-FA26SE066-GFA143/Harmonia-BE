@@ -1499,6 +1499,21 @@ namespace Harmonia.Infrastructure.Migrations
                     b.Property<Guid>("PracticeAssignmentId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("ScoreAnalysisJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("ScoreFileRevision")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ScoreMaterialId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ScoreVoiceSkillId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ScoredAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("Status")
                         .IsConcurrencyToken()
                         .HasColumnType("int");
@@ -1512,6 +1527,9 @@ namespace Harmonia.Infrastructure.Migrations
 
                     b.HasIndex("PracticeAssignmentId", "MemberId", "AttemptNo")
                         .IsUnique();
+
+                    b.HasIndex("ScoreMaterialId", "ScoreFileRevision", "ScoreVoiceSkillId", "MemberId")
+                        .HasFilter("[ScoreVoiceSkillId] IS NOT NULL");
 
                     b.ToTable("PracticeSubmissions");
                 });

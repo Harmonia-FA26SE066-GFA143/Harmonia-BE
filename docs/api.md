@@ -1991,8 +1991,8 @@ mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay tr�
 - Khi lưu danh sách bài, các bài mới lấy thêm bè hát bắt buộc từ thư viện. Mỗi ca viên chỉ giữ một bè thuộc nhóm Hát trong
   từng bài, kể cả khi gợi ý, thêm tay hoặc thay người. Một ca viên vẫn có thể vừa hát vừa chơi nhạc cụ. Khi chốt bảng cũ có
   dòng trùng bè, BE trả `409 ROSTER_ASSIGNMENT_DUPLICATE` với `details.assignmentId`.
-- Gợi ý xử lý nhóm theo thứ tự nhạc cụ → bè trầm → bè cao → đơn ca, đáp ca và hỗ trợ điều phối. Trong cùng nhóm xét vị trí
-  ít ứng viên còn hợp lệ trước, rồi giữ thứ tự có sẵn nếu bằng nhau. Khi chọn người vẫn ưu tiên xoay vòng theo kỹ năng.
+- Gợi ý ghép người với vị trí theo tầng ưu tiên B85. Mặc định lần lượt là nhạc cụ, bè trầm, bè cao và các vai trò còn lại.
+  BE có thể đổi người giữa các vị trí chưa chốt để giảm thiếu, ưu tiên lấp đủ tầng cao trước.
 - Yêu cầu cả buổi lễ **không cần** danh sách bài đã duyệt: `suggestions`, `shortages`, thêm tay dòng cả buổi lễ chạy được
   ngay. Chỉ báo `ROSTER_SONG_LIST_NOT_APPROVED` khi chưa có danh sách duyệt **và** sự kiện không có yêu cầu cả buổi lễ
   (thêm tay dòng theo bài vẫn cần danh sách duyệt). `finalization` vẫn cần danh sách đã duyệt.
@@ -2067,9 +2067,9 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 - Server chọn theo luật **xoay vòng theo từng skill**, không dùng AI: người **lâu chưa phục vụ skill đó nhất** đứng trước —
   chưa phục vụ skill đó lần nào trong `Roster.RecentServiceDays` ngày gần nhất (mặc định 60) thì đứng đầu; cùng ngày thì
   người ít lần hơn trước. Phục vụ skill khác (vd. organ) không làm lùi lượt hát solo.
-- Một ca viên có thể phục vụ nhiều bài, và nhiều skill trong cùng một bài. Luật chọn **rải đều**: ưu tiên người
-  đang giữ ít dòng nhất trong lần gợi ý này, cùng số dòng thì theo thứ tự xoay vòng ở trên. Yêu cầu cả buổi lễ
-  được xếp trước, nên organist ít khi bị giao thêm solo.
+- Mỗi người chỉ hát một bè mỗi bài và có thể kiêm nhạc cụ. Nếu cùng kỹ năng có yêu cầu toàn lễ và phần bổ sung từng bài,
+  BE xếp toàn lễ trước và loại người đã giữ kỹ năng đó khỏi phần bổ sung. Mỗi lượt ghép cân bằng tổng số dòng mỗi người
+  (kể cả dòng tay và dòng đã khóa), sau đó ưu tiên theo thứ tự xoay vòng ở trên.
 - Gọi lại được nhiều lần cho tới khi chốt: dòng `source = Suggested` cũ bị thay; dòng `Manual` (ca trưởng sửa
   tay) **được giữ** và tính là đã có người, nên chỉ gợi ý thêm cho phần còn thiếu.
 - `assignments` là **toàn bộ** phân công hiện tại của sự kiện (gợi ý mới + dòng tay), sắp theo thứ tự bài,
@@ -2393,7 +2393,7 @@ của người nộp); `keyword` (≤ 100 ký tự, không phân biệt hoa thư
 tiêu đề hoặc tên ca viên được giao đích danh. Mọi bộ lọc vẫn nằm trong phạm vi ca đoàn ca trưởng phụ trách (và bài chưa gắn ca
 đoàn). `.../{id}/submissions` bỏ qua `choirId`, `skillId`.
 | GET | `/api/practice-submissions/{id}` | 200 `PracticeSubmissionDetailDto` | 404 `PRACTICE_SUBMISSION_NOT_FOUND` |
-| POST | `/api/practice-submissions/{id}/score` | 200 `PracticeAudioScoreResponse` — điểm tự động tham khảo cho ca trưởng, **không lưu** (cùng cách chấm với `POST /api/practice-assignments/mine/{id}/score`) | 400 `PRACTICE_PASSAGE_INVALID` · 404 `PRACTICE_SUBMISSION_NOT_FOUND` · 409 `PRACTICE_REFERENCE_CHANGED` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_APPLICABLE` · 502 `EXTERNAL_STORAGE_FAILED` |
+| POST | `/api/practice-submissions/{id}/score` | 200 `PracticeAudioScoreResponse` — lưu phân tích ô nhịp cho bản hát MusicXML đủ dữ liệu, vẫn trả tối đa 5 lỗi | 400 `PRACTICE_PASSAGE_INVALID` · 404 `PRACTICE_SUBMISSION_NOT_FOUND` · 409 `PRACTICE_REFERENCE_CHANGED` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_APPLICABLE` · 502 `EXTERNAL_STORAGE_FAILED` |
 
 - `allAttempts`: mặc định `false` = mỗi ca viên chỉ lần nộp **mới nhất** của mỗi bài; `true` = mọi lần nộp.
 - `status` (`Submitted` | `Passed` | `NeedsRevision` | `Overdue`) lọc **sau** bước trên: hàng chờ chấm là
@@ -2402,6 +2402,36 @@ tiêu đề hoặc tên ca viên được giao đích danh. Mọi bộ lọc v�
   `Overdue`). Luôn xét lần mới nhất, bỏ qua `allAttempts`. Ca viên chưa nộp lần nào không có dòng ở đây.
 - Thứ tự: theo một bài tập → tên ca viên, lần mới nhất trước; hàng chờ (mọi bài tập) → `submittedAt` cũ nhất trước.
 - `audioUrl` hết hạn sau ít phút: gọi `GET /api/practice-submissions/{id}` ngay trước khi phát để lấy URL mới.
+
+### Thống kê lỗi theo ô nhịp (B95)
+
+`GET /api/practice-submissions/measure-statistics` dành cho `ChoirDirector`. Chọn một trong hai bộ query sau.
+
+- `assignmentId` và `skillId` để xem bài tập theo bản tham chiếu dùng khi chấm.
+- `songId`, `materialId`, `fileRevision` (số nguyên dương) và `skillId` để gộp các bài tập cùng bài hát trong phạm vi quản lý.
+
+Các ID là GUID. Mỗi ca viên chỉ đóng góp lần nộp mới nhất đã chấm đúng bè và phiên bản trong phạm vi truy vấn.
+Chấm lại cùng bản nộp thay phân tích cũ. Bản thu cũ cần được chấm lại để có dữ liệu. Chấm thử của ca viên, MIDI,
+nhạc cụ và bản hát chưa xác định được bè không tham gia thống kê.
+
+```json
+{
+  "skillName": "Alto", "fileRevision": 2, "minimumMemberCount": 3,
+  "measures": [
+    { "measure": 12, "coveredMemberCount": 10, "affectedMemberCount": 6, "errorRate": 60,
+      "issues": { "flat": 4, "sharp": 1, "rushing": 2, "dragging": 0 } }
+  ]
+}
+```
+
+Ô nhịp tính từ 1 theo bản viết, kể cả khi chỉ tập một đoạn. Mỗi ô cần ít nhất 3 người có khung giọng khớp.
+Nếu không có ô đủ mẫu, trả `200` với `measures: []`. Tỷ lệ tính theo phần trăm người có lỗi trên số người hát ô đó,
+làm tròn 2 chữ số. Một người chỉ tính một lần cho mỗi loại lỗi và một lần trong tổng. Lỗi theo đoạn được tính cho
+các ô được hát trong khoảng từ ô đầu đến ô cuối của đoạn. `KeyShift` và `WrongPart` không tính vào lỗi cục bộ.
+
+Lỗi gồm `400 VALIDATION_FAILED`, `403` khi sai vai trò, `404 PRACTICE_ASSIGNMENT_NOT_FOUND` khi thiếu bài hoặc ngoài
+phạm vi, `404 SKILL_NOT_FOUND` khi không phải bè hát, `409 PRACTICE_REFERENCE_CHANGED` khi bản đã ghim bị thay
+và `422 PRACTICE_REFERENCE_MISSING` khi bài tập thiếu bản tham chiếu MusicXML.
 
 ### Ca trưởng chấm bản thu (UC-29 / FE-43, FE-44)
 

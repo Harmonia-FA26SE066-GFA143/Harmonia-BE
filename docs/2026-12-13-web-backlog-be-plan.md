@@ -61,8 +61,8 @@ Dùng `PracticeAudioScorerTests` cho số liệu chấm, test của hai service 
 
 ## Đợt 3
 
-- [ ] **B86, ghép tối ưu.** Thay phần điền lần lượt trong `RosterService` bằng bài toán ghép có trọng số. Giữ các dòng cố định, sức chứa một bè trên mỗi ca viên/bài và luật trùng lịch. Thứ tự mục tiêu đề xuất là giảm thiếu theo tầng ưu tiên, sau đó dùng tải trong lễ và lịch phục vụ từng kỹ năng để phá hòa. Kiểm tra tình huống thuật toán lần lượt bỏ sót một cách ghép hợp lệ, hết người thật, và dữ liệu lớn. So kết quả và thời gian xử lý trước khi thay mặc định.
-- [ ] **B95, thống kê ô nhịp.** Khi chấm bài nộp, lưu kết quả theo phiên bản tham chiếu và lần nộp, gồm toàn bộ lỗi và các ô được phủ. Tổng hợp lần chấm mới nhất của mỗi ca viên theo bài tập hoặc bài hát, bè và ô nhịp. API giới hạn theo quyền xem bài, trả số ca viên có dữ liệu, số có lỗi theo loại và tỷ lệ. Chốt ngưỡng hiển thị nhóm nhỏ trước khi mở API. Cần thay schema. Kiểm thử một người nộp lại không bị đếm hai lần, ô ít người hát vẫn có mẫu số riêng, hai phiên bản bản nhạc không bị trộn và không lộ danh tính.
+- [x] **B86, ghép tối ưu.** Dùng Min-Cost Max-Flow theo tầng ưu tiên, tải trong lễ và lịch phục vụ theo kỹ năng. Giữ dòng tay và dòng đã khóa. Khi cùng kỹ năng có yêu cầu ở cả hai cấp, xếp toàn lễ trước phần bổ sung từng bài. Bộ thử 80 ca viên, 12 bài lấp 240/240 vị trí so với 220/240 khi chọn lần lượt.
+- [x] **B95, thống kê ô nhịp.** Lưu phân tích bản hát MusicXML khi ca trưởng chấm. API `GET /api/practice-submissions/measure-statistics` chỉ tính lần nộp mới nhất đã chấm của từng người trong phạm vi, tách bè và phiên bản, ẩn ô dưới 3 người. Xem hợp đồng trong `docs/api.md`. Đã tạo migration `AddPracticeSubmissionScoreAnalysis`, chưa áp dụng vào database.
 
 ## Bàn giao và xác minh
 

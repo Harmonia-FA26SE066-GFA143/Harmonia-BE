@@ -31,7 +31,15 @@ public class PracticeSubmissionsController(IPracticeSubmissionService practiceSu
     public async Task<IActionResult> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         ToActionResult(await practiceSubmissionService.GetByIdAsync(id, cancellationToken));
 
-    /// <summary>Advisory automatic score against the assignment's MIDI reference, to help grading. Not stored.</summary>
+    /// <summary>Anonymous measure statistics for one vocal skill and reference revision.</summary>
+    [HttpGet("measure-statistics")]
+    [Authorize(Roles = RoleNames.ChoirDirector)]
+    [ProducesResponseType<PracticeMeasureStatisticsDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetMeasureStatisticsAsync(
+        [FromQuery] GetPracticeMeasureStatisticsRequest request, CancellationToken cancellationToken) =>
+        ToActionResult(await practiceSubmissionService.GetMeasureStatisticsAsync(request, cancellationToken));
+
+    /// <summary>Score a recording and store measure analysis for eligible MusicXML vocal submissions.</summary>
     [HttpPost("{id:guid}/score")]
     [Authorize(Roles = RoleNames.ChoirDirector)]
     [ProducesResponseType<PracticeAudioScoreResponse>(StatusCodes.Status200OK)]

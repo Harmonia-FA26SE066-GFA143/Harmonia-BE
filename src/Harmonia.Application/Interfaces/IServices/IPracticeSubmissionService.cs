@@ -17,7 +17,10 @@ public interface IPracticeSubmissionService
     /// <summary>One submission with a freshly signed audio URL, fetched right before playback.</summary>
     Task<Result<PracticeSubmissionDetailDto>> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>Advisory automatic score against the assignment's MIDI reference, to help grading. Not stored.</summary>
+    Task<Result<PracticeMeasureStatisticsDto>> GetMeasureStatisticsAsync(
+        GetPracticeMeasureStatisticsRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Score a submitted recording and retain eligible MusicXML measure analysis.</summary>
     Task<Result<PracticeAudioScoreResponse>> ScoreAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>

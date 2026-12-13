@@ -8,14 +8,19 @@ public record PracticeScoreReferenceOptions(
     int? FromMeasure, int? ToMeasure, IReadOnlyDictionary<string, Guid> TrackVoiceParts,
     IReadOnlySet<Guid> ExpectedSkillIds)
 {
+    public IReadOnlyDictionary<Guid, string> VoiceNames { get; init; } = new Dictionary<Guid, string>();
+
     public static PracticeScoreReferenceOptions? From(
         PracticeAssignment assignment, MusicMaterial material, IReadOnlyCollection<Skill> vocalSkills)
     {
-        if (assignment.FromMeasure is null && material.TrackVoicePartsJson is null) return null;
+        if (material.MaterialType != Domain.Enums.MaterialType.InteractiveScore && assignment.FromMeasure is null && material.TrackVoicePartsJson is null) return null;
 
         return new PracticeScoreReferenceOptions(assignment.FromMeasure, assignment.ToMeasure,
             ReadTrackVoiceParts(material).ToDictionary(x => x.PartId, x => x.SkillId, StringComparer.Ordinal),
-            vocalSkills.Select(x => x.Id).ToHashSet());
+            vocalSkills.Select(x => x.Id).ToHashSet())
+        {
+            VoiceNames = vocalSkills.ToDictionary(x => x.Id, x => x.Name),
+        };
     }
 
     public static List<ScoreTrackVoicePartDto> ReadTrackVoiceParts(MusicMaterial material) =>

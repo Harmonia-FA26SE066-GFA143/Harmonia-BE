@@ -1,3 +1,4 @@
+using Harmonia.Domain.Common;
 using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
 using Harmonia.Application.Interfaces.IRepositories;
@@ -11,6 +12,43 @@ namespace Harmonia.Infrastructure.Repositories;
 public class PracticeSubmissionRepository(HarmoniaDbContext dbContext)
     : GenericRepository<PracticeSubmission>(dbContext), IPracticeSubmissionRepository
 {
+    public async Task SaveAnalysisAsync(PracticeSubmission submission, CancellationToken cancellationToken)
+    {
+        // Only write score fields. A concurrent review owns the submission status and feedback.
+        await DbContext.PracticeSubmissions.Where(x => x.Id == submission.Id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(x => x.ScoredAt, submission.ScoredAt)
+                .SetProperty(x => x.ScoreMaterialId, submission.ScoreMaterialId)
+                .SetProperty(x => x.ScoreFileRevision, submission.ScoreFileRevision)
+                .SetProperty(x => x.ScoreVoiceSkillId, submission.ScoreVoiceSkillId)
+                .SetProperty(x => x.ScoreAnalysisJson, submission.ScoreAnalysisJson), cancellationToken);
+    }
+
+    public Task<Skill?> GetVoiceSkillAsync(Guid skillId, CancellationToken cancellationToken) =>
+        DbContext.Skills.AsNoTracking().FirstOrDefaultAsync(
+            s => s.Id == skillId && s.CategoryId == SkillCategoryIds.Vocal, cancellationToken);
+
+    public Task<List<PracticeSubmission>> GetLatestAnalysesAsync(Guid? assignmentId, Guid? songId, Guid materialId,
+        int fileRevision, Guid skillId, IReadOnlyCollection<Guid>? choirIds, CancellationToken cancellationToken)
+    {
+        var query = DbContext.PracticeSubmissions.AsNoTracking()
+            .Where(x => x.ScoreMaterialId == materialId && x.ScoreFileRevision == fileRevision
+                && x.ScoreVoiceSkillId == skillId && x.ScoredAt != null && x.ScoreAnalysisJson != null);
+        if (choirIds != null)
+            query = query.Where(x => x.PracticeAssignment.ChoirId == null ||
+                choirIds.Contains(x.PracticeAssignment.ChoirId.Value));
+        if (assignmentId != null)
+            query = query.Where(x => x.PracticeAssignmentId == assignmentId);
+        else
+            query = query.Where(x => x.PracticeAssignment.SongId == songId);
+
+        // Rescoring an older submission must not displace a more recent recording.
+        return query.GroupBy(x => x.MemberId)
+            .Select(g => g.OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.AttemptNo)
+                .ThenByDescending(x => x.Id).First())
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> TryAddAsync(PracticeSubmission submission, CancellationToken cancellationToken)
     {
         DbContext.PracticeSubmissions.Add(submission);

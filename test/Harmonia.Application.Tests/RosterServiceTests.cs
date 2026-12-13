@@ -172,6 +172,30 @@ public class RosterServiceTests
     }
 
     [Fact]
+    public async Task Suggest_MovesHigherPriorityPickToAvoidLowerTierShortage_Async()
+    {
+        var roster = ExistingRoster();
+        _soprano.CategoryId = SkillCategoryIds.Vocal;
+        var alto = new Skill { Id = Guid.NewGuid(), Name = "Alto", CategoryId = SkillCategoryIds.Vocal };
+        _entrance.PersonnelRequirements.Clear();
+        foreach (var skill in new[] { alto, _soprano })
+            _entrance.PersonnelRequirements.Add(new SongPersonnelRequirement { SkillId = skill.Id, Skill = skill, RequiredCount = 1 });
+        var first = new[] { _an, _binh }.Min();
+        _repository.GetCandidateSkillsAsync(_event.Id, Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns(
+        [
+            new MemberSkill { MemberId = _an, SkillId = alto.Id },
+            new MemberSkill { MemberId = _binh, SkillId = alto.Id },
+            new MemberSkill { MemberId = first, SkillId = _soprano.Id },
+        ]);
+
+        var result = await SuggestAsync();
+
+        Assert.Empty(result.Value!.Shortages);
+        Assert.Equal(first, Assert.Single(roster.Assignments, a => a.SkillId == _soprano.Id).MemberId);
+        Assert.NotEqual(first, Assert.Single(roster.Assignments, a => a.SkillId == alto.Id).MemberId);
+    }
+
+    [Fact]
     public async Task Suggest_LowVoiceWithFewestCandidates_FillsFirstWithoutTakingTwoParts_Async()
     {
         var roster = ExistingRoster();

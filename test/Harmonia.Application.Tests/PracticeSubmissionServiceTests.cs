@@ -422,6 +422,66 @@ public class PracticeSubmissionServiceTests
     }
 
     [Fact]
+    public async Task Score_MusicXml_SavesAnalysisOnTheSubmittedAttempt_Async()
+    {
+        var material = new MusicMaterial { Id = Guid.NewGuid(), PlaybackNotesPublicId = "notes.json",
+            MaterialType = MaterialType.InteractiveScore, FileRevision = 3 };
+        var analysis = new PracticeScoreAnalysis(Guid.NewGuid(), [2, 3], []);
+        _submissions.GetWithMemberAsync(_submission.Id, _ct).Returns(_submission);
+        _assignments.GetScoringReferenceAsync(_assignment.Id, null, _ct).Returns(material);
+        _scorer.ScoreAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), false,
+            Arg.Any<IReadOnlyCollection<string>>(), _ct, Arg.Any<PracticeScoreReferenceOptions>())
+            .Returns(Result<PracticeAudioScoreResponse>.Success(new(90, 90, 90, 100, "Alto") { Analysis = analysis }));
+        var result = await _sut.ScoreAsync(_submission.Id, _ct);
+        Assert.True(result.IsSuccess);
+        await _submissions.Received(1).SaveAnalysisAsync(_submission, _ct);
+        Assert.Equal(material.Id, _submission.ScoreMaterialId);
+        Assert.Equal(3, _submission.ScoreFileRevision);
+        Assert.Equal(analysis.SkillId, _submission.ScoreVoiceSkillId);
+        Assert.NotNull(_submission.ScoredAt);
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(analysis), _submission.ScoreAnalysisJson);
+    }
+
+    [Fact]
+    public async Task Statistics_UsesCoverageAndCountsEachKindOncePerMember_Async()
+    {
+        var skill = new Skill { Id = Guid.NewGuid(), Name = "Alto" };
+        var request = new GetPracticeMeasureStatisticsRequest { SkillId = skill.Id, SongId = Guid.NewGuid(),
+            MaterialId = Guid.NewGuid(), FileRevision = 2 };
+        PracticeSubmission Row(int[] covered, params PracticeMeasureIssue[] issues) => new()
+        {
+            MemberId = Guid.NewGuid(),
+            ScoreAnalysisJson = System.Text.Json.JsonSerializer.Serialize(new PracticeScoreAnalysis(skill.Id, covered, issues)),
+        };
+        var flat = new PracticeMeasureIssue("Flat", 1, 2, 3);
+        _submissions.GetVoiceSkillAsync(skill.Id, _ct).Returns(skill);
+        _submissions.GetLatestAnalysesAsync(null, request.SongId, request.MaterialId.Value, 2, skill.Id,
+            Arg.Any<IReadOnlyCollection<Guid>?>(), _ct).Returns([
+                Row([1, 2, 3], flat, flat, new PracticeMeasureIssue("Rushing", 10, 2, 2)),
+                Row([1, 2], new PracticeMeasureIssue("KeyShift", 2, null, null)), Row([2]), Row([3]),
+            ]);
+        var result = await _sut.GetMeasureStatisticsAsync(request, _ct);
+        var row = Assert.Single(result.Value!.Measures);
+        Assert.Equal(2, row.Measure);
+        Assert.Equal(3, row.CoveredMemberCount);
+        Assert.Equal(1, row.AffectedMemberCount);
+        Assert.Equal(33.33, row.ErrorRate);
+        Assert.Equal(1, row.Issues["flat"]);
+        Assert.Equal(1, row.Issues["rushing"]);
+    }
+
+    [Fact]
+    public async Task Statistics_AnotherDirectorsAssignment_IsHidden_Async()
+    {
+        _assignment.ChoirId = Guid.NewGuid();
+        _assignments.GetByIdAsync(_assignment.Id, _ct).Returns(_assignment);
+        _scope.CanManageChoirAsync(_assignment.ChoirId, _ct).Returns(false);
+        var result = await _sut.GetMeasureStatisticsAsync(new GetPracticeMeasureStatisticsRequest
+            { AssignmentId = _assignment.Id, SkillId = Guid.NewGuid() }, _ct);
+        Assert.Equal(ErrorCodes.PracticeAssignmentNotFound, result.Code);
+    }
+
+    [Fact]
     public async Task Score_WithMidiReference_ScoresStoredAudio_Async()
     {
         var expected = new PracticeAudioScoreResponse(80, 85, 70, 100, "Soprano");

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AutoMapper;
 using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
@@ -60,8 +61,86 @@ public class PracticeSubmissionService(
             fileStorageService.GetSignedUrl(submission.AudioPublicId), submission.AudioPublicId,
             fileStorageService.GetSignedUrl(notesId), asInstrument, parts.Select(x => x.Name).ToList(),
             cancellationToken, PracticeScoreReferenceOptions.From(assignment, material, parts));
+        if (score.IsSuccess && !asInstrument && material.MaterialType == MaterialType.InteractiveScore)
+        {
+            var analysis = score.Value!.Analysis;
+            submission.ScoredAt = DateTime.UtcNow;
+            submission.ScoreMaterialId = material.Id;
+            submission.ScoreFileRevision = material.FileRevision;
+            submission.ScoreVoiceSkillId = analysis?.SkillId;
+            submission.ScoreAnalysisJson = analysis == null ? null : JsonSerializer.Serialize(analysis);
+            await practiceSubmissionRepository.SaveAnalysisAsync(submission, cancellationToken);
+        }
+
         return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction,
             isForDirector: true, cancellationToken);
+    }
+
+    private const int MinimumMemberCount = 3;
+
+    public async Task<Result<PracticeMeasureStatisticsDto>> GetMeasureStatisticsAsync(
+        GetPracticeMeasureStatisticsRequest request, CancellationToken cancellationToken)
+    {
+        var materialId = request.MaterialId;
+        var revision = request.FileRevision;
+        if (request.AssignmentId is { } id)
+        {
+            var assignment = await practiceAssignmentRepository.GetByIdAsync(id, cancellationToken);
+            if (assignment == null || !await choirScope.CanManageChoirAsync(assignment.ChoirId, cancellationToken))
+                return Result<PracticeMeasureStatisticsDto>.Failure(ErrorCodes.PracticeAssignmentNotFound);
+
+            var reference = await practiceAssignmentRepository.GetScoringReferenceAsync(
+                id, assignment.ReferenceMaterialId, cancellationToken);
+            if (assignment.ReferenceFileRevision is { } pinned && reference?.FileRevision != pinned)
+                return Result<PracticeMeasureStatisticsDto>.Failure(ErrorCodes.PracticeReferenceChanged);
+            if (reference?.MaterialType != MaterialType.InteractiveScore)
+                return Result<PracticeMeasureStatisticsDto>.Failure(ErrorCodes.PracticeReferenceMissing);
+            materialId = reference.Id;
+            revision = reference.FileRevision;
+        }
+
+        if (materialId == null || revision == null || (request.AssignmentId == null) == (request.SongId == null))
+            return Result<PracticeMeasureStatisticsDto>.Failure(ErrorCodes.ValidationFailed);
+
+        var skill = await practiceSubmissionRepository.GetVoiceSkillAsync(request.SkillId, cancellationToken);
+        if (skill == null) return Result<PracticeMeasureStatisticsDto>.Failure(ErrorCodes.SkillNotFound);
+
+        var choirIds = await choirScope.GetDirectedChoirIdsAsync(cancellationToken);
+        var submissions = await practiceSubmissionRepository.GetLatestAnalysesAsync(request.AssignmentId,
+            request.SongId, materialId.Value, revision.Value, request.SkillId, choirIds, cancellationToken);
+        return Result<PracticeMeasureStatisticsDto>.Success(new PracticeMeasureStatisticsDto(
+            skill.Name, revision.Value, MinimumMemberCount, SummarizeMeasures(submissions)));
+    }
+
+    private static List<PracticeMeasureStatisticDto> SummarizeMeasures(List<PracticeSubmission> submissions)
+    {
+        var counts = new SortedDictionary<int, (int Covered, int Affected, Dictionary<string, int> Issues)>();
+        foreach (var submission in submissions)
+        {
+            var analysis = JsonSerializer.Deserialize<PracticeScoreAnalysis>(submission.ScoreAnalysisJson!)!;
+            foreach (var measure in analysis.CoveredMeasures.Distinct())
+            {
+                if (!counts.TryGetValue(measure, out var row))
+                    row = (0, 0, new Dictionary<string, int>
+                    {
+                        ["flat"] = 0, ["sharp"] = 0, ["rushing"] = 0, ["dragging"] = 0,
+                    });
+                row.Covered++;
+                var kinds = analysis.Issues.Where(i => i.FromMeasure <= measure && measure <= i.ToMeasure)
+                    .Select(i => JsonNamingPolicy.CamelCase.ConvertName(i.Kind)).Distinct();
+                var affected = false;
+                foreach (var kind in kinds)
+                {
+                    row.Issues[kind] = row.Issues.GetValueOrDefault(kind) + 1;
+                    affected = true;
+                }
+                if (affected) row.Affected++;
+                counts[measure] = row;
+            }
+        }
+        return counts.Where(x => x.Value.Covered >= MinimumMemberCount)
+            .Select(x => new PracticeMeasureStatisticDto(x.Key, x.Value.Covered, x.Value.Affected,
+                Math.Round(100.0 * x.Value.Affected / x.Value.Covered, 2), x.Value.Issues)).ToList();
     }
 
     public async Task<Result<PagedList<PracticeSubmissionDetailDto>>> GetByAssignmentAsync(

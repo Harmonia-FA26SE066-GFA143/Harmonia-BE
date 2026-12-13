@@ -1,7 +1,7 @@
 namespace Harmonia.Application.DTOs;
 
 /// <summary>
-/// Advisory score of a recording against the assignment's MIDI reference, computed on request and never stored.
+/// Advisory score of a recording against the assignment's reference. Directors' measure analysis is stored separately.
 /// Scores are 0–100. A sung recording (<see cref="Vocal"/>): <see cref="Score"/> weighs pitch 70% and rhythm 30%.
 /// An instrument recording (<see cref="Instrument"/>): chords 60% and rhythm 40%, with no pitch score or track.
 /// </summary>
@@ -13,6 +13,9 @@ namespace Harmonia.Application.DTOs;
 public record PracticeAudioScoreResponse(
     int Score, int? PitchScore, int RhythmScore, int CoveragePercent, string? TrackName)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public PracticeScoreAnalysis? Analysis { get; init; }
+
     public const string Vocal = "Vocal";
     public const string Instrument = "Instrument";
 

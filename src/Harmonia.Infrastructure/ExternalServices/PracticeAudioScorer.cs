@@ -107,16 +107,22 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
 
         List<(int Id, string Name, string? PartId)> tracks;
         List<Note> notes;
+        var measures = new Dictionary<string, ScoreTimelineMetadata>();
+        var startOffset = 0.0;
         try
         {
             using var document = JsonDocument.Parse(notesJson);
             var root = document.RootElement;
             (tracks, notes) = ReadNotes(root);
+            if (!asInstrument && reference != null && root.TryGetProperty("measures", out _))
+                foreach (var part in tracks.Select(t => t.PartId).OfType<string>().Distinct())
+                    measures[part] = ScoreTimelineReader.Read(root, part);
             if (reference is { FromMeasure: { } from, ToMeasure: { } to })
             {
                 if (!ScoreTimelineReader.Read(root).TryGetWindow(from, to, out var window))
                     return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticePassageInvalid);
 
+                startOffset = window.Start;
                 notes = notes.Where(n => n.Start < window.End && window.Start < n.End)
                     .Select(n => n with
                     {
@@ -130,7 +136,8 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
             return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
         }
 
-        return asInstrument ? ScoreChords(samples, notes) : ScoreVoice(samples, tracks, notes, expectedParts ?? [], reference);
+        return asInstrument ? ScoreChords(samples, notes)
+            : ScoreVoice(samples, tracks, notes, expectedParts ?? [], reference, measures, startOffset);
     }
 
     /// <summary>
@@ -139,7 +146,8 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     /// </summary>
     private static Result<PracticeAudioScoreResponse> ScoreVoice(
         float[] samples, List<(int Id, string Name, string? PartId)> tracks, List<Note> notes,
-        IReadOnlyCollection<string> expectedParts, PracticeScoreReferenceOptions? reference)
+        IReadOnlyCollection<string> expectedParts, PracticeScoreReferenceOptions? reference,
+        Dictionary<string, ScoreTimelineMetadata> measures, double startOffset)
     {
         var sung = Voiced(TrackPitch(samples)).Take(MaxSungFrames).ToList();
         if (sung.Count < MinVoicedFrames) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
@@ -155,8 +163,16 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
                     ? reference.ExpectedSkillIds.Contains(reference.TrackVoiceParts[t.PartId!])
                     : expectedParts.Any(part => IsPart(t.Name, part));
                 var isKnown = hasMapping || isOwn || PartAliases.Any(part => IsPart(t.Name, part.Part));
-                return (IsOwn: isOwn, t.Frames,
-                    Result: Compare(sung, t.Frames, t.Name) with { IsTrackVoicePartUnknown = !isKnown });
+                MeasureMap? map = null;
+                if (reference != null && t.PartId != null && measures.TryGetValue(t.PartId, out var metadata))
+                {
+                    var ids = hasMapping ? new[] { reference.TrackVoiceParts[t.PartId] }
+                        : reference.VoiceNames.Where(x => IsPart(t.Name, x.Value)).Select(x => x.Key).ToArray();
+                    if (ids.Length == 1)
+                        map = new MeasureMap(ids[0], metadata, startOffset);
+                }
+                return (IsOwn: isOwn, t.Frames, Map: map,
+                    Result: Compare(sung, t.Frames, t.Name, map) with { IsTrackVoicePartUnknown = !isKnown });
             })
             .ToList();
         if (compared.Count == 0) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
@@ -173,7 +189,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
                 .Select(x => x.Result).MaxBy(x => x.Score);
             if (inKeyAlternative is not null)
             {
-                var ownInKey = Compare(sung, ownTrack.Frames, own.TrackName!, allowShift: false);
+                var ownInKey = Compare(sung, ownTrack.Frames, own.TrackName!, ownTrack.Map, allowShift: false);
                 if (inKeyAlternative.Score - ownInKey.Score >= WrongPartPoints)
                 {
                     best = inKeyAlternative;
@@ -192,6 +208,10 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         return Result<PracticeAudioScoreResponse>.Success(own with
         {
             MatchedTrackName = best.TrackName,
+            Analysis = own.Analysis is { } analysis ? analysis with
+            {
+                Issues = [.. analysis.Issues, new PracticeMeasureIssue(wrongPart.Kind, lead, null, null)],
+            } : null,
             Issues = [wrongPart, .. own.Issues.Take(MaxIssues - 1)],
         });
     }
@@ -472,8 +492,26 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         return best.Fit >= VoiceShiftMinimumCoverage && best.Fit - baseline >= VoiceShiftMinimumPitchGain ? best.Shift : 0;
     }
 
+    private sealed record MeasureMap(Guid SkillId, ScoreTimelineMetadata Metadata, double Offset)
+    {
+        // Reference frames are ordered and relative to the selected passage.
+        public int[] Positions(int[] frames)
+        {
+            var bounds = Metadata.MeasuresWithBounds.OrderBy(x => x.Value.Start).ToArray();
+            var result = new int[frames.Length];
+            for (int j = 0, m = 0; j < frames.Length; j++)
+            {
+                var time = Offset + (frames[j] + 0.5) * FrameSeconds;
+                while (m < bounds.Length && bounds[m].Value.End <= time) m++;
+                if (m < bounds.Length && bounds[m].Value.Start <= time) result[j] = bounds[m].Key;
+            }
+            return result;
+        }
+    }
+
     private static PracticeAudioScoreResponse Compare(
-        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, string trackName, bool allowShift = true)
+        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, string trackName,
+        MeasureMap? map, bool allowShift = true)
     {
         var matches = Align(sung.Count, reference.Count, (i, j) => PitchDistance(sung[i].Pitch, reference[j].Pitch));
         var refFrames = reference.Select(x => x.Frame).ToArray();
@@ -498,8 +536,11 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         var coverage = Coverage(timeline, matches);
 
         var issues = new List<(double Severity, PracticeScoreIssue Issue)>();
+        var positions = map?.Positions(refFrames);
+        var allIssues = new List<PracticeMeasureIssue>();
         foreach (var stretch in Stretches(timeline, matches))
         {
+            var before = issues.Count;
             // Wrong notes (over two semitones off) are mistakes, not tuning, and are left out of the offset.
             var offsets = stretch.Matches.Select(x => SignedPitchDistance(sung[x.I].Pitch - shift, reference[x.J].Pitch))
                 .Where(d => Math.Abs(d) <= 2).ToList();
@@ -510,10 +551,18 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
             }
 
             if (TempoIssue(stretch) is { } tempo) issues.Add(tempo);
+            if (positions != null && issues.Count > before)
+            {
+                var range = stretch.Matches.Select(x => positions[x.J]).Where(m => m > 0).ToArray();
+                if (range.Length > 0)
+                    foreach (var (_, issue) in issues.Skip(before))
+                        allIssues.Add(new PracticeMeasureIssue(issue.Kind, issue.Amount, range[0], range[^1]));
+            }
         }
 
         if (shift != 0)
         {
+            allIssues.Add(new PracticeMeasureIssue(PracticeScoreIssue.KeyShift, shift, null, null));
             issues.Add((double.MaxValue, new PracticeScoreIssue(
                 Math.Round(sung[0].Frame * FrameSeconds, 1), Math.Round((sung[^1].Frame + 1) * FrameSeconds, 1),
                 PracticeScoreIssue.KeyShift, shift)));
@@ -527,6 +576,10 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
             TrackName: trackName)
         {
             Issues = Worst(issues),
+            Analysis = positions != null && map != null
+                ? new PracticeScoreAnalysis(map.SkillId,
+                    matches.Select(x => positions[x.J]).Where(m => m > 0).Distinct().Order().ToArray(), allIssues.ToArray())
+                : null,
         };
     }
 

@@ -27,6 +27,11 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- **B86** — `POST /api/service-rosters/suggestions` ghép người theo tầng ưu tiên, cân bằng tải và xoay vòng theo kỹ năng.
+  Cách ghép này thay cách chọn lần lượt của B85. Giữ nguyên request, response và quyền.
+- **B95** — Ca trưởng chấm bản hát MusicXML sẽ lưu phân tích theo lần nộp. Thêm
+  `GET /api/practice-submissions/measure-statistics` theo bài tập hoặc bài hát, phiên bản và bè.
+  Chỉ hiển thị ô có ít nhất 3 người hát. Cần áp dụng migration `AddPracticeSubmissionScoreAnalysis` trước khi triển khai.
 - **B91** — Tạo/sửa bài tập nhận thêm `fromMeasure`, `toMeasure` và `referenceMaterialId`. Hai chỉ số ô nhịp tính từ 1.
   Sửa có thêm `clearPassage`. Đoạn tập chỉ sửa được trước khi có bản nộp. Nếu tư liệu đã đổi phiên bản, hai API chấm
   trả `409 PRACTICE_REFERENCE_CHANGED`. Lỗi đoạn tập dùng `PRACTICE_PASSAGE_INVALID`.

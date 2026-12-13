@@ -152,6 +152,32 @@ public class PracticeAudioScorerTests
         Assert.True(result.Value!.CoveragePercent >= 90);
         Assert.False(result.Value.IsTrackVoicePartUnknown);
         Assert.Equal("P1", result.Value.TrackName);
+        Assert.Equal(skillId, result.Value.Analysis!.SkillId);
+        Assert.Equal(new[] { 2, 3 }, result.Value.Analysis.CoveredMeasures);
+        Assert.DoesNotContain("Analysis", JsonSerializer.Serialize(result.Value));
+    }
+
+    [Fact]
+    public void Score_StoresEveryFlatStretchBeforeLimitingPublicIssues()
+    {
+        var skillId = Guid.NewGuid();
+        var melody = Enumerable.Repeat(Melody, 8).SelectMany(x => x).ToArray();
+        var notes = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            schemaVersion = 2,
+            tracks = new[] { new { id = 0, name = "Alto", partId = "P1" } },
+            measures = Enumerable.Range(0, 16).Select(i => new { partId = "P1", measureIndex = i, start = 2.0 * i, end = 2.0 * (i + 1) }),
+            notes = melody.Select((pitch, i) => new { track = 0, pitch, start = i * NoteSeconds, duration = NoteSeconds }),
+        });
+        var reference = new PracticeScoreReferenceOptions(null, null, new Dictionary<string, Guid>(), new HashSet<Guid> { skillId })
+        {
+            VoiceNames = new Dictionary<Guid, string> { [skillId] = "Alto" },
+        };
+        var score = PracticeAudioScorer.Score(Sing(melody, -0.6), "take.wav", notes,
+            expectedParts: ["Alto"], reference: reference).Value!;
+        Assert.Equal(5, score.Issues.Count);
+        Assert.True(score.Analysis!.Issues.Count(i => i.Kind == PracticeScoreIssue.Flat) > 5);
+        Assert.Contains(score.Analysis.Issues, i => i.FromMeasure == 1 && i.ToMeasure == 3);
     }
 
     [Fact]

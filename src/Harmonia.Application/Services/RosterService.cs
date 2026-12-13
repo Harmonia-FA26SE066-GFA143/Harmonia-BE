@@ -57,7 +57,7 @@ public class RosterService(
         if (roster is { Status: RosterStatus.Finalized }) return Result<RosterSuggestionResponse>.Failure(ErrorCodes.RosterAlreadyFinalized);
 
         var slots = await BuildSlotsAsync(liturgicalEvent, requirements, roster, cancellationToken);
-        FillByRules(slots, roster);
+        FillByRules(slots, roster, cancellationToken);
 
         if (roster is null)
         {
@@ -833,49 +833,41 @@ public class RosterService(
         }).ToList();
     }
 
-    /// <summary>
-    /// Fills every slot from its candidates. Members holding fewer lines in this suggestion come first, best first
-    /// among equals, so solos spread instead of piling on one singer.
-    /// </summary>
-    private static void FillByRules(List<Slot> slots, ServiceRoster? roster)
+    private static void FillByRules(List<Slot> slots, ServiceRoster? roster, CancellationToken cancellationToken)
     {
-        var load = new Dictionary<Guid, int>();
-        var vocalAssignments = roster?.Assignments
-            .Where(a => a is { Status: RosterAssignmentStatus.Active, Source: AssignmentSource.Manual, SongListItemId: not null }
-                && IsVocal(a.Skill))
-            .Select(a => (a.SongListItemId!.Value, a.MemberId))
-            .ToHashSet() ?? [];
-        var wholeServicePicks = new HashSet<(Guid SkillId, Guid MemberId)>();
+        var fixedLines = roster?.Assignments.Where(a => a.Status == RosterAssignmentStatus.Active
+            && (a.Source == AssignmentSource.Manual || a.SongListItemId is null && roster.WholeServiceFinalizedAt != null))
+            .ToList() ?? [];
+        var load = fixedLines.GroupBy(a => a.MemberId).ToDictionary(g => g.Key, g => g.Count());
+        var vocal = fixedLines.Where(a => IsVocal(a.Skill)).Select(a => (a.SongListItemId, a.MemberId)).ToHashSet();
+        var whole = new HashSet<(Guid SkillId, Guid MemberId)>();
 
-        foreach (var tier in slots.Where(x => x.NeededCount > 0).GroupBy(x => RosterTier(x.Need.Skill)).OrderBy(x => x.Key))
+        // A whole-service pick covers that skill on every song. Resolve overlapping skills first.
+        var pending = slots.Where(s => s.NeededCount > 0).OrderBy(s => s.Need.Item?.DisplayOrder)
+            .ThenBy(s => s.Need.Item?.Id).ThenBy(s => s.Need.SkillId).ToList();
+        var songSkills = pending.Where(s => s.Need.Item != null).Select(s => s.Need.SkillId).ToHashSet();
+        foreach (var group in pending.GroupBy(s => s.Need.Item == null && songSkills.Contains(s.Need.SkillId))
+                     .OrderByDescending(g => g.Key))
         {
-            var pending = tier.ToList();
-            var pendingWholeService = tier.Where(x => x.Need.Item is null).Select(x => x.Need.SkillId).ToHashSet();
-            while (pending.Count > 0)
+            var batch = group.ToList();
+            var positions = batch.Select(s =>
             {
-                // Within a skill, its whole-service line must be settled before any of its song lines.
-                var slot = pending.Where(x => x.Need.Item is null || !pendingWholeService.Contains(x.Need.SkillId))
-                    .MinBy(x => x.Candidates.Count(c => CanPick(x, c.MemberId)))!;
-                pending.Remove(slot);
-                if (slot.Need.Item is null) pendingWholeService.Remove(slot.Need.SkillId);
-                var eligible = slot.Candidates.Where(c => CanPick(slot, c.MemberId))
-                    .OrderBy(c => load.GetValueOrDefault(c.MemberId)).Take(slot.NeededCount).ToList();
-                foreach (var candidate in eligible)
+                var song = IsVocal(s.Need.Skill) ? s.Need.Item?.Id : null;
+                var members = s.Candidates.Select(c => c.MemberId)
+                    .Where(id => !whole.Contains((s.Need.SkillId, id)) && (song == null || !vocal.Contains((song, id))));
+                return new RosterMatchingSolver.Position(song, RosterTier(s.Need.Skill), s.NeededCount, members.ToList());
+            }).ToList();
+            var picks = RosterMatchingSolver.Solve(positions, load, cancellationToken);
+            for (var i = 0; i < batch.Count; i++)
+            {
+                batch[i].Picked.AddRange(picks[i]);
+                foreach (var id in picks[i])
                 {
-                    var memberId = candidate.MemberId;
-                    if (slot.Need.Item is null)
-                        wholeServicePicks.Add((slot.Need.SkillId, memberId));
-                    else if (IsVocal(slot.Need.Skill))
-                        vocalAssignments.Add((slot.Need.Item.Id, memberId));
-                    slot.Picked.Add(memberId);
-                    load[memberId] = load.GetValueOrDefault(memberId) + 1;
+                    if (batch[i].Need.Item == null) whole.Add((batch[i].Need.SkillId, id));
+                    load[id] = load.GetValueOrDefault(id) + 1;
                 }
             }
         }
-
-        bool CanPick(Slot slot, Guid memberId) => slot.Need.Item is not { } song
-            || (!wholeServicePicks.Contains((slot.Need.SkillId, memberId))
-                && (!IsVocal(slot.Need.Skill) || !vocalAssignments.Contains((song.Id, memberId))));
     }
 
     private static int RosterTier(Skill skill)
