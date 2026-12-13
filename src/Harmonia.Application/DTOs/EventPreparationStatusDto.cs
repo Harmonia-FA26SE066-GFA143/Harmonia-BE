@@ -42,7 +42,7 @@ public class EventPreparationStatusDto
     /// <summary>Rehearsals that have already started.</summary>
     public int RehearsalsHeld { get; set; }
 
-    /// <summary><see cref="RehearsalsHeld"/> times the number of active members.</summary>
+    /// <summary>Sum of rehearsals held for each active member, based on the choir they belong to.</summary>
     public int AttendanceExpected { get; set; }
 
     /// <summary>Attendances recorded Present or Late, summed over active members.</summary>

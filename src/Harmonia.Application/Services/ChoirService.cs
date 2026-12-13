@@ -24,6 +24,7 @@ public class ChoirService(
     INotificationService notificationService,
     ICurrentUserService currentUser,
     IChoirScopeService choirScope,
+    IRehearsalRepository rehearsalRepository,
     IMapper mapper) : IChoirService
 {
     public async Task<Result<ChoirDto>> CreateAsync(CreateChoirRequest request, CancellationToken cancellationToken)
@@ -628,6 +629,7 @@ public class ChoirService(
         }
 
         var addedIds = choirIds.Where(x => !currentIds.Contains(x)).ToList();
+        var rehearsalConflicts = await GetAddedChoirRehearsalConflictsAsync(eventId, addedIds, cancellationToken);
         foreach (var choirId in addedIds)
         {
             await eventChoirRepository.AddAsync(
@@ -663,7 +665,12 @@ public class ChoirService(
                 leadChanged ? request.LeadChoirId : null, droppedMemberIds, reason, cancellationToken);
         }
 
-        return Result<List<LiturgicalEventChoirDto>>.Success(await LoadEventChoirsAsync(eventId, cancellationToken));
+        var eventChoirs = await LoadEventChoirsAsync(eventId, cancellationToken);
+        foreach (var choir in eventChoirs)
+        {
+            if (rehearsalConflicts.TryGetValue(choir.ChoirId, out var conflicts)) choir.RehearsalConflicts = conflicts;
+        }
+        return Result<List<LiturgicalEventChoirDto>>.Success(eventChoirs);
     }
 
     public async Task<Result<List<LiturgicalEventChoirDto>>> UpdateSubstituteDirectorAsync(
@@ -867,6 +874,32 @@ public class ChoirService(
 
     private static string WithReason(string content, string? reason) =>
         reason is null ? content : $"{content} Lý do: {reason}";
+
+    private async Task<Dictionary<Guid, List<EventChoirRehearsalConflictDto>>> GetAddedChoirRehearsalConflictsAsync(
+        Guid eventId, List<Guid> addedChoirIds, CancellationToken cancellationToken)
+    {
+        if (addedChoirIds.Count == 0) return [];
+
+        var jointRehearsals = await rehearsalRepository.GetUpcomingJointForEventAsync(
+            eventId, DateTime.UtcNow, cancellationToken);
+        var warnings = new Dictionary<Guid, List<EventChoirRehearsalConflictDto>>();
+        foreach (var choirId in addedChoirIds)
+        {
+            var conflicts = new List<EventChoirRehearsalConflictDto>();
+            foreach (var joint in jointRehearsals)
+            {
+                var overlapping = await rehearsalRepository.GetChoirConflictsAsync(
+                    choirId, null, joint.StartTime, joint.EndTime, joint.Id, cancellationToken);
+                conflicts.AddRange(overlapping.Select(x => new EventChoirRehearsalConflictDto(
+                    joint.Id, DateTime.SpecifyKind(joint.StartTime, DateTimeKind.Utc),
+                    DateTime.SpecifyKind(joint.EndTime, DateTimeKind.Utc), x.Rehearsal.Id,
+                    DateTime.SpecifyKind(x.Rehearsal.StartTime, DateTimeKind.Utc),
+                    DateTime.SpecifyKind(x.Rehearsal.EndTime, DateTimeKind.Utc))));
+            }
+            if (conflicts.Count > 0) warnings.Add(choirId, conflicts);
+        }
+        return warnings;
+    }
 
     private async Task<List<LiturgicalEventChoirDto>> LoadEventChoirsAsync(Guid eventId, CancellationToken cancellationToken)
     {

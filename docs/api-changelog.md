@@ -15,11 +15,22 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Phá vỡ
 
+- **[Phá vỡ] B99** — Một ca viên chỉ giữ một bè hát trong cùng bài. Thêm, thay người hoặc chốt bảng có dòng vi phạm trả
+  `409 ROSTER_ASSIGNMENT_DUPLICATE`. Khi chốt, `details.assignmentId` chỉ dòng cần sửa. Gợi ý bỏ bè trùng và báo thiếu nếu hết người.
+- **[Phá vỡ] B98** — Tiến độ từng ca viên chỉ đếm buổi chung và buổi của ca đoàn mình. `attendanceExpected` là tổng số buổi
+  kỳ vọng của từng ca viên. Số buổi cấp sự kiện vẫn đếm mọi buổi của lễ.
 - **[Phá vỡ]** Bỏ mã `PRACTICE_SCORING_NOT_SUPPORTED`: bài nhạc cụ giờ được chấm hợp âm thay vì trả 422.
   **FE:** gỡ phần xử lý mã này.
 
 ### Không phá vỡ
 
+- **B84** — Khi lưu danh sách bài, bài mới nhận các bè hát bắt buộc từ thư viện. Bài giữ lại giữ phần ca trưởng đã chỉnh.
+- **B96–B97** — Khi lưu ca đoàn phục vụ, mỗi ca đoàn mới có thể trả `rehearsalConflicts[]` nếu lịch tập chung trùng lịch đã có.
+  Tạo hoặc dời buổi tập bị trùng vẫn trả `409 REHEARSAL_CHOIR_TIME_CONFLICT`, kèm `details.choirName/startTime/endTime`.
+- **B82** — BE gửi video sát giới hạn sang kho theo từng phần. Khi kho trả 413, API minh chứng trả
+  `MEMBER_SKILL_EVIDENCE_TOO_LARGE` và giữ tệp cũ. Các luồng lưu trữ khác có thể nhận `413 EXTERNAL_STORAGE_FILE_TOO_LARGE`.
+- **B92–B93** — Hai API chấm bản thu trả `aiCommentError` khi nhận xét AI thất bại, điểm vẫn trả 200. Nội dung nhận xét
+  hướng tới ca viên hoặc ca trưởng tùy điểm gọi.
 - **Loại bài tập `kind`** (`Any` | `Vocal` | `Instrument` | `Other`): `POST api/practice-assignments` nhận `kind?` (mặc định
   `Any`), `PUT api/practice-assignments/{id}` nhận `kind?` (bỏ trống / `null` = giữ nguyên); `PracticeAssignmentDto` và
   `PracticeAssignmentDetailDto` trả `kind`. Bài cũ là `Any`. Cần migration thêm cột `PracticeAssignments.Kind` trước khi deploy.
@@ -33,7 +44,7 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 - **Chấm nhạc cụ:** `PracticeAudioScoreResponse` thêm `recordingKind` (`Vocal` | `Instrument`) và `chordScore` (`int?`).
   `Instrument`: `score` = 60% `chordScore` + 40% `rhythmScore`, **`pitchScore` và `trackName` là `null`**. Bản thu giọng hát
   không đổi (`recordingKind` = `Vocal`, `chordScore` = `null`). `issues` thêm `WrongChord` (`amount` = % hợp âm sai),
-  `Stopped` (số giây dừng), `KeyShift` (số cung lệch, dương = cao hơn).
+  `Stopped` (số giây dừng), `KeyShift` (số nửa cung lệch, dương = cao hơn).
   **FE:** hiện bộ điểm theo `recordingKind` — `Instrument` thì hiện "Hợp âm" thay "Cao độ" và ẩn tên bè; `KeyShift` hiện như
   cảnh báo ("lệch tông, hỏi lại ca trưởng"), không phải lỗi.
 - **`rhythmScore` đổi cách tính:** đo độ đều ở các điểm vào nốt (hoặc chỗ đổi hợp âm) theo từng đoạn ~5 giây, **không còn

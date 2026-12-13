@@ -5,7 +5,7 @@ description: Dùng khi sửa một endpoint API đã có của Harmonia — đ�
 
 # Sửa endpoint đã có
 
-Theo workflow trong `.claude/rules/04-workflow.md`.
+Theo workflow trong `.agents/rules/04-workflow.md`.
 
 **Việc khó nhất ở đây không phải sửa code, mà là biết ai đang dùng nó.** Web của cha xứ,
 web của ca trưởng, web admin và app mobile đều gọi API này. Một thay đổi hai phút ở BE
@@ -77,7 +77,7 @@ Từ trong ra ngoài, controller sửa cuối cùng. Bước nào không cần t
    ở `API/Middlewares/ErrorStatusMap.cs`.
    Thay đổi có ghi dữ liệu thì gọi `SaveChangesAsync` của repository đúng một lần ở cuối.
 6. **Kiểm quyền** — nếu thay đổi đụng tới `[Authorize]`, tới ai được xem, hay tới
-   trạng thái bản ghi được trả về, đọc lại `.claude/rules/03-security.md` và soát:
+   trạng thái bản ghi được trả về, đọc lại `.agents/rules/03-security.md` và soát:
    - Ca viên chỉ thao tác trên bản ghi **của chính mình**.
    - Ca viên chỉ xem `SongList` ở trạng thái `Approved`, `LiturgicalEvent` ở `Published`.
    - Không thuộc phạm vi người gọi thì trả **404**, không trả 403.

@@ -23,4 +23,7 @@ public class LiturgicalEventChoirDto
 
     /// <summary>Why the Parish Priest last changed this choir's place on the event.</summary>
     public string? Reason { get; set; }
+
+    /// <summary>Schedule warnings when this choir has just been added to the event.</summary>
+    public IReadOnlyList<EventChoirRehearsalConflictDto> RehearsalConflicts { get; set; } = [];
 }

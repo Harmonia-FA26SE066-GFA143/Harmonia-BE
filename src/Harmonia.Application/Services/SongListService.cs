@@ -359,9 +359,9 @@ public class SongListService(
     }
 
     /// <summary>
-    /// Pre-fills who each new item needs, so a choral song needs nobody and a psalm gets its psalmist without typing.
+    /// Pre-fills who each new item needs from the library and liturgical slot defaults.
     /// The same song in the same slot of the earlier version (or of this draft before the edit) keeps the requirements
-    /// the director left there, even none. Otherwise: the song's mandatory library requirements outside the Vocal parts,
+    /// the director left there, even none. Otherwise: the song's mandatory non-instrument library requirements,
     /// plus the slot's defaults, the larger count winning; a skill the event staffs for the whole service is added only
     /// when the song needs more people than the service has. Mandatory instruments of the songs become whole-service
     /// requirements of the event, so the roster shows their slots ready to fill; only skills the event lacks are added,

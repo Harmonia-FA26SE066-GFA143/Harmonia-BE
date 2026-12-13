@@ -268,7 +268,7 @@ một quyết định; đã quyết thì `Status` không còn `Submitted`).
 | `ROSTER_ASSIGNMENT_NOT_FOUND` | 404 | Không tìm thấy dòng phân công |
 | `ROSTER_ASSIGNMENT_MEMBER_SKILL_NOT_APPROVED` | 409 | Ca viên được gợi ý không còn kỹ năng đã duyệt (chỉ trả khi chốt phân công) |
 | `ROSTER_ASSIGNMENT_MEMBER_NOT_CONFIRMED` | 409 | Ca viên chưa xác nhận tham gia (chưa phản hồi hoặc đã từ chối) |
-| `ROSTER_ASSIGNMENT_DUPLICATE` | 409 | Ca viên đã được phân công vị trí này |
+| `ROSTER_ASSIGNMENT_DUPLICATE` | 409 | Ca viên đã được phân công vị trí này hoặc đã giữ bè khác trong cùng bài |
 | `ROSTER_MEMBER_TIME_CONFLICT` | 409 | Ca viên đã được phân công ở một lễ khác gần giờ này |
 | `PERSONNEL_REQUIREMENT_NOT_FOUND` | 404 | Không tìm thấy yêu cầu nhân sự |
 | `PERSONNEL_REQUIREMENT_IN_USE` | 409 | Yêu cầu nhân sự này đang có người được phân công, hãy gỡ phân công trước |
@@ -357,6 +357,7 @@ lọc theo cặp `(NotificationId, UserId)` nên "không tồn tại" và "của
 |---|---|---|
 | `EXTERNAL_EMAIL_FAILED` | 502 | Không gửi được email, vui lòng thử lại |
 | `EXTERNAL_STORAGE_FAILED` | 502 | Không tải được tệp lên, vui lòng thử lại |
+| `EXTERNAL_STORAGE_FILE_TOO_LARGE` | 413 | Tệp vượt giới hạn dung lượng của kho lưu trữ |
 | `EXTERNAL_AI_FAILED` | 502 | Dịch vụ AI không phản hồi, vui lòng thử lại |
 | `AI_QUOTA_EXCEEDED` | 429 | Đã hết lượt dùng AI miễn phí, vui lòng thử lại sau |
 | `EXTERNAL_CALENDAR_FAILED` | 502 | Không lấy được lịch phụng vụ, vui lòng thử lại |

@@ -33,4 +33,7 @@ public record PracticeAudioScoreResponse(
 
     /// <summary>A few sentences of Vietnamese advice the AI wrote from the numbers above; null when the AI did not answer.</summary>
     public string? AiComment { get; init; }
+
+    /// <summary>The error code for a failed AI comment while the measured score is still available.</summary>
+    public string? AiCommentError { get; init; }
 }

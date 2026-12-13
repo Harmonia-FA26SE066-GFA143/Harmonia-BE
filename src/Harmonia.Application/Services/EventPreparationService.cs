@@ -55,7 +55,7 @@ public class EventPreparationService(
             RosterShortages = shortages.Value,
             RehearsalsTotal = liturgicalEvent.Rehearsals.Count,
             RehearsalsHeld = rehearsalsHeld,
-            AttendanceExpected = rehearsalsHeld * rows.Count,
+            AttendanceExpected = rows.Sum(r => r.RehearsalsHeld),
             AttendancePresent = rows.Sum(r => r.RehearsalsAttended),
             PracticeExpected = rows.Sum(r => r.AssignmentsTotal),
             PracticePassed = rows.Sum(r => r.AssignmentsPassed),
@@ -81,6 +81,8 @@ public class EventPreparationService(
 
         var rows = members.Select(member =>
         {
+            var memberRehearsals = held.Where(r => r.IsJoint || r.ChoirId is null
+                || member.ChoirMemberships.Any(m => m.IsActive && m.ChoirId == r.ChoirId)).ToList();
             var received = assignments.Where(a => Receives(a, member)).ToList();
             var latestStatuses = received
                 .Select(a => (a.DueDate, Latest: a.Submissions.Where(s => s.MemberId == member.Id)
@@ -92,8 +94,8 @@ public class EventPreparationService(
                 MemberId = member.Id,
                 FullName = member.User.FullName,
                 ParticipationStatus = member.EventParticipations.Select(p => (ParticipationStatus?)p.Status).FirstOrDefault(),
-                RehearsalsHeld = held.Count,
-                RehearsalsAttended = held.Count(r => r.Attendances.Any(a => a.MemberId == member.Id
+                RehearsalsHeld = memberRehearsals.Count,
+                RehearsalsAttended = memberRehearsals.Count(r => r.Attendances.Any(a => a.MemberId == member.Id
                     && a.Status is AttendanceStatus.Present or AttendanceStatus.Late)),
                 AssignmentsTotal = received.Count,
                 AssignmentsPassed = latestStatuses.Count(x => x.Latest == SubmissionStatus.Passed),

@@ -713,7 +713,7 @@ Gồm mọi trường của `LiturgicalEventDto` (kể cả 4 tên danh mục), 
 
 - Mỗi dòng một ca viên đang hoạt động, sắp theo tên. Không phân trang. Xem được cả sự kiện đã qua.
 - `participationStatus`: `Invited` | `Confirmed` | `Declined` | `Unsure`, hoặc `null` khi ca viên chưa được mời.
-- `rehearsalsHeld`: số buổi tập / buổi chuẩn bị gắn với sự kiện **đã bắt đầu** (giống nhau ở mọi dòng);
+- `rehearsalsHeld`: số buổi đã bắt đầu thuộc ca đoàn của ca viên hoặc là buổi chung của sự kiện;
   `rehearsalsAttended`: trong số đó, buổi ca viên được điểm danh `Present` hoặc `Late`.
 - `assignmentsTotal`: số bài tập gắn với sự kiện mà ca viên nhận (cùng luật với `GET /api/practice-assignments/mine`);
   `assignmentsPassed` / `assignmentsOverdue` xét theo bản thu mới nhất, luật quá hạn giống `isOverdue`.
@@ -742,7 +742,8 @@ Gồm mọi trường của `LiturgicalEventDto` (kể cả 4 tên danh mục), 
 - `participation*`: đếm `EventParticipation` theo trạng thái; `participationInvited` = đã mời nhưng chưa trả lời.
 - `rosterStatus`: `Draft` | `Suggested` | `Finalized`, `null` nếu chưa có phân công; `rosterActiveAssignments` không tính dòng đã bị thay.
 - `rosterShortages`: giống `GET /api/service-rosters/shortages?eventId=`; `[]` khi đủ người, hoặc khi chưa có gì để phân công (chưa có danh sách bài hát được duyệt và cũng không có yêu cầu cả buổi lễ).
-- `attendanceExpected` = `rehearsalsHeld` × số ca viên đang hoạt động; `attendancePresent` = tổng lượt `Present` + `Late`.
+- `attendanceExpected` là tổng số buổi đã bắt đầu mà từng ca viên đang hoạt động cần dự, gồm buổi chung và buổi của ca đoàn mình.
+  `attendancePresent` là tổng lượt `Present` + `Late` trong các buổi đó. `rehearsalsHeld` cấp sự kiện đếm mọi buổi đã bắt đầu.
 - `practice*`: cộng dồn các cột `assignments*` của `preparation-progress` trên mọi ca viên đang hoạt động.
 
 ---
@@ -1057,6 +1058,10 @@ Admin thấy và quản lý mọi ca đoàn.
 | GET | `/api/liturgical-events/{id}/choirs` | `ParishPriest`, `ChoirDirector` | — | 200 `LiturgicalEventChoirDto[]` (ca đoàn phụ trách trước, rồi theo tên) | 404 `LITURGICAL_EVENT_NOT_FOUND` |
 | PUT | `/api/liturgical-events/{id}/choirs/{choirId}/substitute-director` | `ParishPriest` | `{ "directorId?", "reason?" }` | 200 `LiturgicalEventChoirDto[]` | 400 `VALIDATION_FAILED` (`CHOIR_CHANGE_REASON_REQUIRED`), `CHOIR_DIRECTOR_INVALID` · 404 `LITURGICAL_EVENT_NOT_FOUND` · 409 `CHOIR_NOT_SERVING_EVENT`, `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED` |
 | PUT | `/api/liturgical-events/{id}/choirs` | `ParishPriest` | `{ "choirIds": ["guid"], "leadChoirId", "reason?" }` | 200 `LiturgicalEventChoirDto[]` (danh sách sau khi lưu) | 400 `VALIDATION_FAILED` (`LITURGICAL_EVENT_CHOIR_REQUIRED`, `CHOIR_LEAD_INVALID`), `CHOIR_CHANGE_REASON_REQUIRED` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `CHOIR_INACTIVE` |
+
+Khi thêm ca đoàn, xung đột lịch buổi tập chung được trả trong `rehearsalConflicts` của ca đoàn đó, với
+`jointRehearsalId`, `jointStartTime`, `jointEndTime`, `conflictingRehearsalId`, `startTime` và `endTime` (UTC).
+Thay đổi ca đoàn vẫn được lưu và trả 200. Danh sách cảnh báo mặc định là `[]`.
 
 - `name` bắt buộc, ≤ 100 ký tự, không trùng ca đoàn khác; `description` ≤ 500 ký tự.
 - `directorId` là id `User` (lấy từ `GET /api/users?roleName=ChoirDirector`); bỏ trống / `null` = chưa có ca trưởng.
@@ -1979,6 +1984,9 @@ mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay tr�
   Guitar ×1 (gợi ý, thiếu người tính trên phần này, `requiredCount` của dòng thiếu = phần còn lại). Bài cần ≤ số của cả lễ
   → coi là đủ, không gợi ý riêng. Người đang giữ kỹ năng đó cho cả lễ không được chọn lại cho phần thêm của bài — gợi ý tự bỏ qua, thêm / thay tay
   trả 409 `ROSTER_ASSIGNMENT_DUPLICATE` (cả chiều ngược lại: người có dòng ở bài không được làm dòng cả lễ cùng kỹ năng).
+- Khi lưu danh sách bài, các bài mới lấy thêm bè hát bắt buộc từ thư viện. Mỗi ca viên chỉ giữ một bè thuộc nhóm Hát trong
+  từng bài, kể cả khi gợi ý, thêm tay hoặc thay người. Một ca viên vẫn có thể vừa hát vừa chơi nhạc cụ. Khi chốt bảng cũ có
+  dòng trùng bè, BE trả `409 ROSTER_ASSIGNMENT_DUPLICATE` với `details.assignmentId`.
 - Yêu cầu cả buổi lễ **không cần** danh sách bài đã duyệt: `suggestions`, `shortages`, thêm tay dòng cả buổi lễ chạy được
   ngay. Chỉ báo `ROSTER_SONG_LIST_NOT_APPROVED` khi chưa có danh sách duyệt **và** sự kiện không có yêu cầu cả buổi lễ
   (thêm tay dòng theo bài vẫn cần danh sách duyệt). `finalization` vẫn cần danh sách đã duyệt.
@@ -2259,14 +2267,15 @@ Bản thu nhạc cụ (`recordingKind` = `Instrument`):
   tempo giữa các đoạn có nhảy thất thường không. **Hát cả bài nhanh hay chậm đều hơn tempo của file mẫu không bị trừ**
   (tempo trong file thường không phải tempo ca đoàn hát); đoạn nhanh/chậm hẳn so với mẫu vẫn hiện ở `issues`.
 - `issues`: tối đa 5 đoạn lệch nhiều nhất, xếp theo thời gian, **giây tính trong bản thu** (để ca viên nghe lại). Mỗi đoạn
-  ứng với ~5 giây của bài mẫu. `kind`: `Flat` (thấp) / `Sharp` (cao) — `amount` là số cung lệch trung bình (≥ 0,4);
+  ứng với ~5 giây của bài mẫu. `kind`: `Flat` (thấp) / `Sharp` (cao) — `amount` là số nửa cung lệch trung bình (≥ 0,4);
   `Rushing` (nhanh) / `Dragging` (chậm) — `amount` là % nhanh/chậm so với tempo mẫu (≥ 20). Riêng `Instrument`:
   `WrongChord` — `amount` là % hợp âm sai trong đoạn (≥ 40); `Stopped` — dừng ≥ 1 giây khi bản mẫu vẫn đang vang,
-  `amount` là số giây; `KeyShift` — cả bản thu lệch tông, `amount` là số cung có dấu (dương = cao hơn), luôn hiện nếu
+  `amount` là số giây; `KeyShift` — cả bản thu lệch tông, `amount` là số nửa cung có dấu (dương = cao hơn), luôn hiện nếu
   có. Riêng `Vocal`: `WrongPart` — hát theo bè khác (xem mục giữ bè). Không có đoạn nào → `[]`.
-- `aiComment`: 2–3 câu nhận xét tiếng Việt do AI (Gemini) viết từ các con số trên **và tiêu đề + hướng dẫn của bài tập**
-  (để nhận xét bám yêu cầu của ca trưởng; không gửi file âm thanh hay thông tin ca viên). AI lỗi, quá 20 giây hoặc hết lượt → `null`, điểm vẫn trả bình thường, không có mã lỗi. Mỗi lần gọi
-  AI ghi một dòng `ai-usage-logs` với `feature` = `PracticeScoreComment`. Áp cho cả `POST /api/practice-submissions/{id}/score`.
+- `aiComment`: 2–3 câu nhận xét tiếng Việt từ kết quả chấm, tiêu đề và hướng dẫn của bài tập. Ở luồng tự chấm, AI nói
+  trực tiếp với ca viên. Ở `POST /api/practice-submissions/{id}/score`, AI viết cho ca trưởng. AI lỗi thì `aiComment`
+  là `null`, `aiCommentError` là `AI_QUOTA_EXCEEDED` hoặc `EXTERNAL_AI_FAILED` (gồm timeout); điểm vẫn trả 200.
+  Khi AI trả nhận xét, `aiCommentError` là `null`. Luồng này không gửi file âm thanh hay thông tin định danh ca viên cho AI.
 - Bản thu không đọc được hoặc quá ít âm thanh để chấm → 422 `PRACTICE_AUDIO_UNREADABLE`.
 
 - Ca viên thấy bài tập khi: scope `All`; có tên trong target; hoặc **hiện đang** được duyệt một skill của target.
@@ -2482,6 +2491,7 @@ phục vụ, không phụ trách sự kiện (sửa sẽ trả 403 `CHOIR_NOT_LE
 - Có `eventId` thì `endTime` không được sau giờ lễ (409 `REHEARSAL_AFTER_EVENT`); kết thúc đúng giờ lễ thì được.
 - 409 `REHEARSAL_TIME_CONFLICT`: nơi tập đã có buổi tập khác trùng giờ. Không chọn `locationId` thì không kiểm trùng.
 - 409 `REHEARSAL_CHOIR_TIME_CONFLICT`: ca đoàn đã có buổi tập khác trùng giờ (dù khác nơi tập, dù không chọn `locationId`).
+  `details` gồm `choirName`, `startTime` và `endTime` (UTC dạng ISO 8601) của xung đột đầu tiên.
   Buổi tập chung tính cho mọi ca đoàn phục vụ sự kiện. Khi sửa chỉ kiểm nếu đổi `startTime` / `endTime`.
 - `songs` bắt buộc gửi (có thể `[]`), không trùng `songId`; thứ tự trong mảng là thứ tự hiển thị — server tự đánh
   `displayOrder` từ 1. `note` của từng bài tối đa 500 ký tự.

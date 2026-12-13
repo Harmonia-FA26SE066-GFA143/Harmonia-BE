@@ -69,13 +69,16 @@ public interface IRehearsalRepository : IGenericRepository<Rehearsal>
         Guid locationId, DateTime start, DateTime end, Guid? excludeId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// True when a rehearsal sharing a choir with the new one overlaps [start, end): one of the same
+    /// Rehearsals sharing a choir with the new one that overlap [start, end): one of the same
     /// <paramref name="choirId"/>, or a joint rehearsal of an event that choir serves. For a joint rehearsal pass
-    /// <paramref name="jointEventId"/> instead; every choir serving that event is checked. Both null returns false.
+    /// <paramref name="jointEventId"/> instead; every choir serving that event is checked.
     /// </summary>
-    Task<bool> HasChoirConflictAsync(
+    Task<List<(Rehearsal Rehearsal, Choir Choir)>> GetChoirConflictsAsync(
         Guid? choirId, Guid? jointEventId, DateTime start, DateTime end, Guid? excludeId,
         CancellationToken cancellationToken);
+
+    Task<List<Rehearsal>> GetUpcomingJointForEventAsync(
+        Guid eventId, DateTime now, CancellationToken cancellationToken);
 
     /// <summary>True when a rehearsal of the event ends after <paramref name="utc"/>.</summary>
     Task<bool> HasEndingAfterAsync(Guid eventId, DateTime utc, CancellationToken cancellationToken);

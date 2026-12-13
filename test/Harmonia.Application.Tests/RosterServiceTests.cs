@@ -121,6 +121,56 @@ public class RosterServiceTests
         await _repository.Received(1).SaveChangesAsync(_ct);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Suggest_MemberWithTwoVoiceParts_CountsOnePartAndReportsShortage_Async(bool hasLegacyLines)
+    {
+        var roster = ExistingRoster();
+        _soprano.CategoryId = SkillCategoryIds.Vocal;
+        var alto = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Alto" };
+        _entrance.PersonnelRequirements.Clear();
+        _entrance.PersonnelRequirements.Add(new SongPersonnelRequirement { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 1 });
+        _entrance.PersonnelRequirements.Add(new SongPersonnelRequirement { SkillId = alto.Id, Skill = alto, RequiredCount = 1 });
+        _repository.GetCandidateSkillsAsync(_event.Id, Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns(
+            [new MemberSkill { MemberId = _an, SkillId = _soprano.Id }, new MemberSkill { MemberId = _an, SkillId = alto.Id }]);
+        if (hasLegacyLines)
+        {
+            roster.Assignments.Add(new RosterAssignment
+            {
+                MemberId = _an, SongListItemId = _entrance.Id, SkillId = _soprano.Id, Skill = _soprano,
+                Source = AssignmentSource.Manual, Status = RosterAssignmentStatus.Active,
+            });
+            roster.Assignments.Add(new RosterAssignment
+            {
+                MemberId = _an, SongListItemId = _entrance.Id, SkillId = alto.Id, Skill = alto,
+                Source = AssignmentSource.Manual, Status = RosterAssignmentStatus.Active,
+            });
+        }
+
+        var result = await SuggestAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(hasLegacyLines ? 2 : 1, roster.Assignments.Count);
+        Assert.All(roster.Assignments, assignment => Assert.Equal(_an, assignment.MemberId));
+        Assert.Equal(0, Assert.Single(result.Value!.Shortages).AssignedCount);
+        Assert.Equal(0, Assert.Single((await _sut.GetShortagesAsync(_event.Id, _ct)).Value!).AssignedCount);
+    }
+
+    [Fact]
+    public async Task AddAssignment_MemberSingsAnotherPartInSameSong_ReturnsDuplicate_Async()
+    {
+        _soprano.CategoryId = SkillCategoryIds.Vocal;
+        var existing = SopranoLine(_an);
+        existing.Skill = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Alto" };
+        existing.SkillId = existing.Skill.Id;
+        RosterWith(RosterStatus.Suggested, existing);
+        MemberIs(_an);
+
+        Assert.Equal(ErrorCodes.RosterAssignmentDuplicate, (await AddAsync(_an)).Code);
+        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
     [Fact]
     public async Task Suggest_InstrumentRequiredOnASong_IsNotStaffedPerSong_Async()
     {

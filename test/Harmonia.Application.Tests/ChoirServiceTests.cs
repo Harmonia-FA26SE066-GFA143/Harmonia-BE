@@ -29,6 +29,7 @@ public class ChoirServiceTests
     private readonly INotificationService _notifications = Substitute.For<INotificationService>();
     private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
     private readonly IChoirScopeService _scope = ChoirScopeFakes.Unrestricted();
+    private readonly IRehearsalRepository _rehearsals = Substitute.For<IRehearsalRepository>();
     private readonly ChoirService _sut;
     private readonly List<EventParticipation> _participationRows = [];
     private readonly List<EventParticipation> _removedParticipations = [];
@@ -53,7 +54,8 @@ public class ChoirServiceTests
             .CreateMapper();
         _sut = new ChoirService(
             _choirs, _memberships, _joinRequests, _eventChoirs, _members, _events, _users, _participations, _rosters, _songLists,
-            _notifications, _currentUser, _scope, mapper);
+            _notifications, _currentUser, _scope, _rehearsals, mapper);
+        _rehearsals.GetUpcomingJointForEventAsync(Arg.Any<Guid>(), Arg.Any<DateTime>(), _ct).Returns([]);
         _currentUser.RoleName.Returns(RoleNames.Admin);
 
         // The fakes evaluate the service's predicate against in-memory rows, as the database would.
@@ -891,6 +893,26 @@ public class ChoirServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.True(Assert.Single(_addedEventChoirs).IsLead);
+    }
+
+    [Fact]
+    public async Task UpdateEventChoirs_AddsChoirWithClash_SavesAndReturnsWarningOnlyOnAdd_Async()
+    {
+        var start = DateTime.UtcNow.AddDays(1);
+        var joint = new Rehearsal { Id = Guid.NewGuid(), StartTime = start, EndTime = start.AddHours(2), IsJoint = true };
+        var conflicting = new Rehearsal { Id = Guid.NewGuid(), StartTime = start.AddHours(1), EndTime = start.AddHours(3) };
+        _rehearsals.GetUpcomingJointForEventAsync(_event.Id, Arg.Any<DateTime>(), _ct).Returns([joint]);
+        _rehearsals.GetChoirConflictsAsync(_choir.Id, null, joint.StartTime, joint.EndTime, joint.Id, _ct)
+            .Returns([(conflicting, _choir)]);
+        var request = new UpdateEventChoirsRequest { ChoirIds = [_choir.Id], LeadChoirId = _choir.Id };
+
+        var result = await _sut.UpdateEventChoirsAsync(_event.Id, request, _ct);
+
+        Assert.True(result.IsSuccess);
+        var warning = Assert.Single(Assert.Single(result.Value!).RehearsalConflicts);
+        Assert.Equal((joint.Id, conflicting.Id), (warning.JointRehearsalId, warning.ConflictingRehearsalId));
+        await _eventChoirs.Received(1).SaveChangesAsync(_ct);
+        Assert.Empty(Assert.Single((await _sut.UpdateEventChoirsAsync(_event.Id, request, _ct)).Value!).RehearsalConflicts);
     }
 
     [Fact]

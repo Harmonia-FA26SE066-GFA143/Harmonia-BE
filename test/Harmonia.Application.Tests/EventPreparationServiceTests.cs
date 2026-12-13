@@ -73,6 +73,33 @@ public class EventPreparationServiceTests
     }
 
     [Fact]
+    public async Task GetStatus_CountsPrivateRehearsalsOnlyForTheirChoir_Async()
+    {
+        var firstChoir = Guid.NewGuid();
+        var secondChoir = Guid.NewGuid();
+        _alice.ChoirMemberships = [new ChoirMembership { ChoirId = firstChoir }];
+        _bob.ChoirMemberships = [new ChoirMembership { ChoirId = secondChoir }];
+        var past = DateTime.UtcNow.AddDays(-1);
+        var first = RehearsalAt(past, (_alice.Id, AttendanceStatus.Present), (_bob.Id, AttendanceStatus.Present));
+        first.ChoirId = firstChoir;
+        var second = RehearsalAt(past, (_bob.Id, AttendanceStatus.Late));
+        second.ChoirId = secondChoir;
+        var joint = RehearsalAt(past, (_alice.Id, AttendanceStatus.Present), (_bob.Id, AttendanceStatus.Present));
+        joint.IsJoint = true;
+        var liturgicalEvent = EventWithPreparation();
+        liturgicalEvent.Rehearsals = [first, second, joint];
+        _events.GetWithPreparationAsync(_eventId, _ct).Returns(liturgicalEvent);
+        _rehearsals.GetByEventWithAttendancesAsync(_eventId, _ct).Returns([first, second, joint]);
+        _roster.GetShortagesAsync(_eventId, _ct).Returns(Result<List<RosterShortageDto>>.Success([]));
+
+        var progress = await _sut.GetProgressAsync(_eventId, _ct);
+        var status = await _sut.GetStatusAsync(_eventId, _ct);
+
+        Assert.All(progress.Value!, row => Assert.Equal((2, 2), (row.RehearsalsHeld, row.RehearsalsAttended)));
+        Assert.Equal((3, 4, 4), (status.Value!.RehearsalsHeld, status.Value.AttendanceExpected, status.Value.AttendancePresent));
+    }
+
+    [Fact]
     public async Task GetProgress_AppliesReceivingRule_AndLatestAttempt_Async()
     {
         var pastDue = DateTime.UtcNow.AddDays(-1);

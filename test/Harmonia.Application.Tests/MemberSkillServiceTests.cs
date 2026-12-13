@@ -796,6 +796,21 @@ public class MemberSkillServiceTests
     }
 
     [Fact]
+    public async Task UploadEvidence_ProviderRejectsClipSize_LeavesPreviousEvidence_Async()
+    {
+        var row = StubForReview(ApprovalStatus.Pending);
+        row.EvidencePublicId = "harmonia/member-skill-evidence/previous.mp4";
+        _files.UploadAsync(default!, default!, default!, default, default)
+            .ReturnsForAnyArgs(Result<FileUploadResponse>.Failure(ErrorCodes.ExternalStorageFileTooLarge));
+
+        var result = await _sut.UploadEvidenceAsync(_userId, row.Id, Evidence("clip.mp4", 100 * 1024 * 1024), _ct);
+
+        Assert.Equal(ErrorCodes.MemberSkillEvidenceTooLarge, result.Code);
+        Assert.Equal("harmonia/member-skill-evidence/previous.mp4", row.EvidencePublicId);
+        await _memberSkills.DidNotReceive().TrySaveReviewAsync(Arg.Any<MemberSkill>(), _ct);
+    }
+
+    [Fact]
     public async Task GetPending_RowWithEvidence_ReturnsSignedUrl_RowWithoutEvidence_ReturnsNull_Async()
     {
         var paging = new PagingRequest();

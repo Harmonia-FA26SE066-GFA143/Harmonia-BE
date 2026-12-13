@@ -1,7 +1,7 @@
 ---
 description: Điền Report5 Unit Test (sheet Functions, một tab mỗi function, Statistics) từ test/Harmonia.Application.Tests, ghi thẳng lên link Google Sheet
 argument-hint: <link Google Sheet của Report5> [F1,F8-04 — chỉ dựng lại các tab này]
-allowed-tools: Read, Edit, Bash(dotnet test:*), Bash(python -P .claude/scripts/unit-test-report/build_functions_sheet.py:*), Bash(mkdir:*), mcp__claude_ai_Google_Drive__get_file_metadata
+allowed-tools: Read, Edit, Bash(dotnet test:*), Bash(python -P .agents/scripts/unit-test-report/build_functions_sheet.py:*), Bash(mkdir:*), mcp__claude_ai_Google_Drive__get_file_metadata
 ---
 
 Điền mẫu báo cáo Unit Test (Report 5, FPTU) từ test hiện có, sửa trực tiếp trên Google Sheet.
@@ -19,7 +19,7 @@ Tham số: $ARGUMENTS — đầu tiên là link Sheet, sau đó (tuỳ chọn) d
 
 ## Script làm gì
 
-`.claude/scripts/unit-test-report/build_functions_sheet.py` (quét test, dựng nội dung) +
+`.agents/scripts/unit-test-report/build_functions_sheet.py` (quét test, dựng nội dung) +
 `sheets_writer.py` (ghi qua Sheets API), nguồn chỉ `test/Harmonia.Application.Tests`:
 
 - **Functions**: một dòng một method được test (test gán vào method nó gọi trên `_sut`; validator →
@@ -60,7 +60,7 @@ vẫn đi tiếp (báo cáo ghi `F`), nhưng nói rõ cho người dùng. Build 
 
 ### 3. Chạy script
 ```bash
-python -P .claude/scripts/unit-test-report/build_functions_sheet.py --repo . --trx "<...>/trx/app.trx" --sheet "<link>" [--only F1,F8-04]
+python -P .agents/scripts/unit-test-report/build_functions_sheet.py --repo . --trx "<...>/trx/app.trx" --sheet "<link>" [--only F1,F8-04]
 ```
 - Có tham số thứ hai trong `$ARGUMENTS` thì truyền vào `--only`. Không có → dựng đủ mọi tab (~20 lần gọi API).
 - Exit 0 → in số function / test / case theo từng nhóm F.

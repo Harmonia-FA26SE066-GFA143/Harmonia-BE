@@ -11,5 +11,6 @@ namespace Harmonia.Application.Interfaces.IServices;
 public interface IPracticeScoreCommenter
 {
     Task<(Result<string> Comment, AiUsage? Usage)> CommentAsync(
-        PracticeAudioScoreResponse score, string title, string? instruction, CancellationToken cancellationToken);
+        PracticeAudioScoreResponse score, string title, string? instruction, bool isForDirector,
+        CancellationToken cancellationToken);
 }

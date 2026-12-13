@@ -5,7 +5,7 @@ description: Dùng khi cần đồng bộ entity, EF configuration và DbContext
 
 # Đồng bộ schema theo tài liệu thiết kế
 
-Theo workflow trong `.claude/rules/04-workflow.md`. Dưới đây là phần riêng của việc
+Theo workflow trong `.agents/rules/04-workflow.md`. Dưới đây là phần riêng của việc
 đồng bộ schema.
 
 **Một chiều: tài liệu → code.** Tài liệu thiết kế là nguồn chuẩn. Không bao giờ sửa
@@ -70,7 +70,7 @@ mà chưa kịp ghi tài liệu — xoá đi là xoá công việc của ngườ
 6. **Seed** — bảng lookup có dữ liệu cố định thì dùng `HasData()` trong configuration.
 
 Tên entity, property, enum lấy **nguyên văn** từ tài liệu. Thấy tên không khớp
-`.claude/rules/02-naming.md` thì báo, đừng tự sửa bên nào.
+`.agents/rules/02-naming.md` thì báo, đừng tự sửa bên nào.
 
 ## VERIFY
 
@@ -98,5 +98,5 @@ Nhắc:
 ## Chưa chốt — hỏi khi gặp
 
 - Enum lưu xuống database dạng số hay chuỗi. Chưa thống nhất thì hỏi một lần rồi ghi
-  quyết định vào `.claude/rules/02-naming.md`, đừng mỗi bảng một kiểu.
+  quyết định vào `.agents/rules/02-naming.md`, đừng mỗi bảng một kiểu.
 - Hành vi xoá (`DeleteBehavior`) cho khóa ngoại mà tài liệu không nói.

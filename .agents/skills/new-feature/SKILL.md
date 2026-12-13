@@ -5,7 +5,7 @@ description: Dùng khi thêm hoặc sửa chức năng ở backend Harmonia — 
 
 # Thêm chức năng mới cho Harmonia
 
-Theo workflow trong `.claude/rules/04-workflow.md`. Dưới đây là phần riêng của việc
+Theo workflow trong `.agents/rules/04-workflow.md`. Dưới đây là phần riêng của việc
 dựng tính năng mới: cần đọc gì ở READ, nội dung PLAN, và 13 bước IMPLEMENT.
 
 ## READ — đọc thêm
@@ -16,7 +16,7 @@ Ngoài phần READ chung, còn phải đối chiếu use case trong
 ## PLAN — xác định thêm
 
 - Use case nào, actor nào gọi — quyết định `[Authorize]` (mọi role) hay `[Authorize(Roles = ...)]` (một phần role).
-- Tên nghiệp vụ tiếng Anh lấy từ `.claude/rules/02-naming.md`.
+- Tên nghiệp vụ tiếng Anh lấy từ `.agents/rules/02-naming.md`.
   Không có trong bảng thì hỏi, đừng tự dịch.
 - Chức năng **ghi dữ liệu** hay **chỉ đọc**.
 

@@ -9,6 +9,8 @@ public class ServiceRosterConfiguration : IEntityTypeConfiguration<ServiceRoster
     public void Configure(EntityTypeBuilder<ServiceRoster> builder)
     {
         builder.HasIndex(x => x.EventId).IsUnique();
+        // Assignment mutations touch the parent so two writers cannot both save from a stale roster.
+        builder.Property(x => x.UpdatedAt).IsConcurrencyToken();
 
         builder.HasOne(x => x.LiturgicalEvent)
             .WithOne(x => x.ServiceRoster)

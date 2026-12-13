@@ -239,6 +239,7 @@ public static class ErrorStatusMap
         // 14. External services.
         [ErrorCodes.ExternalEmailFailed] = StatusCodes.Status502BadGateway,
         [ErrorCodes.ExternalStorageFailed] = StatusCodes.Status502BadGateway,
+        [ErrorCodes.ExternalStorageFileTooLarge] = StatusCodes.Status413PayloadTooLarge,
         [ErrorCodes.ExternalAiFailed] = StatusCodes.Status502BadGateway,
         [ErrorCodes.AiQuotaExceeded] = StatusCodes.Status429TooManyRequests,
         [ErrorCodes.ExternalCalendarFailed] = StatusCodes.Status502BadGateway,

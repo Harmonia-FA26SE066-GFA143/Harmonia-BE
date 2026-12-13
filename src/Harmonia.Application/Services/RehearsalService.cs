@@ -28,6 +28,14 @@ public class RehearsalService(
     IRosterService rosterService,
     IMapper mapper) : IRehearsalService
 {
+    private static Result<RehearsalDto> ChoirConflict((Rehearsal Rehearsal, Choir Choir) conflict) =>
+        Result<RehearsalDto>.Failure(ErrorCodes.RehearsalChoirTimeConflict, details: new Dictionary<string, string>
+        {
+            ["choirName"] = conflict.Choir.Name,
+            ["startTime"] = DateTime.SpecifyKind(conflict.Rehearsal.StartTime, DateTimeKind.Utc).ToString("O"),
+            ["endTime"] = DateTime.SpecifyKind(conflict.Rehearsal.EndTime, DateTimeKind.Utc).ToString("O"),
+        });
+
     public async Task<Result<PagedList<RehearsalDto>>> SearchAsync(
         SearchRehearsalsRequest request, CancellationToken cancellationToken)
     {
@@ -70,11 +78,12 @@ public class RehearsalService(
         }
 
         // A choir cannot be at two rehearsals at once, whatever the location.
-        if (await rehearsalRepository.HasChoirConflictAsync(
+        var choirConflicts = await rehearsalRepository.GetChoirConflictsAsync(
                 request.IsJoint ? null : request.ChoirId, request.IsJoint ? request.EventId : null,
-                request.StartTime, request.EndTime, null, cancellationToken))
+                request.StartTime, request.EndTime, null, cancellationToken);
+        if (choirConflicts.Count > 0)
         {
-            return Result<RehearsalDto>.Failure(ErrorCodes.RehearsalChoirTimeConflict);
+            return ChoirConflict(choirConflicts[0]);
         }
 
         var songIds = request.Songs.Select(i => i.SongId).ToList();
@@ -186,11 +195,12 @@ public class RehearsalService(
 
         // Checked only on a time change, so a note edit is not blocked by a clash saved before this rule.
         var isRescheduled = rehearsal.StartTime != request.StartTime || rehearsal.EndTime != request.EndTime;
-        if (isRescheduled && await rehearsalRepository.HasChoirConflictAsync(
-                rehearsal.ChoirId, rehearsal.IsJoint ? rehearsal.EventId : null,
-                request.StartTime, request.EndTime, rehearsal.Id, cancellationToken))
+        if (isRescheduled)
         {
-            return Result<RehearsalDto>.Failure(ErrorCodes.RehearsalChoirTimeConflict);
+            var choirConflicts = await rehearsalRepository.GetChoirConflictsAsync(
+                rehearsal.ChoirId, rehearsal.IsJoint ? rehearsal.EventId : null,
+                request.StartTime, request.EndTime, rehearsal.Id, cancellationToken);
+            if (choirConflicts.Count > 0) return ChoirConflict(choirConflicts[0]);
         }
 
         // Members only need to hear about a new time or place, not a note or program edit.

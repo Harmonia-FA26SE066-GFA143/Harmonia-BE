@@ -1963,6 +1963,65 @@ public sealed class RepositoryTests : IDisposable
 
     // ---- ServiceRosterRepository ----
 
+    [Fact]
+    public async Task SaveRoster_ConcurrentAssignmentWrites_RejectsTheStaleRoster_Async()
+    {
+        var eventId = Guid.NewGuid();
+        var firstUser = await _db.AddUserAsync("roster-first@test.com", cancellationToken: _ct);
+        var secondUser = await _db.AddUserAsync("roster-second@test.com", cancellationToken: _ct);
+        var firstMember = new MemberProfile { Id = Guid.NewGuid(), UserId = firstUser.Id };
+        var secondMember = new MemberProfile { Id = Guid.NewGuid(), UserId = secondUser.Id };
+        var skill = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Alto" };
+        await using (var seed = _db.NewContext())
+        {
+            var location = new WorshipLocation { Id = Guid.NewGuid(), Name = "Church" };
+            seed.AddRange(firstMember, secondMember, skill, location, new LiturgicalEvent
+            {
+                Id = eventId, EventDate = new DateOnly(2026, 12, 13), LocationId = location.Id,
+                ServiceRoster = new ServiceRoster { Id = Guid.NewGuid() },
+            });
+            await seed.SaveChangesAsync(_ct);
+        }
+        await using var firstContext = _db.NewContext();
+        await using var secondContext = _db.NewContext();
+        var first = (await new ServiceRosterRepository(firstContext).GetEventWithRosterAsync(eventId, _ct))!.ServiceRoster!;
+        var second = (await new ServiceRosterRepository(secondContext).GetEventWithRosterAsync(eventId, _ct))!.ServiceRoster!;
+        first.Assignments.Add(new RosterAssignment { MemberId = firstMember.Id, SkillId = skill.Id });
+        second.Assignments.Add(new RosterAssignment { MemberId = secondMember.Id, SkillId = skill.Id });
+        first.UpdatedAt = DateTime.UtcNow;
+        second.UpdatedAt = DateTime.UtcNow;
+
+        await firstContext.SaveChangesAsync(_ct);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => secondContext.SaveChangesAsync(_ct));
+
+        await using var verify = _db.NewContext();
+        Assert.Equal(firstMember.Id, (await verify.RosterAssignments.SingleAsync(_ct)).MemberId);
+    }
+
+    [Fact]
+    public async Task GetSongDefaultRequirementsAsync_IncludesMandatoryActiveVoiceParts_Async()
+    {
+        var song = new Song { Id = Guid.NewGuid(), Title = "Opening hymn" };
+        var required = new Skill { Id = Guid.NewGuid(), Name = "Alto", CategoryId = SkillCategoryIds.Vocal, IsActive = true };
+        var optional = new Skill { Id = Guid.NewGuid(), Name = "Bass", CategoryId = SkillCategoryIds.Vocal, IsActive = true };
+        var inactive = new Skill { Id = Guid.NewGuid(), Name = "Tenor", CategoryId = SkillCategoryIds.Vocal, IsActive = false };
+        var instrument = new Skill { Id = Guid.NewGuid(), Name = "Organ", CategoryId = SkillCategoryIds.Instrument, IsActive = true };
+        await using (var seed = _db.NewContext())
+        {
+            seed.AddRange(song, required, optional, inactive, instrument,
+                new SongVocalRequirement { SongId = song.Id, SkillId = required.Id, IsMandatory = true, RequiredCount = 2 },
+                new SongVocalRequirement { SongId = song.Id, SkillId = optional.Id },
+                new SongVocalRequirement { SongId = song.Id, SkillId = inactive.Id, IsMandatory = true },
+                new SongInstrumentRequirement { SongId = song.Id, SkillId = instrument.Id, IsMandatory = true });
+            await seed.SaveChangesAsync(_ct);
+        }
+        await using var context = _db.NewContext();
+
+        var result = await new SongListRepository(context).GetSongDefaultRequirementsAsync([song.Id], _ct);
+
+        Assert.Equal((song.Id, required.Id, 2), Assert.Single(result));
+    }
+
     private sealed record RosterSeed(
         Guid EventId, Guid SopranoId, Guid ConfirmedId, Guid DeclinedId, Guid InactiveId, Guid PendingId, Guid UnsureId);
 
@@ -3011,14 +3070,15 @@ public sealed class RepositoryTests : IDisposable
         var repository = new RehearsalRepository(context);
 
         // Same choir at another place; the rehearsal itself is skipped on edit; touching ends do not clash.
-        Assert.True(await repository.HasChoirConflictAsync(paul.Id, null, start, start.AddHours(1), null, _ct));
-        Assert.False(await repository.HasChoirConflictAsync(paul.Id, null, start, start.AddHours(1), own.Id, _ct));
-        Assert.False(await repository.HasChoirConflictAsync(paul.Id, null, start.AddHours(1), start.AddHours(2), null, _ct));
+        var conflict = Assert.Single(await repository.GetChoirConflictsAsync(paul.Id, null, start, start.AddHours(1), null, _ct));
+        Assert.Equal((own.Id, paul.Id), (conflict.Rehearsal.Id, conflict.Choir.Id));
+        Assert.Empty(await repository.GetChoirConflictsAsync(paul.Id, null, start, start.AddHours(1), own.Id, _ct));
+        Assert.Empty(await repository.GetChoirConflictsAsync(paul.Id, null, start.AddHours(1), start.AddHours(2), null, _ct));
         // A joint rehearsal blocks the choirs serving its event, and a new joint one checks each of them.
-        Assert.True(await repository.HasChoirConflictAsync(cecilia.Id, null, start.AddHours(3), start.AddHours(4), null, _ct));
-        Assert.False(await repository.HasChoirConflictAsync(idle.Id, null, start.AddHours(3), start.AddHours(4), null, _ct));
-        Assert.True(await repository.HasChoirConflictAsync(null, mass.Id, start.AddHours(3), start.AddHours(4), null, _ct));
-        Assert.False(await repository.HasChoirConflictAsync(null, null, start, start.AddHours(4), null, _ct));
+        Assert.NotEmpty(await repository.GetChoirConflictsAsync(cecilia.Id, null, start.AddHours(3), start.AddHours(4), null, _ct));
+        Assert.Empty(await repository.GetChoirConflictsAsync(idle.Id, null, start.AddHours(3), start.AddHours(4), null, _ct));
+        Assert.NotEmpty(await repository.GetChoirConflictsAsync(null, mass.Id, start.AddHours(3), start.AddHours(4), null, _ct));
+        Assert.Empty(await repository.GetChoirConflictsAsync(null, null, start, start.AddHours(4), null, _ct));
     }
 
     [Fact]

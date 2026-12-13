@@ -5,7 +5,7 @@ description: Dùng khi thêm MỘT endpoint mới vào resource đã có của H
 
 # Thêm một endpoint vào resource đã có
 
-Theo workflow trong `.claude/rules/04-workflow.md` — đủ sáu giai đoạn, dừng chờ duyệt sau PLAN.
+Theo workflow trong `.agents/rules/04-workflow.md` — đủ sáu giai đoạn, dừng chờ duyệt sau PLAN.
 
 **Phạm vi:** entity đã có, controller đã có. Chỉ thêm, không đổi hành vi endpoint cũ.
 - Cần entity / cột / bảng mới → dừng, chuyển `new-feature` (hoặc `sync-db-schema` cho cột).

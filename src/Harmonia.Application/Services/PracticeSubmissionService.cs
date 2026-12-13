@@ -56,7 +56,8 @@ public class PracticeSubmissionService(
         var score = await audioScorer.ScoreAsync(
             fileStorageService.GetSignedUrl(submission.AudioPublicId), submission.AudioPublicId,
             fileStorageService.GetSignedUrl(notesId), asInstrument, parts, cancellationToken);
-        return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction, cancellationToken);
+        return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction,
+            isForDirector: true, cancellationToken);
     }
 
     public async Task<Result<PagedList<PracticeSubmissionDetailDto>>> GetByAssignmentAsync(

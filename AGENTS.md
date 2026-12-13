@@ -8,11 +8,13 @@ Trả lời bằng tiếng Việt. Tiếng Anh trong file `.cs`: comment, XML do
 
 ## Rule bắt buộc
 
-@.claude/rules/01-layer-boundaries.md
-@.claude/rules/02-naming.md
-@.claude/rules/03-security.md
-@.claude/rules/04-workflow.md
-@.claude/rules/05-file-placement.md
+Đọc các file sau trước khi thay đổi repo:
+
+- [Ranh giới layer](.agents/rules/01-layer-boundaries.md)
+- [Quy ước đặt tên](.agents/rules/02-naming.md)
+- [Bảo mật](.agents/rules/03-security.md)
+- [Quy trình làm việc](.agents/rules/04-workflow.md)
+- [Vị trí đặt file](.agents/rules/05-file-placement.md)
 
 ## 4 actor
 
@@ -34,8 +36,8 @@ Trả lời bằng tiếng Việt. Tiếng Anh trong file `.cs`: comment, XML do
 
 ## Trạng thái hiện tại
 
-Số liệu thật về repo được hook `SessionStart` in ra ở đầu phiên — đọc chỗ đó,
-đừng giả định class nào đã tồn tại.
+Dùng số liệu từ hook `SessionStart` nếu có. Kiểm tra cây thư mục và mã nguồn
+khi cần xác nhận class nào đang tồn tại.
 
 Đã chốt: khóa chính mọi entity là `Guid`, khai ở `BaseEntity`.
 Entity có audit thì kế thừa `BaseAuditableEntity` (`CreatedAt/By`, `UpdatedAt/By`).

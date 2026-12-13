@@ -1,3 +1,4 @@
+using System.Net;
 using CloudinaryDotNet;
 using CloudinaryDotNet.Actions;
 using Harmonia.Application.Common.Models;
@@ -14,6 +15,7 @@ public class CloudinaryFileStorageService : IFileStorageService
     private const string RootFolder = "harmonia";
     private const string PublicDeliveryType = "upload";
     private const string PrivateDeliveryType = "authenticated";
+    private const long ChunkedVideoThresholdBytes = 100_000_000;
 
     private readonly Cloudinary _cloudinary;
     private readonly CloudinaryOptions _options;
@@ -48,7 +50,7 @@ public class CloudinaryFileStorageService : IFileStorageService
         {
             UploadResult result = resourceType switch
             {
-                ResourceType.Video => await _cloudinary.UploadAsync(
+                ResourceType.Video => await UploadVideoAsync(
                     new VideoUploadParams { File = file, PublicId = cloudinaryId, AssetFolder = assetFolder, Type = type, Overwrite = false },
                     cancellationToken),
                 ResourceType.Raw => await _cloudinary.UploadAsync(
@@ -60,21 +62,38 @@ public class CloudinaryFileStorageService : IFileStorageService
                     cancellationToken),
             };
 
-            if (result.Error is not null)
+            if (result.StatusCode == HttpStatusCode.RequestEntityTooLarge)
             {
-                _logger.LogWarning("Cloudinary rejected upload to {Folder}: {Error}", folder, result.Error.Message);
+                _logger.LogWarning("Cloudinary rejected an oversized upload to {Folder}", folder);
+                return Result<FileUploadResponse>.Failure(ErrorCodes.ExternalStorageFileTooLarge);
+            }
+
+            if (result.Error is not null || result.SecureUrl is null || string.IsNullOrEmpty(result.PublicId))
+            {
+                _logger.LogWarning("Cloudinary rejected upload to {Folder}: {Error}", folder, result.Error?.Message);
                 return Result<FileUploadResponse>.Failure(ErrorCodes.ExternalStorageFailed);
             }
 
             return Result<FileUploadResponse>.Success(
                 new FileUploadResponse(isRaw ? result.PublicId : result.PublicId + extension, result.SecureUrl.ToString()));
         }
-        catch (Exception ex) when (IsProviderFailure(ex, cancellationToken))
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.RequestEntityTooLarge)
+        {
+            _logger.LogWarning("Cloudinary rejected an oversized upload to {Folder}", folder);
+            return Result<FileUploadResponse>.Failure(ErrorCodes.ExternalStorageFileTooLarge);
+        }
+        catch (Exception ex) when (IsProviderFailure(ex, cancellationToken) || ex is Newtonsoft.Json.JsonException)
         {
             _logger.LogWarning(ex, "Cloudinary upload to {Folder} failed", folder);
             return Result<FileUploadResponse>.Failure(ErrorCodes.ExternalStorageFailed);
         }
     }
+
+    private Task<VideoUploadResult> UploadVideoAsync(VideoUploadParams request, CancellationToken cancellationToken) =>
+        request.File.Stream is { CanSeek: true } content
+            && content.Length - content.Position >= ChunkedVideoThresholdBytes
+            ? _cloudinary.UploadLargeAsync(request, bufferSize: 10 * 1024 * 1024, cancellationToken: cancellationToken)
+            : _cloudinary.UploadAsync(request, cancellationToken);
 
     public string GetSignedUrl(string publicId)
     {

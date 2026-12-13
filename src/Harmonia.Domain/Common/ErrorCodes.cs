@@ -464,6 +464,7 @@ public static class ErrorCodes
     public const string ExternalEmailFailed = "EXTERNAL_EMAIL_FAILED";
 
     public const string ExternalStorageFailed = "EXTERNAL_STORAGE_FAILED";
+    public const string ExternalStorageFileTooLarge = "EXTERNAL_STORAGE_FILE_TOO_LARGE";
 
     public const string ExternalAiFailed = "EXTERNAL_AI_FAILED";
 

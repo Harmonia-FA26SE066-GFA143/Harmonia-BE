@@ -255,7 +255,12 @@ public class MemberSkillService(
         if (CheckEvidence(file) is { } fileError) return Result<MemberSkillDto>.Failure(fileError);
 
         var upload = await fileStorageService.UploadAsync(file!.Content, file.FileName, EvidenceFolder, isPrivate: true, cancellationToken);
-        if (!upload.IsSuccess) return Result<MemberSkillDto>.Failure(upload.Code!);
+        if (!upload.IsSuccess)
+        {
+            return Result<MemberSkillDto>.Failure(upload.Code == ErrorCodes.ExternalStorageFileTooLarge
+                ? ErrorCodes.MemberSkillEvidenceTooLarge
+                : upload.Code!);
+        }
 
         var newPublicId = upload.Value!.PublicId;
         var previousPublicId = memberSkill.EvidencePublicId;

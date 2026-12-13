@@ -96,7 +96,7 @@ public class SongListRepository(HarmoniaDbContext dbContext)
         IReadOnlyCollection<Guid> songIds, CancellationToken cancellationToken)
     {
         var vocal = await DbContext.SongVocalRequirements
-            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive && x.Skill.CategoryId != SkillCategoryIds.Vocal)
+            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive && x.Skill.CategoryId != SkillCategoryIds.Instrument)
             .Select(x => new { x.SongId, x.SkillId, x.RequiredCount })
             .ToListAsync(cancellationToken);
         var instrument = await DbContext.SongInstrumentRequirements

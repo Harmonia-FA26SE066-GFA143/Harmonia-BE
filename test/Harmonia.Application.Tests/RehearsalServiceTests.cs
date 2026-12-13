@@ -46,6 +46,8 @@ public class RehearsalServiceTests
 
     public RehearsalServiceTests()
     {
+        _rehearsals.GetChoirConflictsAsync(Arg.Any<Guid?>(), Arg.Any<Guid?>(), Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+            Arg.Any<Guid?>(), _ct).Returns([]);
         var mapper = new MapperConfiguration(
                 cfg =>
                 {
@@ -174,11 +176,13 @@ public class RehearsalServiceTests
     public async Task Create_ChoirBusyAtThatTimeElsewhere_ReturnsChoirTimeConflict_Async()
     {
         var request = NewRequest();
-        _rehearsals.HasChoirConflictAsync(request.ChoirId, null, Start, Start.AddHours(2), null, _ct).Returns(true);
+        _rehearsals.GetChoirConflictsAsync(request.ChoirId, null, Start, Start.AddHours(2), null, _ct)
+            .Returns([(Existing(Start), new Choir { Name = "St Cecilia" })]);
 
         var result = await _sut.CreateAsync(request, _ct);
 
         Assert.Equal(ErrorCodes.RehearsalChoirTimeConflict, result.Code);
+        Assert.Equal("St Cecilia", result.Details!["choirName"]);
         Assert.Empty(_added);
     }
 
@@ -187,7 +191,8 @@ public class RehearsalServiceTests
     {
         var request = NewRequest();
         request.IsJoint = true;
-        _rehearsals.HasChoirConflictAsync(null, _event.Id, Start, Start.AddHours(2), null, _ct).Returns(true);
+        _rehearsals.GetChoirConflictsAsync(null, _event.Id, Start, Start.AddHours(2), null, _ct)
+            .Returns([(Existing(Start), new Choir { Name = "St Cecilia" })]);
 
         Assert.Equal(ErrorCodes.RehearsalChoirTimeConflict, (await _sut.CreateAsync(request, _ct)).Code);
     }
@@ -199,8 +204,8 @@ public class RehearsalServiceTests
         var rehearsal = Existing(Start.AddDays(1));
         rehearsal.ChoirId = choirId;
         _rehearsals.GetWithDetailsForUpdateAsync(rehearsal.Id, _ct).Returns(rehearsal);
-        _rehearsals.HasChoirConflictAsync(choirId, null, Arg.Any<DateTime>(), Arg.Any<DateTime>(), rehearsal.Id, _ct)
-            .Returns(true);
+        _rehearsals.GetChoirConflictsAsync(choirId, null, Arg.Any<DateTime>(), Arg.Any<DateTime>(), rehearsal.Id, _ct)
+            .Returns([(Existing(Start), new Choir { Name = "St Cecilia" })]);
 
         Assert.Equal(ErrorCodes.RehearsalChoirTimeConflict, (await _sut.UpdateAsync(rehearsal.Id, UpdateRequest(), _ct)).Code);
 

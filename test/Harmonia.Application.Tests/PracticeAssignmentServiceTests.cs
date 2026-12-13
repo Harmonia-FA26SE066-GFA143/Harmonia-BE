@@ -51,7 +51,7 @@ public class PracticeAssignmentServiceTests
             _notifications, _storage, _settings, _scope, _scorer, _comments, mapper);
         // Passes the score through; PracticeScoreCommentServiceTests covers the comment.
         _comments.AddCommentAsync(
-                Arg.Any<Result<PracticeAudioScoreResponse>>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+                Arg.Any<Result<PracticeAudioScoreResponse>>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<Result<PracticeAudioScoreResponse>>());
 
         _storage.UploadAsync(default!, default!, default!, default, default)
@@ -887,7 +887,7 @@ public class PracticeAssignmentServiceTests
         Assert.Equal(expected, result.Value);
         await _assignments.DidNotReceiveWithAnyArgs().IsInstrumentOnlyForMemberAsync(default, default, default);
         await _comments.Received(1).AddCommentAsync(
-            Arg.Any<Result<PracticeAudioScoreResponse>>(), "Kyrie", "Mind the refrain", _ct);
+            Arg.Any<Result<PracticeAudioScoreResponse>>(), "Kyrie", "Mind the refrain", false, _ct);
     }
 
     [Fact]

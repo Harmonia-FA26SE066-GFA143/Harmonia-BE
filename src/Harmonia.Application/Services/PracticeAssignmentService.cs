@@ -372,7 +372,8 @@ public class PracticeAssignmentService(
 
         var score = await audioScorer.ScoreAsync(
             file!.Content, file.FileName, fileStorageService.GetSignedUrl(notesId), asInstrument, parts, cancellationToken);
-        return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction, cancellationToken);
+        return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction,
+            isForDirector: false, cancellationToken);
     }
 
     private static string? CheckAudio(FileContent? file)

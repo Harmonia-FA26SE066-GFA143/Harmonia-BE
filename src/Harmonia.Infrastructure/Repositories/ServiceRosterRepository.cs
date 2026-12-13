@@ -13,7 +13,7 @@ public class ServiceRosterRepository(HarmoniaDbContext dbContext)
     public Task<LiturgicalEvent?> GetEventWithRosterAsync(Guid eventId, CancellationToken cancellationToken) =>
         DbContext.LiturgicalEvents
             .AsSplitQuery()
-            .Include(x => x.ServiceRoster!.Assignments)
+            .Include(x => x.ServiceRoster!.Assignments).ThenInclude(x => x.Skill)
             .Include(x => x.PersonnelRequirements).ThenInclude(x => x.Skill)
             .FirstOrDefaultAsync(x => x.Id == eventId, cancellationToken);
 
@@ -97,7 +97,7 @@ public class ServiceRosterRepository(HarmoniaDbContext dbContext)
     public Task<ServiceRoster?> GetRosterByAssignmentAsync(Guid assignmentId, CancellationToken cancellationToken) =>
         DbContext.ServiceRosters
             .Include(x => x.LiturgicalEvent)
-            .Include(x => x.Assignments)
+            .Include(x => x.Assignments).ThenInclude(x => x.Skill)
             .FirstOrDefaultAsync(x => x.Assignments.Any(a => a.Id == assignmentId), cancellationToken);
 
     public Task<ServiceRoster?> GetRosterWithEventAsync(Guid rosterId, CancellationToken cancellationToken) =>

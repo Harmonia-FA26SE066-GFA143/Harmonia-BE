@@ -16,7 +16,7 @@ Kiểm đúng 20 mục dưới đây, không phát sinh thêm. Mỗi phát hiệ
 3. File trong `API/Controllers/` có nhắc `DbContext`, `Repository`, hoặc inject
    trực tiếp repository không.
 4. `.csproj` có `ProjectReference` nào ngược chiều mũi tên trong
-   `.claude/rules/01-layer-boundaries.md` không.
+   `.agents/rules/01-layer-boundaries.md` không.
 5. `IHubContext` có xuất hiện ngoài `API/Services/` không — nghiệp vụ phải gọi
    `INotificationService`, không gọi SignalR trực tiếp.
    Và `Program.cs` có đăng ký DI nào lẽ ra thuộc `DependencyInjection.cs` không
@@ -27,7 +27,7 @@ Kiểm đúng 20 mục dưới đây, không phát sinh thêm. Mỗi phát hiệ
 
 ## Quy ước
 7. Tên class/property có dùng từ sai từ điển không — `ChoirLeader`, `Season`,
-   `Assignment`, `Event` (đối chiếu `.claude/rules/02-naming.md`).
+   `Assignment`, `Event` (đối chiếu `.agents/rules/02-naming.md`).
    Exception và mã lỗi cũng phải theo từ điển, không còn ngoại lệ (chốt 2026-10-13, thay quyết
    định 2026-09-29): `LiturgicalEventCancelledException` / `LITURGICAL_EVENT_CANCELLED`,
    `RosterAssignment...`, `RehearsalAttendance...`, `LiturgicalSeason...`.
@@ -83,7 +83,7 @@ Kiểm đúng 20 mục dưới đây, không phát sinh thêm. Mỗi phát hiệ
     trong file cấu hình phải là ASCII tiếng Anh; thông báo lỗi cho người dùng đi qua mã
     lỗi trong `Domain/Common/ErrorCodes.cs`.
     Lệnh trả về rỗng thì ghi "sạch" — đừng tự kết luận khi chưa chạy.
-    (Tài liệu trong `docs/` và `.claude/` vẫn viết tiếng Việt, không nằm trong phạm vi.)
+    (Tài liệu trong `docs/` và `.agents/` vẫn viết tiếng Việt, không nằm trong phạm vi.)
 17. `Title` / `Content` của mỗi `new SendNotificationRequest(` trong `Application/Services/` có
     viết tiếng Việt không — chuỗi chỉ toàn ASCII là vi phạm (ngược chiều với mục 16: thông báo
     hiển thị nguyên văn cho người dùng nên bắt buộc tiếng Việt).

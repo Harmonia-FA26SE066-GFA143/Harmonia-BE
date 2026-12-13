@@ -177,7 +177,7 @@ public class RehearsalRepository(HarmoniaDbContext dbContext)
             x => x.LocationId == locationId && x.StartTime < end && start < x.EndTime && x.Id != excludeId,
             cancellationToken);
 
-    public async Task<bool> HasChoirConflictAsync(
+    public async Task<List<(Rehearsal Rehearsal, Choir Choir)>> GetChoirConflictsAsync(
         Guid? choirId, Guid? jointEventId, DateTime start, DateTime end, Guid? excludeId,
         CancellationToken cancellationToken)
     {
@@ -189,16 +189,28 @@ public class RehearsalRepository(HarmoniaDbContext dbContext)
                 : [];
         if (choirIds.Count == 0)
         {
-            return false;
+            return [];
         }
 
-        return await DbContext.Rehearsals.AsNoTracking().AnyAsync(
-            x => x.StartTime < end && start < x.EndTime && x.Id != excludeId
-                && ((x.ChoirId != null && choirIds.Contains(x.ChoirId.Value))
-                    || (x.IsJoint && DbContext.LiturgicalEventChoirs.Any(
-                        c => c.EventId == x.EventId && choirIds.Contains(c.ChoirId)))),
-            cancellationToken);
+        var conflicts = await (
+            from choir in DbContext.Choirs.AsNoTracking()
+            where choirIds.Contains(choir.Id)
+            from rehearsal in DbContext.Rehearsals.AsNoTracking()
+            where rehearsal.StartTime < end && start < rehearsal.EndTime && rehearsal.Id != excludeId
+                && (rehearsal.ChoirId == choir.Id || (rehearsal.IsJoint && DbContext.LiturgicalEventChoirs.Any(
+                    c => c.EventId == rehearsal.EventId && c.ChoirId == choir.Id)))
+            orderby rehearsal.StartTime, rehearsal.Id, choir.Name, choir.Id
+            select new { Rehearsal = rehearsal, Choir = choir }).ToListAsync(cancellationToken);
+
+        return conflicts.Select(x => (x.Rehearsal, x.Choir)).ToList();
     }
+
+    public Task<List<Rehearsal>> GetUpcomingJointForEventAsync(
+        Guid eventId, DateTime now, CancellationToken cancellationToken) =>
+        DbContext.Rehearsals.AsNoTracking()
+            .Where(x => x.EventId == eventId && x.IsJoint && x.EndTime > now)
+            .OrderBy(x => x.StartTime).ThenBy(x => x.Id)
+            .ToListAsync(cancellationToken);
 
     public Task<bool> HasEndingAfterAsync(Guid eventId, DateTime utc, CancellationToken cancellationToken) =>
         DbContext.Rehearsals.AnyAsync(x => x.EventId == eventId && x.EndTime > utc, cancellationToken);
