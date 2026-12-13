@@ -145,6 +145,21 @@ public class PracticeAssignmentRepository(HarmoniaDbContext dbContext)
             && !matched.Any(t => t.Skill!.CategoryId != SkillCategoryIds.Instrument), cancellationToken);
     }
 
+    public async Task<List<string>> GetVocalPartNamesForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken)
+    {
+        var vocal = DbContext.MemberSkills.Where(ms => ms.MemberId == memberId
+            && ms.Status == ApprovalStatus.Approved
+            && ms.Skill.CategoryId == SkillCategoryIds.Vocal);
+
+        var targeted = await vocal
+            .Where(ms => DbContext.PracticeAssignments.Any(a => a.Id == id && a.Scope == AssignmentScope.SkillGroup)
+                && DbContext.PracticeAssignmentTargets.Any(t => t.PracticeAssignmentId == id && t.SkillId == ms.SkillId))
+            .Select(ms => ms.Skill.Name)
+            .ToListAsync(cancellationToken);
+
+        return targeted.Count > 0 ? targeted : await vocal.Select(ms => ms.Skill.Name).ToListAsync(cancellationToken);
+    }
+
     public Task<List<PracticeAssignment>> GetByEventWithSubmissionsAsync(Guid eventId, CancellationToken cancellationToken) =>
         DbContext.PracticeAssignments
             .AsNoTracking()

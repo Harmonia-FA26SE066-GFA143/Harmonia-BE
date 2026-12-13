@@ -365,8 +365,13 @@ public class PracticeAssignmentService(
         var notesId = await practiceAssignmentRepository.GetReferenceNotesPublicIdAsync(assignment.Id, cancellationToken);
         if (notesId is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
 
+        // A singer is scored against their own voice part when the reference names it.
+        IReadOnlyCollection<string> parts = asInstrument
+            ? []
+            : await practiceAssignmentRepository.GetVocalPartNamesForMemberAsync(assignment.Id, member.Id, cancellationToken);
+
         var score = await audioScorer.ScoreAsync(
-            file!.Content, file.FileName, fileStorageService.GetSignedUrl(notesId), asInstrument, cancellationToken);
+            file!.Content, file.FileName, fileStorageService.GetSignedUrl(notesId), asInstrument, parts, cancellationToken);
         return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction, cancellationToken);
     }
 

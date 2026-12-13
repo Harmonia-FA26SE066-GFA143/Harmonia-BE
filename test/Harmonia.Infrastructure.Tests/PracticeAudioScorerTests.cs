@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Harmonia.Application.DTOs;
 using Harmonia.Domain.Common;
 using Harmonia.Infrastructure.ExternalServices;
 using NAudio.Wave;
@@ -56,6 +57,65 @@ public class PracticeAudioScorerTests
         Assert.True(result.Value.PitchScore >= 90, $"pitch {result.Value.PitchScore}");
         Assert.True(result.Value.Score >= 85, $"score {result.Value.Score}");
         Assert.True(result.Value.CoveragePercent >= 90, $"coverage {result.Value.CoveragePercent}");
+    }
+
+    // A second voice that shares no pitch class with Melody at any note.
+    private static readonly int[] Harmony = [41, 43, 44, 46, 41, 43, 44, 46];
+
+    [Fact]
+    public void Score_SingsAnotherPart_ScoresOwnPartAndReportsWrongPart()
+    {
+        var result = PracticeAudioScorer.Score(
+            Sing(Melody), "take.wav", Notes(("Alto", Harmony), ("Soprano", Melody)), expectedParts: ["Alto"]);
+
+        Assert.True(result.IsSuccess, result.Code);
+        Assert.Equal("Alto", result.Value!.TrackName);
+        Assert.Equal("Soprano", result.Value.MatchedTrackName);
+        Assert.True(result.Value.Score < 50, $"score {result.Value.Score}");
+        var issue = result.Value.Issues[0];
+        Assert.Equal(PracticeScoreIssue.WrongPart, issue.Kind);
+        Assert.True(issue.Amount >= 15, $"amount {issue.Amount}");
+    }
+
+    [Theory]
+    [InlineData("S.", "Soprano")]
+    [InlineData("Sop", "Soprano")]
+    [InlineData("Soprano 1", "Soprano")]
+    [InlineData("Bè nữ cao", "Soprano")]
+    [InlineData("Soprano", "nữ cao")]
+    public void Score_HoldsOwnPart_TrackNameMatchesSkill_NoWrongPart(string trackName, string part)
+    {
+        var result = PracticeAudioScorer.Score(
+            Sing(Melody), "take.wav", Notes(("Alto", Harmony), (trackName, Melody)), expectedParts: [part]);
+
+        Assert.True(result.IsSuccess, result.Code);
+        Assert.Equal(trackName, result.Value!.TrackName);
+        Assert.Null(result.Value.MatchedTrackName);
+        Assert.DoesNotContain(result.Value.Issues, x => x.Kind == PracticeScoreIssue.WrongPart);
+    }
+
+    [Fact]
+    public void Score_TwoOwnParts_ScoresTheOneSung()
+    {
+        var result = PracticeAudioScorer.Score(
+            Sing(Melody), "take.wav", Notes(("Alto", Harmony), ("Soprano", Melody)), expectedParts: ["Alto", "Soprano"]);
+
+        Assert.True(result.IsSuccess, result.Code);
+        Assert.Equal("Soprano", result.Value!.TrackName);
+        Assert.Null(result.Value.MatchedTrackName);
+    }
+
+    [Theory]
+    [InlineData("Tenor")]
+    [InlineData("Bass")]
+    public void Score_NoTrackNamedForPart_FallsBackToBestTrack(string part)
+    {
+        var result = PracticeAudioScorer.Score(
+            Sing(Melody), "take.wav", Notes(("Voice 1", Harmony), ("Voice 2", Melody)), expectedParts: [part]);
+
+        Assert.True(result.IsSuccess, result.Code);
+        Assert.Equal("Voice 2", result.Value!.TrackName);
+        Assert.Null(result.Value.MatchedTrackName);
     }
 
     [Fact]

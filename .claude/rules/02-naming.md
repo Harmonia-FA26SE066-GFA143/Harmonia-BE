@@ -63,9 +63,10 @@ Tên nào không có ở đây thì tra file đó, đừng tự dịch.
 | lịch sử hoạt động | `AuditLog` |
 | nhật ký gọi AI (token, chi phí ước tính) | `AiUsageLog` + enum `AiFeature` (gọi AI để làm gì) |
 | nhận xét tự động của AI khi chấm bản thu | `PracticeAudioScoreResponse.AiComment` · `IPracticeScoreCommenter` — KHÔNG phải `PracticeFeedback` (nhận xét của ca trưởng) |
-| đoạn lệch trong bản thu (thấp, cao, nhanh, chậm, sai hợp âm, ngắt, lệch tông) | `PracticeScoreIssue` |
+| đoạn lệch trong bản thu (thấp, cao, nhanh, chậm, sai hợp âm, ngắt, lệch tông, sai bè) | `PracticeScoreIssue` |
 | cách chấm bản thu (giọng hát / nhạc cụ) | `PracticeAudioScoreResponse.RecordingKind` — `Vocal` / `Instrument` |
 | điểm hợp âm (bản thu nhạc cụ) | `PracticeAudioScoreResponse.ChordScore` |
+| hát sai bè (bản thu khớp bè khác hơn bè của mình) | `PracticeScoreIssue.WrongPart` · bè khớp hơn `PracticeAudioScoreResponse.MatchedTrackName` |
 
 **Nhiều ca đoàn (D7, chốt 2026-10-17):** sự kiện có nhiều `Choir` qua `LiturgicalEventChoir`. **Mỗi ca viên ở tối đa một `Choir` đang hoạt động** (D9, chốt 2026-11-18, thay nửa "ca viên nhiều ca đoàn" của D7): ca viên tự xin vào / xin chuyển, ca trưởng mời — đều qua `ChoirJoinRequest` chờ bên kia đồng ý; Admin xếp thẳng được; ca viên tự rời không cần duyệt; ca viên chưa ở ca đoàn nào là "rổ chung" mọi ca trưởng thấy. Mỗi `Choir` có **một** ca trưởng (`Choir.DirectorId`, Admin gán); một `ChoirDirector` phụ trách được nhiều ca đoàn và chỉ quản lý ca đoàn của mình — ca đoàn của người khác trả 404 (D8, chốt 2026-10-25). Sự kiện nhiều ca đoàn do **ca đoàn phụ trách** (`LiturgicalEventChoir.IsLead`, cha xứ chọn) lập danh sách bài, mời và phân công; ca đoàn phục vụ khác chỉ xem. Mọi service kiểm phạm vi qua `IChoirScopeService`; buổi tập / bài tập chưa gắn ca đoàn thì ca trưởng nào cũng quản lý được. Sự kiện bắt buộc có ca đoàn khi tạo tay và khi công bố; sự kiện chưa gắn ca đoàn thì ca trưởng chỉ xem, không lập danh sách bài, mời hay phân công (chốt 2026-11-05).
 
@@ -103,6 +104,8 @@ móc vào chúng.
   Ngoại lệ: `LiturgicalNamePatterns.cs` giữ quy tắc dịch tiếng Việt cho tên lễ theo mẫu (thứ trong tuần, Chúa nhật
   đánh số) — là ngữ pháp, không phải dữ liệu Admin sửa (chốt 2026-10-25). Bản dịch từng tên nằm trong bảng
   `LiturgicalNameTranslation`, dữ liệu nạp lần đầu ở `Infrastructure/Data/LiturgicalNameTranslations.json`, không ở `.cs`.
+  Ngoại lệ: `PracticeAudioScorer.PartAliases` giữ tên bè tiếng Việt không dấu ("nu cao" = soprano…) để khớp tên track
+  MIDI với kỹ năng — là khoá so khớp, không hiển thị (chốt 2026-12-13).
 
 ## Domain
 

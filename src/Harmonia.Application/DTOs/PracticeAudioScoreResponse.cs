@@ -7,7 +7,8 @@ namespace Harmonia.Application.DTOs;
 /// </summary>
 /// <param name="PitchScore">Null for an instrument recording.</param>
 /// <param name="CoveragePercent">Share of the reference the recording reached; informational, not in the score.</param>
-/// <param name="TrackName">The MIDI track (voice part) the recording matched best; null for an instrument recording,
+/// <param name="TrackName">The MIDI track (voice part) scored: the member's own part when a track name matches one of
+/// their approved vocal skills, otherwise the track the recording matched best; null for an instrument recording,
 /// which is compared with every track together.</param>
 public record PracticeAudioScoreResponse(
     int Score, int? PitchScore, int RhythmScore, int CoveragePercent, string? TrackName)
@@ -17,6 +18,12 @@ public record PracticeAudioScoreResponse(
 
     /// <summary><see cref="Vocal"/> or <see cref="Instrument"/>: which way the recording was scored.</summary>
     public string RecordingKind { get; init; } = Vocal;
+
+    /// <summary>
+    /// The track the member seems to sing instead of their own part (<see cref="PracticeScoreIssue.WrongPart"/>);
+    /// null when they hold their part or their part is not known.
+    /// </summary>
+    public string? MatchedTrackName { get; init; }
 
     /// <summary>Share of chords played right (root and major/minor); null for a sung recording.</summary>
     public int? ChordScore { get; init; }

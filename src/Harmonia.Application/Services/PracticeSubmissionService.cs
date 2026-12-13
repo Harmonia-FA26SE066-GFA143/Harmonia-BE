@@ -46,10 +46,16 @@ public class PracticeSubmissionService(
             submission.PracticeAssignmentId, cancellationToken);
         if (notesId is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
 
+        // A singer is scored against their own voice part when the reference names it.
+        IReadOnlyCollection<string> parts = asInstrument
+            ? []
+            : await practiceAssignmentRepository.GetVocalPartNamesForMemberAsync(
+                submission.PracticeAssignmentId, submission.MemberId, cancellationToken);
+
         // The public id keeps the file extension, which picks the decoder.
         var score = await audioScorer.ScoreAsync(
             fileStorageService.GetSignedUrl(submission.AudioPublicId), submission.AudioPublicId,
-            fileStorageService.GetSignedUrl(notesId), asInstrument, cancellationToken);
+            fileStorageService.GetSignedUrl(notesId), asInstrument, parts, cancellationToken);
         return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction, cancellationToken);
     }
 

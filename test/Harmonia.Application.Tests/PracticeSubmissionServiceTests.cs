@@ -424,9 +424,11 @@ public class PracticeSubmissionServiceTests
     public async Task Score_WithMidiReference_ScoresStoredAudio_Async()
     {
         var expected = new PracticeAudioScoreResponse(80, 85, 70, 100, "Soprano");
+        List<string> parts = ["Soprano"];
         _submissions.GetWithMemberAsync(_submission.Id, _ct).Returns(_submission);
+        _assignments.GetVocalPartNamesForMemberAsync(_assignment.Id, _submission.MemberId, _ct).Returns(parts);
         _assignments.GetReferenceNotesPublicIdAsync(_assignment.Id, _ct).Returns("notes.json");
-        _scorer.ScoreAsync($"signed:{_submission.AudioPublicId}", _submission.AudioPublicId, "signed:notes.json", false, _ct)
+        _scorer.ScoreAsync($"signed:{_submission.AudioPublicId}", _submission.AudioPublicId, "signed:notes.json", false, parts, _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreAsync(_submission.Id, _ct);
@@ -444,12 +446,13 @@ public class PracticeSubmissionServiceTests
         _submissions.GetWithMemberAsync(_submission.Id, _ct).Returns(_submission);
         _assignments.IsInstrumentOnlyForMemberAsync(_assignment.Id, _submission.MemberId, _ct).Returns(true);
         _assignments.GetReferenceNotesPublicIdAsync(_assignment.Id, _ct).Returns("notes.json");
-        _scorer.ScoreAsync($"signed:{_submission.AudioPublicId}", _submission.AudioPublicId, "signed:notes.json", true, _ct)
+        _scorer.ScoreAsync($"signed:{_submission.AudioPublicId}", _submission.AudioPublicId, "signed:notes.json", true, Arg.Is<IReadOnlyCollection<string>>(x => x.Count == 0), _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreAsync(_submission.Id, _ct);
 
         Assert.Equal(expected, result.Value);
+        await _assignments.DidNotReceiveWithAnyArgs().GetVocalPartNamesForMemberAsync(default, default, default);
     }
 
     [Fact]
@@ -461,7 +464,7 @@ public class PracticeSubmissionServiceTests
         var result = await _sut.ScoreAsync(_submission.Id, _ct);
 
         Assert.Equal(ErrorCodes.PracticeScoringNotApplicable, result.Code);
-        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(string)!, default!, default!, default, default);
+        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(string)!, default!, default!, default, default!, default);
     }
 
     [Fact]
@@ -471,7 +474,7 @@ public class PracticeSubmissionServiceTests
         var expected = new PracticeAudioScoreResponse(75, null, 70, 100, null) { RecordingKind = PracticeAudioScoreResponse.Instrument };
         _submissions.GetWithMemberAsync(_submission.Id, _ct).Returns(_submission);
         _assignments.GetReferenceNotesPublicIdAsync(_assignment.Id, _ct).Returns("notes.json");
-        _scorer.ScoreAsync($"signed:{_submission.AudioPublicId}", _submission.AudioPublicId, "signed:notes.json", true, _ct)
+        _scorer.ScoreAsync($"signed:{_submission.AudioPublicId}", _submission.AudioPublicId, "signed:notes.json", true, Arg.Any<IReadOnlyCollection<string>>(), _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreAsync(_submission.Id, _ct);
@@ -502,6 +505,6 @@ public class PracticeSubmissionServiceTests
         var result = await _sut.ScoreAsync(_submission.Id, _ct);
 
         Assert.Equal(ErrorCodes.PracticeSubmissionNotFound, result.Code);
-        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(string)!, default!, default!, default, _ct);
+        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(string)!, default!, default!, default, default!, _ct);
     }
 }

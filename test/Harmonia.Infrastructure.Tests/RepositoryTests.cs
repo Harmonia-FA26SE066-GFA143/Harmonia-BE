@@ -1334,6 +1334,51 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task PracticeAssignment_GetVocalPartNamesForMember_ApprovedVocalSkills_NarrowedByTargets_Async()
+    {
+        var soprano = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Soprano" };
+        var alto = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Alto" };
+        var tenor = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Tenor" };
+        var guitar = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Instrument, Name = "Guitar" };
+        var singerUser = await _db.AddUserAsync("parts@test.com", cancellationToken: _ct);
+        var guitaristUser = await _db.AddUserAsync("noparts@test.com", cancellationToken: _ct);
+        var singer = new MemberProfile { Id = Guid.NewGuid(), UserId = singerUser.Id };
+        var guitarist = new MemberProfile { Id = Guid.NewGuid(), UserId = guitaristUser.Id };
+        singer.MemberSkills.Add(new MemberSkill { Id = Guid.NewGuid(), SkillId = soprano.Id, Status = ApprovalStatus.Approved });
+        singer.MemberSkills.Add(new MemberSkill { Id = Guid.NewGuid(), SkillId = alto.Id, Status = ApprovalStatus.Approved });
+        singer.MemberSkills.Add(new MemberSkill { Id = Guid.NewGuid(), SkillId = tenor.Id, Status = ApprovalStatus.Pending });
+        singer.MemberSkills.Add(new MemberSkill { Id = Guid.NewGuid(), SkillId = guitar.Id, Status = ApprovalStatus.Approved });
+        guitarist.MemberSkills.Add(new MemberSkill { Id = Guid.NewGuid(), SkillId = guitar.Id, Status = ApprovalStatus.Approved });
+
+        PracticeAssignment Assignment(AssignmentScope scope, params Guid[] skillIds) => new()
+        {
+            Id = Guid.NewGuid(), Title = "t", Scope = scope, DueDate = DateTime.UtcNow.AddDays(1),
+            Targets = [.. skillIds.Select(id => new PracticeAssignmentTarget
+            {
+                Id = Guid.NewGuid(), TargetType = TargetType.Skill, SkillId = id,
+            })],
+        };
+        var forAll = Assignment(AssignmentScope.All);
+        var altoOnly = Assignment(AssignmentScope.SkillGroup, alto.Id);
+        var tenorOnly = Assignment(AssignmentScope.SkillGroup, tenor.Id);
+        await using (var seed = _db.NewContext())
+        {
+            seed.AddRange(soprano, alto, tenor, guitar, singer, guitarist, forAll, altoOnly, tenorOnly);
+            await seed.SaveChangesAsync(_ct);
+        }
+
+        await using var context = _db.NewContext();
+        var repository = new PracticeAssignmentRepository(context);
+        async Task<string[]> Parts(PracticeAssignment a, MemberProfile m) =>
+            [.. (await repository.GetVocalPartNamesForMemberAsync(a.Id, m.Id, _ct)).Order()];
+
+        Assert.Equal(["Alto", "Soprano"], await Parts(forAll, singer)); // pending Tenor and Guitar left out
+        Assert.Equal(["Alto"], await Parts(altoOnly, singer));
+        Assert.Equal(["Alto", "Soprano"], await Parts(tenorOnly, singer)); // targeted part not approved: all parts
+        Assert.Empty(await Parts(forAll, guitarist));
+    }
+
+    [Fact]
     public async Task PracticeAssignment_GetByIdForMember_LoadsEveryAttachedMaterial_Async()
     {
         var seed = await SeedPracticeAsync();

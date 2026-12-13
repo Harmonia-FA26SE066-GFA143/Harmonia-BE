@@ -40,6 +40,13 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   trừ điểm khi cả bài nhanh / chậm đều so với tempo file mẫu** (trước đây chậm hơn ~65% là 0 điểm nhịp); lấy hơi chỉ trừ ở
   đoạn có nó. Trường và kiểu không đổi; điểm nhịp của cùng bản thu thường cao hơn trước.
 - **`aiComment`** nay dựa thêm vào tiêu đề và hướng dẫn của bài tập, và nhận xét theo kiểu người hát / người đệm đàn.
+- **Kiểm tra giữ bè** (`POST api/practice-assignments/mine/{id}/score`, `POST api/practice-submissions/{id}/score`, chỉ bản
+  thu `Vocal`): chấm theo **bè của người nộp** (kỹ năng Vocal đã duyệt, thu hẹp theo bè bài tập giao) khi tên track MIDI
+  khớp bè đó, thay vì luôn lấy track khớp nhất; không track nào khớp thì như cũ. `PracticeAudioScoreResponse` thêm
+  `matchedTrackName` (`string?`); `issues` thêm `WrongPart` (`amount` = số điểm track khác hơn bè của mình). Người hát
+  sai bè nay nhận điểm thấp hơn trước. Không đổi schema.
+  **FE:** có `matchedTrackName` thì hiện cảnh báo "Có vẻ bạn đang hát theo bè {matchedTrackName}, không phải bè
+  {trackName}"; `WrongPart` hiện như cảnh báo cả bài, không gắn mốc giây.
 
 ## 2026-12-12
 

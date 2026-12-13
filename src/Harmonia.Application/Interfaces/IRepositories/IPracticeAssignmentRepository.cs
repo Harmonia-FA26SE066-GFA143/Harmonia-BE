@@ -48,6 +48,12 @@ public interface IPracticeAssignmentRepository : IGenericRepository<PracticeAssi
     Task<bool> IsInstrumentOnlyForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Names of the member's approved vocal skills (their voice parts) for scoring a sung recording. When the
+    /// assignment targets some of them by skill, only those; otherwise all of them. Empty when none is approved.
+    /// </summary>
+    Task<List<string>> GetVocalPartNamesForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Read-only assignments of the event, with <see cref="PracticeAssignment.Targets"/> and every member's
     /// <see cref="PracticeAssignment.Submissions"/> loaded.
     /// </summary>

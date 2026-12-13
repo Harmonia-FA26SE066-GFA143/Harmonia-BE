@@ -2214,7 +2214,7 @@ luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản 
     { "startSeconds": 40.0, "endSeconds": 45.2, "kind": "Rushing", "amount": 25 }
   ],
   "aiComment": "Bạn vào nhịp đều và giữ đúng bè. Đoạn giây 12–17 bạn hát hơi thấp, hãy nghe lại và lấy hơi trước nốt cao.",
-  "recordingKind": "Vocal", "chordScore": null
+  "recordingKind": "Vocal", "chordScore": null, "matchedTrackName": null
 }
 ```
 
@@ -2243,7 +2243,15 @@ Bản thu nhạc cụ (`recordingKind` = `Instrument`):
 - Thang 0–100. `Vocal`: `score` = 70% `pitchScore` + 30% `rhythmScore`, `chordScore` = `null`. `Instrument`: `score` =
   60% `chordScore` + 40% `rhythmScore`, `pitchScore` = `null`, `trackName` = `null` (so với **mọi track cộng lại** — hòa
   âm của bài). `coveragePercent`: phần bài mẫu bản thu đã tới, chỉ để xem, không tính vào điểm. `trackName`: track (bè)
-  của MIDI khớp nhất với bản thu.
+  đã chấm — xem mục giữ bè dưới đây.
+- **Giữ bè** (`Vocal`): bè của người nộp = các kỹ năng nhóm Vocal **đã duyệt** (Soprano, Alto…); bài giao theo nhóm kỹ năng
+  có chỉ định bè thì chỉ lấy những bè vừa được giao vừa đã duyệt (giao rỗng → mọi bè đã duyệt). Track của MIDI có tên khớp
+  một bè của người nộp → **chấm theo track đó** (có 2 bè thì lấy track cao điểm hơn). Khớp tên: không phân biệt hoa thường,
+  dấu, dấu câu, số thứ tự bè ("S", "Sop.", "Soprano 1", "Tenor II" đều khớp); hiểu tên tiếng Việt "nữ cao" = Soprano,
+  "nữ trầm" = Alto, "nam cao" = Tenor, "nam trầm" = Bass ("Bè nữ cao" khớp Soprano). Không track nào khớp (tên kiểu
+  "Voice 1") hoặc người nộp chưa có kỹ năng Vocal → chấm theo track khớp nhất như trước.
+  Track **khác** cao hơn bè của mình ≥ 15 điểm và cao độ với track đó ≥ 60 → `matchedTrackName` = tên track đó và `issues`
+  có thêm `WrongPart` (đứng đầu, phủ cả bản thu, `amount` = số điểm chênh). Còn lại `matchedTrackName` = `null`.
 - `chordScore`: tỉ lệ khung đúng hợp âm — so **gốc hợp âm và trưởng/thứ** (24 hợp âm ba), không phân biệt hợp âm 7, sus,
   thế bấm hay đảo. Khung bản mẫu không thành hợp âm (một nốt đơn) không tính. Nếu cả bản thu ở tông khác hẳn bản mẫu
   thì báo `KeyShift` và chấm hợp âm theo tông đó (không trừ điểm — có thể ca trưởng cố ý đổi tông).
@@ -2255,7 +2263,7 @@ Bản thu nhạc cụ (`recordingKind` = `Instrument`):
   `Rushing` (nhanh) / `Dragging` (chậm) — `amount` là % nhanh/chậm so với tempo mẫu (≥ 20). Riêng `Instrument`:
   `WrongChord` — `amount` là % hợp âm sai trong đoạn (≥ 40); `Stopped` — dừng ≥ 1 giây khi bản mẫu vẫn đang vang,
   `amount` là số giây; `KeyShift` — cả bản thu lệch tông, `amount` là số cung có dấu (dương = cao hơn), luôn hiện nếu
-  có. Không có đoạn nào → `[]`.
+  có. Riêng `Vocal`: `WrongPart` — hát theo bè khác (xem mục giữ bè). Không có đoạn nào → `[]`.
 - `aiComment`: 2–3 câu nhận xét tiếng Việt do AI (Gemini) viết từ các con số trên **và tiêu đề + hướng dẫn của bài tập**
   (để nhận xét bám yêu cầu của ca trưởng; không gửi file âm thanh hay thông tin ca viên). AI lỗi, quá 20 giây hoặc hết lượt → `null`, điểm vẫn trả bình thường, không có mã lỗi. Mỗi lần gọi
   AI ghi một dòng `ai-usage-logs` với `feature` = `PracticeScoreComment`. Áp cho cả `POST /api/practice-submissions/{id}/score`.

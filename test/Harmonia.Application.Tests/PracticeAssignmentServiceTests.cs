@@ -797,7 +797,7 @@ public class PracticeAssignmentServiceTests
         var assignment = ReceivedAssignment();
         var expected = new PracticeAudioScoreResponse(90, 92, 85, 100, "Alto");
         _assignments.GetReferenceNotesPublicIdAsync(assignment.Id, _ct).Returns("notes.json");
-        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", false, _ct)
+        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", false, Arg.Any<IReadOnlyCollection<string>>(), _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
@@ -807,12 +807,28 @@ public class PracticeAssignmentServiceTests
     }
 
     [Fact]
+    public async Task ScoreMyRecording_Singer_PassesTheirVoicePartsToScorer_Async()
+    {
+        var assignment = ReceivedAssignment();
+        var expected = new PracticeAudioScoreResponse(60, 60, 60, 100, "Alto") { MatchedTrackName = "Soprano" };
+        List<string> parts = ["Alto", "Soprano"];
+        _assignments.GetVocalPartNamesForMemberAsync(assignment.Id, _activeMember.Id, _ct).Returns(parts);
+        _assignments.GetReferenceNotesPublicIdAsync(assignment.Id, _ct).Returns("notes.json");
+        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", false, parts, _ct)
+            .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
+
+        var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
+
+        Assert.Equal(expected, result.Value);
+    }
+
+    [Fact]
     public async Task ScoreMyRecording_Mp4FromMobile_IsScored_Async()
     {
         var assignment = ReceivedAssignment();
         var expected = new PracticeAudioScoreResponse(90, 92, 85, 100, "Alto");
         _assignments.GetReferenceNotesPublicIdAsync(assignment.Id, _ct).Returns("notes.json");
-        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.mp4", "signed:notes.json", false, _ct)
+        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.mp4", "signed:notes.json", false, Arg.Any<IReadOnlyCollection<string>>(), _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio("take.mp4"), _ct);
@@ -830,12 +846,13 @@ public class PracticeAssignmentServiceTests
         };
         _assignments.IsInstrumentOnlyForMemberAsync(assignment.Id, _activeMember.Id, _ct).Returns(true);
         _assignments.GetReferenceNotesPublicIdAsync(assignment.Id, _ct).Returns("notes.json");
-        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", true, _ct)
+        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", true, Arg.Is<IReadOnlyCollection<string>>(x => x.Count == 0), _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
 
         Assert.Equal(expected, result.Value);
+        await _assignments.DidNotReceiveWithAnyArgs().GetVocalPartNamesForMemberAsync(default, default, default);
     }
 
     [Fact]
@@ -847,7 +864,7 @@ public class PracticeAssignmentServiceTests
         var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
 
         Assert.Equal(ErrorCodes.PracticeScoringNotApplicable, result.Code);
-        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(Stream)!, default!, default!, default, default);
+        await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(Stream)!, default!, default!, default, default!, default);
     }
 
     [Theory]
@@ -862,7 +879,7 @@ public class PracticeAssignmentServiceTests
         var expected = new PracticeAudioScoreResponse(80, 80, 80, 100, "Alto");
         _assignments.IsInstrumentOnlyForMemberAsync(assignment.Id, _activeMember.Id, _ct).Returns(!asInstrument);
         _assignments.GetReferenceNotesPublicIdAsync(assignment.Id, _ct).Returns("notes.json");
-        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", asInstrument, _ct)
+        _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", asInstrument, Arg.Any<IReadOnlyCollection<string>>(), _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
         var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);

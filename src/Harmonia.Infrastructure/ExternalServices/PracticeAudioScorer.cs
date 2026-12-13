@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
@@ -15,10 +17,12 @@ namespace Harmonia.Infrastructure.ExternalServices;
 /// 1. decode to mono 16 kHz (WAV in managed code, MP3/M4A through Windows Media Foundation);
 /// 2. track the sung pitch with YIN, one frame every 100 ms;
 /// 3. align the sung frames to each reference track with subsequence DTW, ignoring the octave so a man singing
-///    a soprano line is not penalised, and keep the track that matches best;
+///    a soprano line is not penalised, and keep the member's own voice part (a track named like one of their vocal
+///    skills), or the track that matches best when no track name says which part is theirs;
 /// 4. pitch = share of frames within half a semitone; rhythm = how steady the singing is within each 5-second stretch
 ///    and how little the tempo changes between stretches. The overall tempo is the singer's choice, not scored;
-/// 5. list the worst 5-second stretches (flat, sharp, rushing, dragging) for the AI comment and the client.
+/// 5. list the worst 5-second stretches (flat, sharp, rushing, dragging) for the AI comment and the client, and
+///    whether another voice part fits clearly better than the member's own (wrong part).
 /// An instrument recording is scored on chords instead (PracticeAudioScorer.Chords.cs).
 /// </summary>
 public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioScorer> logger) : IPracticeAudioScorer
@@ -45,24 +49,35 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     // Smaller drifts are within what a choir member can hear and fix alone.
     private const double IssueSemitones = 0.4;
     private const double IssueTempoPercent = 20;
+    // Another part fits clearly better than the member's own: this many points higher, and sung mostly in tune.
+    private const int WrongPartPoints = 15;
+    private const int WrongPartMinPitch = 60;
+
+    // Vietnamese voice-part names (without diacritics, as PartKey leaves them) and the skill each one is.
+    private static readonly (string Vietnamese, string Part)[] PartAliases =
+        [("nu cao", "soprano"), ("nu tram", "alto"), ("nam cao", "tenor"), ("nam tram", "bass")];
+    // Words that only number or label a part: "Alto 1", "Tenor II", "Bè nữ cao".
+    private static readonly HashSet<string> PartNoise = ["be", "i", "ii", "iii", "iv"];
 
     public async Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
-        Stream audio, string fileName, string notesUrl, bool asInstrument, CancellationToken cancellationToken)
+        Stream audio, string fileName, string notesUrl, bool asInstrument, IReadOnlyCollection<string> expectedParts,
+        CancellationToken cancellationToken)
     {
         var notes = await DownloadAsync(notesUrl, cancellationToken);
         return notes is null
             ? Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.ExternalStorageFailed)
-            : Score(audio, fileName, notes, asInstrument);
+            : Score(audio, fileName, notes, asInstrument, expectedParts);
     }
 
     public async Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
-        string audioUrl, string fileName, string notesUrl, bool asInstrument, CancellationToken cancellationToken)
+        string audioUrl, string fileName, string notesUrl, bool asInstrument, IReadOnlyCollection<string> expectedParts,
+        CancellationToken cancellationToken)
     {
         var audio = await DownloadAsync(audioUrl, cancellationToken);
         if (audio is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.ExternalStorageFailed);
 
         using var stream = new MemoryStream(audio);
-        return await ScoreAsync(stream, fileName, notesUrl, asInstrument, cancellationToken);
+        return await ScoreAsync(stream, fileName, notesUrl, asInstrument, expectedParts, cancellationToken);
     }
 
     /// <summary>One reference note of notes.json, times in seconds.</summary>
@@ -76,9 +91,10 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
 
     /// <summary>
     /// The whole analysis, without network access. <paramref name="asInstrument"/> scores chords against every track
-    /// together instead of a sung line against the best track.
+    /// together instead of a sung line against a track. <paramref name="expectedParts"/>: the member's voice parts.
     /// </summary>
-    public static Result<PracticeAudioScoreResponse> Score(Stream audio, string fileName, byte[] notesJson, bool asInstrument = false)
+    public static Result<PracticeAudioScoreResponse> Score(
+        Stream audio, string fileName, byte[] notesJson, bool asInstrument = false, IReadOnlyCollection<string>? expectedParts = null)
     {
         var samples = Decode(audio, fileName);
         if (samples is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
@@ -94,23 +110,72 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
             return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
         }
 
-        return asInstrument ? ScoreChords(samples, notes) : ScoreVoice(samples, tracks, notes);
+        return asInstrument ? ScoreChords(samples, notes) : ScoreVoice(samples, tracks, notes, expectedParts ?? []);
     }
 
-    private static Result<PracticeAudioScoreResponse> ScoreVoice(float[] samples, List<(int Id, string Name)> tracks, List<Note> notes)
+    /// <summary>
+    /// Scores the sung line against every track, then keeps the member's own part (the best of the tracks named like
+    /// one of <paramref name="expectedParts"/>). With no such track, the best track overall.
+    /// </summary>
+    private static Result<PracticeAudioScoreResponse> ScoreVoice(
+        float[] samples, List<(int Id, string Name)> tracks, List<Note> notes, IReadOnlyCollection<string> expectedParts)
     {
         var sung = Voiced(TrackPitch(samples)).Take(MaxSungFrames).ToList();
         if (sung.Count < MinVoicedFrames) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
 
-        var best = tracks
+        var compared = tracks
             .Select(t => (t.Name, Frames: ReferencePitches(notes.Where(n => n.Track == t.Id).ToList())))
             .Where(t => t.Frames.Count > 0)
-            .Select(t => Compare(sung, t.Frames, t.Name))
-            .MaxBy(x => x.Score);
+            .Select(t => (IsOwn: expectedParts.Any(part => IsPart(t.Name, part)), Result: Compare(sung, t.Frames, t.Name)))
+            .ToList();
+        if (compared.Count == 0) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
 
-        return best is null
-            ? Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing)
-            : Result<PracticeAudioScoreResponse>.Success(best);
+        var best = compared.MaxBy(x => x.Result.Score).Result;
+        var own = compared.Where(x => x.IsOwn).Select(x => x.Result).MaxBy(x => x.Score);
+        if (own is null) return Result<PracticeAudioScoreResponse>.Success(best);
+
+        var lead = best.Score - own.Score;
+        if (lead < WrongPartPoints || best.PitchScore < WrongPartMinPitch)
+            return Result<PracticeAudioScoreResponse>.Success(own);
+
+        var wrongPart = new PracticeScoreIssue(
+            Math.Round(sung[0].Frame * FrameSeconds, 1), Math.Round(sung[^1].Frame * FrameSeconds, 1),
+            PracticeScoreIssue.WrongPart, lead);
+        return Result<PracticeAudioScoreResponse>.Success(own with
+        {
+            MatchedTrackName = best.TrackName,
+            Issues = [wrongPart, .. own.Issues.Take(MaxIssues - 1)],
+        });
+    }
+
+    /// <summary>
+    /// True when a track name names the voice part: "S", "Sop." or "Soprano 1" for Soprano, "Bè nữ cao" for Soprano.
+    /// Case, diacritics, punctuation and part numbers are ignored.
+    /// </summary>
+    private static bool IsPart(string trackName, string part)
+    {
+        var (track, skill) = (PartKey(trackName), PartKey(part));
+        if (track.Length == 0 || skill.Length == 0) return false;
+
+        return skill.StartsWith(track, StringComparison.Ordinal) || track.Split(' ').Contains(skill);
+    }
+
+    /// <summary>Lower case, no diacritics, letters only, without numbering words, Vietnamese part names translated.</summary>
+    private static string PartKey(string name)
+    {
+        var letters = new StringBuilder();
+        foreach (var c in name.ToLowerInvariant().Replace('đ', 'd').Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+            letters.Append(char.IsAsciiLetterLower(c) ? c : ' ');
+        }
+
+        var key = " " + string.Join(' ', letters.ToString()
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(word => !PartNoise.Contains(word))) + " ";
+        foreach (var (vietnamese, partName) in PartAliases)
+            key = key.Replace($" {vietnamese} ", $" {partName} ", StringComparison.Ordinal);
+        return key.Trim();
     }
 
     private async Task<byte[]?> DownloadAsync(string url, CancellationToken cancellationToken)
