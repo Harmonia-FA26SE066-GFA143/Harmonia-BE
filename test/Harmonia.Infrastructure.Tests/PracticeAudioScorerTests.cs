@@ -101,6 +101,44 @@ public class PracticeAudioScorerTests
     }
 
     [Fact]
+    public void Score_ExactMelody_ScoresFullRhythm()
+    {
+        var result = PracticeAudioScorer.Score(Sing(Melody), "take.wav", Notes(("Soprano", Melody)));
+
+        Assert.True(result.Value!.RhythmScore >= 90, $"rhythm {result.Value.RhythmScore}");
+    }
+
+    [Fact]
+    public void Score_SteadyButMuchSlowerThanReference_IsNotPenalised()
+    {
+        // The reference tempo is the file's, not the choir's: singing it steadily at almost half speed is fine.
+        var song = Enumerable.Repeat(Melody, 4).SelectMany(x => x).ToArray();
+
+        var result = PracticeAudioScorer.Score(Sing(song, noteSeconds: 0.9), "take.wav", Notes(("Soprano", song)));
+
+        Assert.True(result.Value!.RhythmScore >= 80, $"rhythm {result.Value.RhythmScore}");
+    }
+
+    [Fact]
+    public void Score_TempoLurchingBetweenFastAndSlow_ScoresLowRhythm()
+    {
+        var song = Enumerable.Repeat(Melody, 4).SelectMany(x => x).ToArray();
+        const int rate = 22050;
+        var samples = new List<float>();
+        for (var n = 0; n < song.Length; n++)
+        {
+            // Eight notes fast, eight notes slow, and so on.
+            var seconds = n / 8 % 2 == 0 ? 0.3 : 0.8;
+            var frequency = 440 * Math.Pow(2, (song[n] - 69) / 12.0);
+            for (var i = 0; i < rate * seconds; i++) samples.Add((float)(0.5 * Math.Sin(2 * Math.PI * frequency * i / rate)));
+        }
+
+        var result = PracticeAudioScorer.Score(Wav(samples.ToArray(), rate), "take.wav", Notes(("Soprano", song)));
+
+        Assert.True(result.Value!.RhythmScore <= 50, $"rhythm {result.Value.RhythmScore}");
+    }
+
+    [Fact]
     public void Score_Silence_ReturnsAudioUnreadable()
     {
         var result = PracticeAudioScorer.Score(Wav(new float[22050 * 4], 22050), "take.wav", Notes(("Soprano", Melody)));

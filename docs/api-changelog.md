@@ -11,6 +11,15 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-12-13
+
+### Không phá vỡ
+
+- `rhythmScore` của `POST api/practice-assignments/mine/{id}/score` và `POST api/practice-submissions/{id}/score` đổi
+  cách tính: đo độ đều ở các điểm vào nốt theo từng đoạn ~5 giây, **không còn trừ điểm khi cả bài hát nhanh / chậm đều
+  so với tempo file mẫu** (trước đây chậm hơn ~65% là 0 điểm nhịp), lấy hơi chỉ trừ ở đoạn có nó thay vì cộng dồn cả bài.
+  Trường và kiểu không đổi; điểm nhịp của cùng bản thu thường cao hơn trước.
+
 ## 2026-12-12
 
 ### Không phá vỡ

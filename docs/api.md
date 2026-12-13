@@ -2217,6 +2217,9 @@ luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản 
 
 - Thang 0–100; `score` = 70% `pitchScore` + 30% `rhythmScore`. `coveragePercent`: phần giai điệu mẫu bản thu đã hát
   tới, chỉ để xem, không tính vào điểm. `trackName`: track (bè) của MIDI khớp nhất với bản thu.
+- `rhythmScore`: độ đều của nhịp, đo ở các điểm vào nốt theo từng đoạn ~5 giây — trong đoạn có giữ nhịp đều không, và
+  tempo giữa các đoạn có nhảy thất thường không. **Hát cả bài nhanh hay chậm đều hơn tempo của file mẫu không bị trừ**
+  (tempo trong file thường không phải tempo ca đoàn hát); đoạn nhanh/chậm hẳn so với mẫu vẫn hiện ở `issues`.
 - `issues`: tối đa 5 đoạn lệch nhiều nhất, xếp theo thời gian, **giây tính trong bản thu** (để ca viên nghe lại). Mỗi đoạn
   ứng với ~5 giây của bài mẫu. `kind`: `Flat` (thấp) / `Sharp` (cao) — `amount` là số cung lệch trung bình (≥ 0,4);
   `Rushing` (nhanh) / `Dragging` (chậm) — `amount` là % nhanh/chậm so với tempo mẫu (≥ 20). Không có đoạn nào → `[]`.

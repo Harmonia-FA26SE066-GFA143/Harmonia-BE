@@ -16,7 +16,8 @@ namespace Harmonia.Infrastructure.ExternalServices;
 /// 2. track the sung pitch with YIN, one frame every 100 ms;
 /// 3. align the sung frames to each reference track with subsequence DTW, ignoring the octave so a man singing
 ///    a soprano line is not penalised, and keep the track that matches best;
-/// 4. pitch = share of frames within half a semitone, rhythm = how steadily the alignment follows one tempo;
+/// 4. pitch = share of frames within half a semitone; rhythm = how steady the singing is within each 5-second stretch
+///    and how little the tempo changes between stretches. The overall tempo is the singer's choice, not scored;
 /// 5. list the worst 5-second stretches (flat, sharp, rushing, dragging) for the AI comment and the client.
 /// </summary>
 public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioScorer> logger) : IPracticeAudioScorer
@@ -303,22 +304,7 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
 
         var pitch = matches.Average(x => x.Distance <= 0.5 ? 1 : x.Distance <= 1 ? 0.5 : 0);
 
-        // Rhythm: fit sung time = a * reference time + b; a steady singer stays close to that line.
-        var sungTimes = matches.Select(x => sung[x.I].Frame * FrameSeconds).ToArray();
-        var refTimes = matches.Select(x => reference[x.J].Frame * FrameSeconds).ToArray();
-        var (meanRef, meanSung) = (refTimes.Average(), sungTimes.Average());
-        var variance = refTimes.Sum(t => (t - meanRef) * (t - meanRef));
-        double rhythm = 0;
-        if (variance > 0)
-        {
-            var slope = refTimes.Zip(sungTimes).Sum(p => (p.First - meanRef) * (p.Second - meanSung)) / variance;
-            var intercept = meanSung - slope * meanRef;
-            var residual = Math.Sqrt(refTimes.Zip(sungTimes).Average(p => Math.Pow(p.Second - (slope * p.First + intercept), 2)));
-            // Half a second of drift scores zero; a tempo within 15% of the reference is not penalised.
-            var steadiness = Math.Clamp(1 - residual / 0.5, 0, 1);
-            var tempo = Math.Clamp(1 - Math.Max(0, Math.Abs(slope - 1) - 0.15) * 2, 0, 1);
-            rhythm = steadiness * tempo;
-        }
+        var rhythm = Rhythm(sung, reference, matches);
 
         var span = reference[^1].Frame - reference[0].Frame + 1;
         var covered = reference[matches[^1].J].Frame - reference[matches[0].J].Frame + 1;
@@ -335,6 +321,81 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
         };
     }
 
+    /// <summary>Least-squares line sung time = slope * reference time + b, and the RMS distance from it in seconds.</summary>
+    private static (double Slope, double Residual) Fit(double[] refTimes, double[] sungTimes)
+    {
+        var (meanRef, meanSung) = (refTimes.Average(), sungTimes.Average());
+        var variance = refTimes.Sum(t => (t - meanRef) * (t - meanRef));
+        if (variance == 0) return (0, 0);
+
+        var slope = refTimes.Zip(sungTimes).Sum(p => (p.First - meanRef) * (p.Second - meanSung)) / variance;
+        var intercept = meanSung - slope * meanRef;
+        var residual = Math.Sqrt(refTimes.Zip(sungTimes).Average(p => Math.Pow(p.Second - (slope * p.First + intercept), 2)));
+        return (slope, residual);
+    }
+
+    /// <summary>
+    /// The first sung frame matched to each reference note onset (the pitch changes, or a rest ends), as times in
+    /// seconds. Inside one held pitch every alignment costs the same, so DTW places frames there arbitrarily;
+    /// onsets are where the alignment is pinned down, and only they are used to judge timing.
+    /// </summary>
+    private static (double[] RefTimes, double[] SungTimes) Onsets(
+        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, IEnumerable<(int I, int J, double Distance)> matches)
+    {
+        var onsets = matches
+            .Where(x => x.J == 0 || reference[x.J].Pitch != reference[x.J - 1].Pitch || reference[x.J].Frame != reference[x.J - 1].Frame + 1)
+            .GroupBy(x => x.J)
+            .Select(g => g.First())
+            .ToList();
+        return (onsets.Select(x => reference[x.J].Frame * FrameSeconds).ToArray(),
+            onsets.Select(x => sung[x.I].Frame * FrameSeconds).ToArray());
+    }
+
+    /// <summary>
+    /// Matches grouped by <see cref="IssueSeconds"/> of reference time, keeping groups with a second of singing and
+    /// three onsets over two seconds of reference; that is enough to fit a line through the onsets.
+    /// </summary>
+    private static IEnumerable<(double[] RefTimes, double[] SungTimes, List<(int I, int J, double Distance)> Matches)> Stretches(
+        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, (int I, int J, double Distance)[] matches) =>
+        matches.GroupBy(x => (int)(reference[x.J].Frame * FrameSeconds / IssueSeconds))
+            .Select(g => g.ToList())
+            .Where(w => w.Count >= MinVoicedFrames / 2)
+            .Select(w =>
+            {
+                var (refTimes, sungTimes) = Onsets(sung, reference, w);
+                return (RefTimes: refTimes, SungTimes: sungTimes, Matches: w);
+            })
+            .Where(w => w.RefTimes.Length >= 3 && w.RefTimes[^1] - w.RefTimes[0] >= 2);
+
+    /// <summary>
+    /// Steadiness: mean distance of the onsets from each stretch's own line, 0.08 s free (the pitch tracker needs a
+    /// frame or so to lock on), zero at 0.38 s. Stability: spread of the stretches' tempos around their median, 10% free, zero at 50%.
+    /// A breath or a slowing down costs only the stretches it falls in, instead of adding up over the whole song.
+    /// </summary>
+    private static double Rhythm(
+        List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, (int I, int J, double Distance)[] matches)
+    {
+        var fits = Stretches(sung, reference, matches).Select(w => Fit(w.RefTimes, w.SungTimes)).ToList();
+        if (fits.Count == 0)
+        {
+            // A recording too short to cut: judge it whole.
+            var (refTimes, sungTimes) = Onsets(sung, reference, matches);
+            if (refTimes.Length < 2) return 0;
+            var whole = Fit(refTimes, sungTimes);
+            if (whole.Slope <= 0) return 0;
+            fits.Add(whole);
+        }
+
+        var steadiness = Math.Clamp(1 - Math.Max(0, fits.Average(f => f.Residual) - 0.08) / 0.3, 0, 1);
+
+        var median = fits.Select(f => f.Slope).Order().ElementAt(fits.Count / 2);
+        if (median <= 0) return 0;
+        var spread = Math.Sqrt(fits.Average(f => Math.Pow(f.Slope / median - 1, 2)));
+        var stability = Math.Clamp(1 - Math.Max(0, spread - 0.1) / 0.4, 0, 1);
+
+        return steadiness * stability;
+    }
+
     /// <summary>
     /// Per stretch of reference time: a steady pitch offset (wrong notes, over two semitones off, left out: they are
     /// mistakes, not tuning) and a local tempo off the reference. Keeps the worst, in recording order.
@@ -343,14 +404,10 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
         List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, (int I, int J, double Distance)[] matches)
     {
         var issues = new List<(double Severity, PracticeScoreIssue Issue)>();
-        foreach (var group in matches.GroupBy(x => (int)(reference[x.J].Frame * FrameSeconds / IssueSeconds)))
+        foreach (var (refTimes, sungTimes, window) in Stretches(sung, reference, matches))
         {
-            var window = group.ToList();
-            // One second of singing at least.
-            if (window.Count < MinVoicedFrames / 2) continue;
-
-            var start = Math.Round(sung[window[0].I].Frame * FrameSeconds, 1);
-            var end = Math.Round((sung[window[^1].I].Frame + 1) * FrameSeconds, 1);
+            var start = Math.Round(sungTimes[0], 1);
+            var end = Math.Round(sungTimes[^1] + FrameSeconds, 1);
 
             var offsets = window.Select(x => SignedPitchDistance(sung[x.I].Pitch, reference[x.J].Pitch))
                 .Where(d => Math.Abs(d) <= 2).ToList();
@@ -360,15 +417,7 @@ public class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioSco
                     start, end, offsets.Average() < 0 ? PracticeScoreIssue.Flat : PracticeScoreIssue.Sharp, Math.Round(offset, 1))));
             }
 
-            // Local tempo = least-squares slope of sung time over reference time; the end points alone are noisy
-            // because DTW piles the last frames onto one reference note.
-            var refTimes = window.Select(x => reference[x.J].Frame * FrameSeconds).ToArray();
-            var sungTimes = window.Select(x => sung[x.I].Frame * FrameSeconds).ToArray();
-            if (refTimes[^1] - refTimes[0] < 2) continue;
-            var (meanRef, meanSung) = (refTimes.Average(), sungTimes.Average());
-            var slope = refTimes.Zip(sungTimes).Sum(p => (p.First - meanRef) * (p.Second - meanSung))
-                / refTimes.Sum(t => (t - meanRef) * (t - meanRef));
-            var percent = (slope - 1) * 100;
+            var percent = (Fit(refTimes, sungTimes).Slope - 1) * 100;
             if (Math.Abs(percent) >= IssueTempoPercent)
             {
                 // Taking less time than the reference means singing faster.
