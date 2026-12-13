@@ -27,6 +27,9 @@ public class MusicMaterial : BaseAuditableEntity
     /// <summary>1 on upload, +1 on every file replacement; lets a client tell files of different revisions apart.</summary>
     public int FileRevision { get; set; } = 1;
 
+    /// <summary>Serialized MusicXML part-to-skill mappings for the current file revision.</summary>
+    public string? TrackVoicePartsJson { get; set; }
+
     /// <summary>Length of an uploaded .mp3/.m4a/.wav file, read on upload. Null for any other file and for older rows.</summary>
     public double? AudioDurationSeconds { get; set; }
 

@@ -124,12 +124,26 @@ public class PracticeAssignmentRepository(HarmoniaDbContext dbContext)
     public Task<bool> HasSubmissionsAsync(Guid id, CancellationToken cancellationToken) =>
         DbContext.PracticeSubmissions.AnyAsync(x => x.PracticeAssignmentId == id, cancellationToken);
 
-    public Task<string?> GetReferenceNotesPublicIdAsync(Guid id, CancellationToken cancellationToken) =>
+    public Task<bool> TrySavePassageChangesAsync(Guid id, CancellationToken cancellationToken) =>
+        DbContext.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            await using var transaction = await DbContext.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable, cancellationToken);
+            if (await HasSubmissionsAsync(id, cancellationToken)) return false;
+
+            await DbContext.SaveChangesAsync(acceptAllChangesOnSuccess: false, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            DbContext.ChangeTracker.AcceptAllChanges();
+            return true;
+        });
+
+    public Task<MusicMaterial?> GetScoringReferenceAsync(Guid id, Guid? referenceMaterialId, CancellationToken cancellationToken) =>
         DbContext.PracticeAssignmentMaterials
             .AsNoTracking()
-            .Where(x => x.PracticeAssignmentId == id && x.Material.IsActive && x.Material.PlaybackNotesPublicId != null)
+            .Where(x => x.PracticeAssignmentId == id && x.Material.IsActive && x.Material.PlaybackNotesPublicId != null
+                && (referenceMaterialId == null || x.MaterialId == referenceMaterialId))
             .OrderBy(x => x.DisplayOrder)
-            .Select(x => x.Material.PlaybackNotesPublicId)
+            .Select(x => x.Material)
             .FirstOrDefaultAsync(cancellationToken);
 
     public Task<bool> IsInstrumentOnlyForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken)
@@ -145,19 +159,19 @@ public class PracticeAssignmentRepository(HarmoniaDbContext dbContext)
             && !matched.Any(t => t.Skill!.CategoryId != SkillCategoryIds.Instrument), cancellationToken);
     }
 
-    public async Task<List<string>> GetVocalPartNamesForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken)
+    public async Task<List<Skill>> GetVocalSkillsForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken)
     {
-        var vocal = DbContext.MemberSkills.Where(ms => ms.MemberId == memberId
+        var vocal = DbContext.MemberSkills.AsNoTracking().Where(ms => ms.MemberId == memberId
             && ms.Status == ApprovalStatus.Approved
             && ms.Skill.CategoryId == SkillCategoryIds.Vocal);
 
         var targeted = await vocal
             .Where(ms => DbContext.PracticeAssignments.Any(a => a.Id == id && a.Scope == AssignmentScope.SkillGroup)
                 && DbContext.PracticeAssignmentTargets.Any(t => t.PracticeAssignmentId == id && t.SkillId == ms.SkillId))
-            .Select(ms => ms.Skill.Name)
+            .Select(ms => ms.Skill)
             .ToListAsync(cancellationToken);
 
-        return targeted.Count > 0 ? targeted : await vocal.Select(ms => ms.Skill.Name).ToListAsync(cancellationToken);
+        return targeted.Count > 0 ? targeted : await vocal.Select(ms => ms.Skill).ToListAsync(cancellationToken);
     }
 
     public Task<List<PracticeAssignment>> GetByEventWithSubmissionsAsync(Guid eventId, CancellationToken cancellationToken) =>

@@ -14,5 +14,7 @@ public class SkillDto
 
     public Gender? Gender { get; set; }
 
+    public int? RosterPriority { get; set; }
+
     public bool IsActive { get; set; }
 }

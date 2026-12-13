@@ -4,6 +4,14 @@ namespace Harmonia.Application.DTOs;
 
 public class PracticeAssignmentDto
 {
+    public int? FromMeasure { get; set; }
+
+    public int? ToMeasure { get; set; }
+
+    public Guid? ReferenceMaterialId { get; set; }
+
+    public int? ReferenceFileRevision { get; set; }
+
     public Guid Id { get; set; }
 
     /// <summary>Null on assignments created before choirs were scoped (D8).</summary>

@@ -14,5 +14,8 @@ public class SaveSkillRequest
     /// <summary>Gender allowed to declare the skill; null for everyone.</summary>
     public Gender? Gender { get; set; }
 
+    /// <summary>2–4 overrides the default roster tier. Omit on update to keep the existing value.</summary>
+    public int? RosterPriority { get; set; }
+
     public bool IsActive { get; set; } = true;
 }

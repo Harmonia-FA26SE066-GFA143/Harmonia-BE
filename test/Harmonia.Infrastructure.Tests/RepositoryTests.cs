@@ -1370,7 +1370,7 @@ public sealed class RepositoryTests : IDisposable
         await using var context = _db.NewContext();
         var repository = new PracticeAssignmentRepository(context);
         async Task<string[]> Parts(PracticeAssignment a, MemberProfile m) =>
-            [.. (await repository.GetVocalPartNamesForMemberAsync(a.Id, m.Id, _ct)).Order()];
+            [.. (await repository.GetVocalSkillsForMemberAsync(a.Id, m.Id, _ct)).Select(x => x.Name).Order()];
 
         Assert.Equal(["Alto", "Soprano"], await Parts(forAll, singer)); // pending Tenor and Guitar left out
         Assert.Equal(["Alto"], await Parts(altoOnly, singer));

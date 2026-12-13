@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using AutoMapper;
 using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
@@ -28,6 +29,7 @@ public class MusicMaterialServiceTests
     private readonly IAiUsageLogRepository _aiUsage = Substitute.For<IAiUsageLogRepository>();
     private readonly ITimedLyricsRepository _timings = Substitute.For<ITimedLyricsRepository>();
     private readonly IAudioDurationReader _durations = Substitute.For<IAudioDurationReader>();
+    private readonly IScoreTimelineReader _timeline = Substitute.For<IScoreTimelineReader>();
     private readonly MusicMaterialService _sut;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
     private readonly Guid _directorUserId = Guid.NewGuid();
@@ -43,7 +45,7 @@ public class MusicMaterialServiceTests
                 cfg.AddProfile<TimedLyricsProfile>();
             }, NullLoggerFactory.Instance)
             .CreateMapper();
-        _sut = new MusicMaterialService(_materials, _songs, _skills, _members, _progresses, _storage, _midi, _scores, _lyrics, _aiUsage, _timings, _durations, mapper);
+        _sut = new MusicMaterialService(_materials, _songs, _skills, _members, _progresses, _storage, _midi, _scores, _lyrics, _aiUsage, _timings, _durations, _timeline, mapper);
 
         _songs.GetByIdAsync(_song.Id, _ct).Returns(_song);
         _storage.UploadAsync(default!, default!, default!, default, default)
@@ -823,14 +825,45 @@ public class MusicMaterialServiceTests
     }
 
     [Fact]
+    public async Task Update_InteractiveScore_MapsOnlyKnownPartsToVocalSkills_Async()
+    {
+        var material = StubScoreMaterial();
+        var voice = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Alto" };
+        _skills.ListAsync(Arg.Any<Expression<Func<Skill, bool>>>(), _ct).Returns([voice]);
+        _timeline.ReadAsync(Arg.Any<string>(), _ct).Returns(Result<ScoreTimelineMetadata>.Success(
+            new(new HashSet<string> { "P1" }, new Dictionary<int, (double, double)>())));
+
+        var failure = await _sut.UpdateAsync(material.Id, new UpdateMusicMaterialRequest
+        {
+            Title = "Score", FileRevision = material.FileRevision, TrackVoiceParts = [new("P2", voice.Id)],
+        }, _ct);
+        Assert.Equal(ErrorCodes.MaterialTrackVoicePartsInvalid, failure.Code);
+
+        var success = await _sut.UpdateAsync(material.Id, new UpdateMusicMaterialRequest
+        {
+            Title = "Score", FileRevision = material.FileRevision, TrackVoiceParts = [new("P1", voice.Id)],
+        }, _ct);
+        Assert.True(success.IsSuccess, success.Code);
+        Assert.Equal(new ScoreTrackVoicePartDto("P1", voice.Id), Assert.Single(success.Value!.TrackVoiceParts));
+        var stale = await _sut.UpdateAsync(material.Id, new UpdateMusicMaterialRequest
+        {
+            Title = "Score", FileRevision = material.FileRevision - 1, TrackVoiceParts = [],
+        }, _ct);
+        Assert.Equal(ErrorCodes.MaterialFileRevisionConflict, stale.Code);
+        await _materials.Received(1).SaveChangesAsync(_ct);
+    }
+
+    [Fact]
     public async Task ReplaceFile_InteractiveScore_BumpsRevisionAndDropsTheOldFiles_Async()
     {
         var material = StubScoreMaterial();
+        material.TrackVoicePartsJson = """[{"PartId":"P1","SkillId":"6faa4f5b-9fb3-4cb7-80aa-f53fa4a47228"}]""";
 
         var result = await _sut.ReplaceFileAsync(material.Id, new ReplaceMusicMaterialFileRequest(), NewFile("new.musicxml"), _ct);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(4, material.ScoreRevision);
+        Assert.Null(material.TrackVoicePartsJson);
         Assert.Equal(Sha256(1, 2, 3), material.ScoreSha256);
         Assert.Equal(Sha256(2), material.PlaybackAudioSha256);
         Assert.Equal("harmonia/music-materials/interactive-score/stored.musicxml", material.FilePublicId);

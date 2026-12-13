@@ -5,6 +5,14 @@ namespace Harmonia.Application.DTOs;
 /// <summary>An assignment as the receiving member sees it, with the member's own newest submission.</summary>
 public class PracticeAssignmentDetailDto
 {
+    public int? FromMeasure { get; set; }
+
+    public int? ToMeasure { get; set; }
+
+    public Guid? ReferenceMaterialId { get; set; }
+
+    public int? ReferenceFileRevision { get; set; }
+
     public Guid Id { get; set; }
 
     public string Title { get; set; } = string.Empty;

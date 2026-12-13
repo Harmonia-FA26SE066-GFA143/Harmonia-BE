@@ -323,7 +323,11 @@ một quyết định; đã quyết thì `Status` không còn `Submitted`).
 | `PRACTICE_AUDIO_TYPE_NOT_ALLOWED` | 400 | Định dạng ghi âm không được hỗ trợ |
 | `PRACTICE_AUDIO_TOO_LARGE` | 413 | Tệp ghi âm vượt quá dung lượng cho phép |
 | `PRACTICE_AUDIO_UNREADABLE` | 422 | Không đọc được bản thu hoặc bản thu quá ít tiếng hát để chấm |
-| `PRACTICE_REFERENCE_MISSING` | 422 | Bài tập chưa có bản mẫu MIDI nên không so sánh được |
+| `PRACTICE_REFERENCE_MISSING` | 422 | Bài tập chưa có bản mẫu khả dụng để chấm |
+| `PRACTICE_PASSAGE_INVALID` | 400 | Đoạn tập hoặc bản nhạc MusicXML được chọn không hợp lệ |
+| `PRACTICE_REFERENCE_CHANGED` | 409 | Bản nhạc tham chiếu của đoạn tập đã đổi phiên bản hoặc không còn khả dụng |
+| `MATERIAL_TRACK_VOICE_PARTS_INVALID` | 400 | Bè hát hoặc định danh nhóm bè trong bản nhạc không hợp lệ |
+| `MATERIAL_FILE_REVISION_CONFLICT` | 409 | Tệp đã đổi phiên bản, hãy tải lại trước khi sửa ánh xạ bè |
 | `PRACTICE_SCORING_NOT_APPLICABLE` | 422 | Bài tập loại "Khác" không chấm tự động, ca trưởng sẽ nghe và nhận xét |
 
 ## 12. Thông báo

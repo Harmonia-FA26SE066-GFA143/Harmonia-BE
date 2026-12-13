@@ -37,8 +37,11 @@ public interface IPracticeAssignmentRepository : IGenericRepository<PracticeAssi
 
     Task<bool> HasSubmissionsAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>Saves a passage edit only if nobody has submitted at the time of the write.</summary>
+    Task<bool> TrySavePassageChangesAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary>notes.json public id of the first active MIDI material attached to the assignment, or null.</summary>
-    Task<string?> GetReferenceNotesPublicIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<MusicMaterial?> GetScoringReferenceAsync(Guid id, Guid? referenceMaterialId, CancellationToken cancellationToken);
 
     /// <summary>
     /// True when a skill-group assignment reaches the member only through approved instrument skills, so there is
@@ -51,7 +54,7 @@ public interface IPracticeAssignmentRepository : IGenericRepository<PracticeAssi
     /// Names of the member's approved vocal skills (their voice parts) for scoring a sung recording. When the
     /// assignment targets some of them by skill, only those; otherwise all of them. Empty when none is approved.
     /// </summary>
-    Task<List<string>> GetVocalPartNamesForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken);
+    Task<List<Skill>> GetVocalSkillsForMemberAsync(Guid id, Guid memberId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Read-only assignments of the event, with <see cref="PracticeAssignment.Targets"/> and every member's

@@ -6,7 +6,7 @@ namespace Harmonia.Application.DTOs;
 /// An instrument recording (<see cref="Instrument"/>): chords 60% and rhythm 40%, with no pitch score or track.
 /// </summary>
 /// <param name="PitchScore">Null for an instrument recording.</param>
-/// <param name="CoveragePercent">Share of the reference the recording reached; informational, not in the score.</param>
+/// <param name="CoveragePercent">Share of reference frames matched. The total is weighted by this share.</param>
 /// <param name="TrackName">The MIDI track (voice part) scored: the member's own part when a track name matches one of
 /// their approved vocal skills, otherwise the track the recording matched best; null for an instrument recording,
 /// which is compared with every track together.</param>
@@ -24,6 +24,9 @@ public record PracticeAudioScoreResponse(
     /// null when they hold their part or their part is not known.
     /// </summary>
     public string? MatchedTrackName { get; init; }
+
+    /// <summary>True when the track scored for a vocal recording could not be identified as a voice part.</summary>
+    public bool IsTrackVoicePartUnknown { get; init; }
 
     /// <summary>Share of chords played right (root and major/minor); null for a sung recording.</summary>
     public int? ChordScore { get; init; }

@@ -5,6 +5,14 @@ namespace Harmonia.Domain.Entities;
 
 public class PracticeAssignment : BaseAuditableEntity
 {
+    public int? FromMeasure { get; set; }
+
+    public int? ToMeasure { get; set; }
+
+    public Guid? ReferenceMaterialId { get; set; }
+
+    public int? ReferenceFileRevision { get; set; }
+
     public Guid? EventId { get; set; }
 
     public Guid? SongId { get; set; }

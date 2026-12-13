@@ -76,6 +76,7 @@ public partial class PracticeAudioScorer
 
         var chords = 1 - WrongShare(matches, out _);
         var rhythm = Rhythm(timeline, matches);
+        var coverage = Coverage(timeline, matches);
 
         var issues = new List<(double Severity, PracticeScoreIssue Issue)>();
         foreach (var stretch in Stretches(timeline, matches))
@@ -101,10 +102,10 @@ public partial class PracticeAudioScorer
         }
 
         return Result<PracticeAudioScoreResponse>.Success(new PracticeAudioScoreResponse(
-            Score: (int)Math.Round(100 * (0.6 * chords + 0.4 * rhythm)),
+            Score: (int)Math.Round(100 * (0.6 * chords + 0.4 * rhythm) * coverage),
             PitchScore: null,
             RhythmScore: (int)Math.Round(100 * rhythm),
-            CoveragePercent: (int)Math.Round(100 * Coverage(timeline, matches)),
+            CoveragePercent: (int)Math.Round(100 * coverage),
             TrackName: null)
         {
             RecordingKind = PracticeAudioScoreResponse.Instrument,

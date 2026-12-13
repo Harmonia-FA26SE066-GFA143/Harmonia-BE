@@ -122,6 +122,7 @@ public static class DependencyInjection
         });
         // Downloads a 20 MB recording and a notes.json from signed storage URLs.
         services.AddHttpClient<IPracticeAudioScorer, PracticeAudioScorer>(client => client.Timeout = TimeSpan.FromSeconds(60));
+        services.AddHttpClient<IScoreTimelineReader, ScoreTimelineReader>(client => client.Timeout = TimeSpan.FromSeconds(15));
         services.AddHttpClient<IPracticeScoreCommenter, GeminiPracticeScoreCommenter>(client =>
         {
             client.BaseAddress = new Uri("https://generativelanguage.googleapis.com/");

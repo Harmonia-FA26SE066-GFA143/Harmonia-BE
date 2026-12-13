@@ -172,6 +172,32 @@ public class RosterServiceTests
     }
 
     [Fact]
+    public async Task Suggest_LowVoiceWithFewestCandidates_FillsFirstWithoutTakingTwoParts_Async()
+    {
+        var roster = ExistingRoster();
+        _soprano.CategoryId = SkillCategoryIds.Vocal;
+        var alto = new Skill { Id = Guid.NewGuid(), Name = "Alto", CategoryId = SkillCategoryIds.Vocal };
+        var bass = new Skill { Id = Guid.NewGuid(), Name = "Bass", CategoryId = SkillCategoryIds.Vocal };
+        _entrance.PersonnelRequirements.Clear();
+        foreach (var skill in new[] { _soprano, alto, bass })
+            _entrance.PersonnelRequirements.Add(new SongPersonnelRequirement { SkillId = skill.Id, Skill = skill, RequiredCount = 1 });
+        _repository.GetCandidateSkillsAsync(_event.Id, Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns(
+        [
+            new MemberSkill { MemberId = _an, SkillId = bass.Id },
+            new MemberSkill { MemberId = _an, SkillId = alto.Id },
+            new MemberSkill { MemberId = _an, SkillId = _soprano.Id },
+            new MemberSkill { MemberId = _binh, SkillId = alto.Id },
+        ]);
+
+        var result = await SuggestAsync();
+
+        Assert.True(result.IsSuccess, result.Code);
+        Assert.Equal(_an, Assert.Single(roster.Assignments, a => a.SkillId == bass.Id).MemberId);
+        Assert.Equal(_binh, Assert.Single(roster.Assignments, a => a.SkillId == alto.Id).MemberId);
+        Assert.Equal(_soprano.Id, Assert.Single(result.Value!.Shortages).SkillId);
+    }
+
+    [Fact]
     public async Task Suggest_InstrumentRequiredOnASong_IsNotStaffedPerSong_Async()
     {
         var roster = ExistingRoster();
@@ -201,6 +227,7 @@ public class RosterServiceTests
     {
         var roster = ExistingRoster();
         _entrance.PersonnelRequirements.Single(x => x.SkillId == _soprano.Id).RequiredCount = 1;
+        _entrance.PersonnelRequirements.Remove(_entrance.PersonnelRequirements.Single(x => x.SkillId == _guitar.Id));
         var today = VietnamTime.Today;
         _repository.GetRecentSkillServicesAsync(
                 Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), _ct)

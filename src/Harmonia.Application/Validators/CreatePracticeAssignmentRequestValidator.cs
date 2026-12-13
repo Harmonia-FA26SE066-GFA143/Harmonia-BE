@@ -14,6 +14,9 @@ public class CreatePracticeAssignmentRequestValidator : AbstractValidator<Create
         RuleFor(x => x.Instruction).MaximumLength(1000);
         RuleFor(x => x.Scope).IsInEnum();
         RuleFor(x => x.Kind).IsInEnum();
+        RuleFor(x => x).Must(x => (x.FromMeasure is null && x.ToMeasure is null && x.ReferenceMaterialId is null)
+            || (x.FromMeasure is >= 1 && x.ToMeasure is { } to && to >= x.FromMeasure))
+            .WithErrorCode(ErrorCodes.PracticePassageInvalid);
 
         RuleFor(x => x.DueDate)
             .GreaterThan(_ => DateTime.UtcNow)

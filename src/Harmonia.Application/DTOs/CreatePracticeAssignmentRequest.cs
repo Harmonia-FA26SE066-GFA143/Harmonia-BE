@@ -4,6 +4,12 @@ namespace Harmonia.Application.DTOs;
 
 public class CreatePracticeAssignmentRequest
 {
+    public int? FromMeasure { get; set; }
+
+    public int? ToMeasure { get; set; }
+
+    public Guid? ReferenceMaterialId { get; set; }
+
     /// <summary>
     /// A choir the calling director leads (D8); when <see cref="EventId"/> is set it must serve that event. Every scope
     /// stays inside the choir: All is the whole choir, and skill or member targets reach only its members.

@@ -42,20 +42,24 @@ public class PracticeSubmissionService(
                 submission.PracticeAssignmentId, submission.MemberId, cancellationToken),
         };
 
-        var notesId = await practiceAssignmentRepository.GetReferenceNotesPublicIdAsync(
-            submission.PracticeAssignmentId, cancellationToken);
-        if (notesId is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
+        var material = await practiceAssignmentRepository.GetScoringReferenceAsync(
+            submission.PracticeAssignmentId, assignment.ReferenceMaterialId, cancellationToken);
+        if (assignment.ReferenceFileRevision is { } revision && material?.FileRevision != revision)
+            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceChanged);
+        if (material?.PlaybackNotesPublicId is not { } notesId)
+            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
 
         // A singer is scored against their own voice part when the reference names it.
-        IReadOnlyCollection<string> parts = asInstrument
+        List<Skill> parts = asInstrument
             ? []
-            : await practiceAssignmentRepository.GetVocalPartNamesForMemberAsync(
+            : await practiceAssignmentRepository.GetVocalSkillsForMemberAsync(
                 submission.PracticeAssignmentId, submission.MemberId, cancellationToken);
 
         // The public id keeps the file extension, which picks the decoder.
         var score = await audioScorer.ScoreAsync(
             fileStorageService.GetSignedUrl(submission.AudioPublicId), submission.AudioPublicId,
-            fileStorageService.GetSignedUrl(notesId), asInstrument, parts, cancellationToken);
+            fileStorageService.GetSignedUrl(notesId), asInstrument, parts.Select(x => x.Name).ToList(),
+            cancellationToken, PracticeScoreReferenceOptions.From(assignment, material, parts));
         return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction,
             isForDirector: true, cancellationToken);
     }

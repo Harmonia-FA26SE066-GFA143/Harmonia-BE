@@ -4,6 +4,8 @@ namespace Harmonia.Application.DTOs;
 
 public class MusicMaterialDto
 {
+    public List<ScoreTrackVoicePartDto> TrackVoiceParts { get; set; } = [];
+
     public Guid Id { get; set; }
 
     public Guid SongId { get; set; }

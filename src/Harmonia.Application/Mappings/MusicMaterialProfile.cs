@@ -14,7 +14,8 @@ public class MusicMaterialProfile : Profile
         // FileUrl is a signed URL built by MusicMaterialService through IFileStorageService.
         CreateMap<MusicMaterial, MusicMaterialDto>()
             .ForMember(dest => dest.TargetSkillName, opt => opt.MapFrom(src => src.TargetSkill != null ? src.TargetSkill.Name : null))
-            .ForMember(dest => dest.FileUrl, opt => opt.Ignore());
+            .ForMember(dest => dest.FileUrl, opt => opt.Ignore())
+            .ForMember(dest => dest.TrackVoiceParts, opt => opt.Ignore());
 
         // LearningProgresses must hold only the calling member's row (see GetActiveForMemberAsync).
         CreateMap<MusicMaterial, MusicMaterialDetailDto>()
@@ -50,7 +51,8 @@ public class MusicMaterialProfile : Profile
             .ForMember(dest => dest.Status, opt => opt.Ignore());
 
         CreateMap<UploadMusicMaterialRequest, MusicMaterial>();
-        CreateMap<UpdateMusicMaterialRequest, MusicMaterial>();
+        CreateMap<UpdateMusicMaterialRequest, MusicMaterial>()
+            .ForMember(dest => dest.FileRevision, opt => opt.Ignore());
     }
 
     // A score's notes are the v2 timeline once its hash is kept (both arrived together); MIDI notes stay v1.

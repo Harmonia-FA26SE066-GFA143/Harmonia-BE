@@ -16,10 +16,10 @@ public interface IPracticeAudioScorer
     /// <param name="fileName">Only its extension is used, to pick the decoder.</param>
     Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
         Stream audio, string fileName, string notesUrl, bool asInstrument, IReadOnlyCollection<string> expectedParts,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken, PracticeScoreReferenceOptions? reference = null);
 
     /// <summary>Same, for a recording already in storage, read from its signed URL.</summary>
     Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
         string audioUrl, string fileName, string notesUrl, bool asInstrument, IReadOnlyCollection<string> expectedParts,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken, PracticeScoreReferenceOptions? reference = null);
 }

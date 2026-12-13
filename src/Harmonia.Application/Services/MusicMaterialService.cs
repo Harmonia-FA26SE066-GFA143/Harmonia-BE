@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Json;
 using AutoMapper;
 using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
@@ -24,6 +25,7 @@ public class MusicMaterialService(
     IAiUsageLogRepository aiUsageLogRepository,
     ITimedLyricsRepository timedLyricsRepository,
     IAudioDurationReader audioDurationReader,
+    IScoreTimelineReader scoreTimelineReader,
     IMapper mapper) : IMusicMaterialService
 {
     private const string PlaybackFolder = "music-materials/playback";
@@ -183,6 +185,15 @@ public class MusicMaterialService(
         if ((material.FilePublicId is null) == string.IsNullOrWhiteSpace(request.LyricsText))
             return Result<MusicMaterialDto>.Failure(ErrorCodes.MaterialLyricsSourceInvalid);
 
+        if (request.TrackVoiceParts is { } trackVoiceParts)
+        {
+            if (request.FileRevision != material.FileRevision)
+                return Result<MusicMaterialDto>.Failure(ErrorCodes.MaterialFileRevisionConflict);
+            var error = await CheckTrackVoicePartsAsync(material, trackVoiceParts, cancellationToken);
+            if (error is not null) return Result<MusicMaterialDto>.Failure(error);
+            material.TrackVoicePartsJson = trackVoiceParts.Count == 0 ? null : JsonSerializer.Serialize(trackVoiceParts);
+        }
+
         mapper.Map(request, material);
         await musicMaterialRepository.SaveChangesAsync(cancellationToken);
 
@@ -222,6 +233,7 @@ public class MusicMaterialService(
         material.FileName = fileName.Length > MaxFileNameLength ? fileName[^MaxFileNameLength..] : fileName;
         material.FileSizeBytes = file.Length;
         material.FileRevision++;
+        material.TrackVoicePartsJson = null;
         material.AudioDurationSeconds = audioDuration.Value;
         // A non-MIDI replacement clears the playback files, so the old rendering is never served for the new file.
         SetPlayback(material, playback.Value);
@@ -485,8 +497,29 @@ public class MusicMaterialService(
     private TDto ToDto<TDto>(MusicMaterial material) where TDto : MusicMaterialDto
     {
         var dto = mapper.Map<TDto>(material);
+        dto.TrackVoiceParts = PracticeScoreReferenceOptions.ReadTrackVoiceParts(material);
         dto.FileUrl = material.FilePublicId is null ? null : fileStorageService.GetSignedUrl(material.FilePublicId);
         return dto;
+    }
+
+    private async Task<string?> CheckTrackVoicePartsAsync(
+        MusicMaterial material, List<ScoreTrackVoicePartDto> mappings, CancellationToken cancellationToken)
+    {
+        if (material.MaterialType != MaterialType.InteractiveScore || material.PlaybackNotesPublicId is not { } notesId)
+            return ErrorCodes.MaterialTrackVoicePartsInvalid;
+        if (mappings.Count == 0) return null;
+        if (mappings.Any(x => x is null || string.IsNullOrWhiteSpace(x.PartId) || x.SkillId == Guid.Empty)
+            || mappings.Select(x => x.PartId).Distinct(StringComparer.Ordinal).Count() != mappings.Count)
+            return ErrorCodes.MaterialTrackVoicePartsInvalid;
+
+        var skillIds = mappings.Select(x => x.SkillId).ToHashSet();
+        var skills = await skillRepository.ListAsync(
+            x => skillIds.Contains(x.Id) && x.IsActive && x.CategoryId == SkillCategoryIds.Vocal, cancellationToken);
+        if (skills.Count != skillIds.Count) return ErrorCodes.MaterialTrackVoicePartsInvalid;
+
+        var timeline = await scoreTimelineReader.ReadAsync(fileStorageService.GetSignedUrl(notesId), cancellationToken);
+        if (!timeline.IsSuccess) return timeline.Code;
+        return mappings.All(x => timeline.Value!.PartIds.Contains(x.PartId)) ? null : ErrorCodes.MaterialTrackVoicePartsInvalid;
     }
 
     private async Task<Result<MusicMaterialDto>> AddLyricsTextAsync(

@@ -15,6 +15,9 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Phá vỡ
 
+- **[Phá vỡ] B89–B90** — Cả hai API chấm bản thu nhân điểm tổng với `coveragePercent / 100` trước khi làm tròn. Các
+  điểm thành phần vẫn theo thang 0–100. Bản hát lệch tông đủ rõ có thể được chấm sau khi bù tông và trả `KeyShift`
+  theo số nửa cung có dấu.
 - **[Phá vỡ] B99** — Một ca viên chỉ giữ một bè hát trong cùng bài. Thêm, thay người hoặc chốt bảng có dòng vi phạm trả
   `409 ROSTER_ASSIGNMENT_DUPLICATE`. Khi chốt, `details.assignmentId` chỉ dòng cần sửa. Gợi ý bỏ bè trùng và báo thiếu nếu hết người.
 - **[Phá vỡ] B98** — Tiến độ từng ca viên chỉ đếm buổi chung và buổi của ca đoàn mình. `attendanceExpected` là tổng số buổi
@@ -24,6 +27,14 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- **B91** — Tạo/sửa bài tập nhận thêm `fromMeasure`, `toMeasure` và `referenceMaterialId`. Hai chỉ số ô nhịp tính từ 1.
+  Sửa có thêm `clearPassage`. Đoạn tập chỉ sửa được trước khi có bản nộp. Nếu tư liệu đã đổi phiên bản, hai API chấm
+  trả `409 PRACTICE_REFERENCE_CHANGED`. Lỗi đoạn tập dùng `PRACTICE_PASSAGE_INVALID`.
+- **B94** — Cập nhật tư liệu MusicXML nhận `trackVoiceParts: [{ partId, skillId }]` kèm `fileRevision` và trả lại ánh xạ. Thay tệp sẽ xóa
+  ánh xạ theo tệp cũ. Điểm bản hát trả thêm `isTrackVoicePartUnknown`.
+- **B85** — Gợi ý phân công xét nhạc cụ, bè trầm, bè cao rồi các vai trò còn lại. Mỗi nhóm điền vị trí ít ứng viên trước.
+  Admin có thể đặt `rosterPriority` (2–4) cho kỹ năng. Cần áp dụng migration `AddPracticePassagesAndRosterPriority`
+  trước khi deploy các mục B85, B91 và B94.
 - **B84** — Khi lưu danh sách bài, bài mới nhận các bè hát bắt buộc từ thư viện. Bài giữ lại giữ phần ca trưởng đã chỉnh.
 - **B96–B97** — Khi lưu ca đoàn phục vụ, mỗi ca đoàn mới có thể trả `rehearsalConflicts[]` nếu lịch tập chung trùng lịch đã có.
   Tạo hoặc dời buổi tập bị trùng vẫn trả `409 REHEARSAL_CHOIR_TIME_CONFLICT`, kèm `details.choirName/startTime/endTime`.

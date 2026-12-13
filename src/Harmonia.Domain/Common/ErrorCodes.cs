@@ -429,6 +429,10 @@ public static class ErrorCodes
 
     // Automatic scoring compares against a MIDI material; the assignment has none attached.
     public const string PracticeReferenceMissing = "PRACTICE_REFERENCE_MISSING";
+    public const string PracticePassageInvalid = "PRACTICE_PASSAGE_INVALID";
+    public const string PracticeReferenceChanged = "PRACTICE_REFERENCE_CHANGED";
+    public const string MaterialTrackVoicePartsInvalid = "MATERIAL_TRACK_VOICE_PARTS_INVALID";
+    public const string MaterialFileRevisionConflict = "MATERIAL_FILE_REVISION_CONFLICT";
 
     // The director marked the assignment PracticeKind.Other: nothing the scorer can measure, the director listens.
     public const string PracticeScoringNotApplicable = "PRACTICE_SCORING_NOT_APPLICABLE";

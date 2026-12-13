@@ -1613,9 +1613,13 @@ Tư liệu của bài hát: bản nhạc, lời, audio mẫu, tài liệu tập 
 | POST | `/api/music-materials/{id}/lyrics-extractions` · chỉ `ChoirDirector` | — | 200 `LyricsExtractionJobDto` — job chạy nền; đang có job `Queued`/`Running` thì trả job đó | 400 `MATERIAL_NOT_SHEET_MUSIC` · 404 `MATERIAL_NOT_FOUND` |
 | GET | `/api/music-materials/{id}/lyrics-extractions/latest` · chỉ `ChoirDirector` | — | 200 `LyricsExtractionJobDto` — job mới nhất chưa hết hạn | 404 `LYRICS_EXTRACTION_NOT_FOUND` |
 | GET | `/api/music-materials/{id}/lyrics-extractions/{jobId}` · chỉ `ChoirDirector` | — | 200 `LyricsExtractionJobDto` | 404 `LYRICS_EXTRACTION_NOT_FOUND` |
-| PUT | `/api/music-materials/{id}` | `{ "title", "targetSkillId", "lyricsText" }` | 200 `MusicMaterialDto` | 400 `VALIDATION_FAILED`, `MATERIAL_LYRICS_SOURCE_INVALID` · 404 `MATERIAL_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE` |
+| PUT | `/api/music-materials/{id}` | `{ "title", "targetSkillId", "lyricsText", "trackVoiceParts?", "fileRevision?" }` | 200 `MusicMaterialDto` | 400 `VALIDATION_FAILED`, `MATERIAL_LYRICS_SOURCE_INVALID`, `MATERIAL_TRACK_VOICE_PARTS_INVALID` · 404 `MATERIAL_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE`, `MATERIAL_FILE_REVISION_CONFLICT` |
 | PUT | `/api/music-materials/{id}/file` | `multipart/form-data`: `file`, `resetProgress?` (mặc định `false`), `instrument?` (chỉ file MIDI / MusicXML, mặc định `Piano`) | 200 `MusicMaterialDto` — giữ nguyên `id`, tiêu đề, loại, kỹ năng đích và bài luyện tập đang gắn; file cũ bị xoá khỏi kho. `resetProgress=true` xoá đánh dấu "đã học / cần luyện thêm" của ca viên với tài liệu này | 400 `VALIDATION_FAILED`, `MATERIAL_FILE_REQUIRED`, `MATERIAL_FILE_TYPE_NOT_ALLOWED` (theo loại hiện có của tài liệu), `MATERIAL_LYRICS_SOURCE_INVALID` (lời dạng text, không có file để thay) · 404 `MATERIAL_NOT_FOUND` · 413 `MATERIAL_FILE_TOO_LARGE` · 422 `MIDI_INVALID_FILE`, `MIDI_FORMAT_UNSUPPORTED`, `MIDI_NO_PLAYABLE_NOTES`, `MIDI_LIMIT_EXCEEDED`, `MATERIAL_SCORE_INVALID`, `MATERIAL_SCORE_UNSUPPORTED`, `MATERIAL_AUDIO_INVALID` · 502 `EXTERNAL_STORAGE_FAILED` |
 | DELETE | `/api/music-materials/{id}` | — | 204 | 404 `MATERIAL_NOT_FOUND` |
+
+`trackVoiceParts` là danh sách `{ partId, skillId }` cho tư liệu MusicXML. Dùng `partId` từ timeline v2 và ID kỹ năng
+Vocal đang hoạt động. Bỏ qua trường hoặc gửi `null` để giữ ánh xạ, gửi `[]` để xóa. Thay file xóa ánh xạ cũ.
+Mọi lần ghi hoặc xóa ánh xạ phải gửi `fileRevision` của tệp đang xem.
 
 - `materialType`: `SheetMusic` | `Lyrics` | `SampleAudio` | `RehearsalMaterial` | `InteractiveScore` (gửi tên hoặc số).
 - Định dạng theo loại, tối đa **20 MB**:
@@ -1987,6 +1991,8 @@ mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay tr�
 - Khi lưu danh sách bài, các bài mới lấy thêm bè hát bắt buộc từ thư viện. Mỗi ca viên chỉ giữ một bè thuộc nhóm Hát trong
   từng bài, kể cả khi gợi ý, thêm tay hoặc thay người. Một ca viên vẫn có thể vừa hát vừa chơi nhạc cụ. Khi chốt bảng cũ có
   dòng trùng bè, BE trả `409 ROSTER_ASSIGNMENT_DUPLICATE` với `details.assignmentId`.
+- Gợi ý xử lý nhóm theo thứ tự nhạc cụ → bè trầm → bè cao → đơn ca, đáp ca và hỗ trợ điều phối. Trong cùng nhóm xét vị trí
+  ít ứng viên còn hợp lệ trước, rồi giữ thứ tự có sẵn nếu bằng nhau. Khi chọn người vẫn ưu tiên xoay vòng theo kỹ năng.
 - Yêu cầu cả buổi lễ **không cần** danh sách bài đã duyệt: `suggestions`, `shortages`, thêm tay dòng cả buổi lễ chạy được
   ngay. Chỉ báo `ROSTER_SONG_LIST_NOT_APPROVED` khi chưa có danh sách duyệt **và** sự kiện không có yêu cầu cả buổi lễ
   (thêm tay dòng theo bài vẫn cần danh sách duyệt). `finalization` vẫn cần danh sách đã duyệt.
@@ -2149,9 +2155,15 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 | Method | Path | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | GET | `/api/practice-assignments?eventId=&songId=&choirId=&skillId=&keyword=&pageNumber=&pageSize=` | — | 200 `PagedList<PracticeAssignmentDto>` | 404 `CHOIR_NOT_FOUND` (`choirId` không phải ca đoàn mình phụ trách) |
-| PUT | `/api/practice-assignments/{id}` — chỉ sửa tiêu đề, hướng dẫn, hạn nộp, loại bài; người nhận và tài liệu giữ nguyên; sửa được cả khi đã có bài nộp | `{ "title", "instruction?", "dueDate", "kind?" }` (`kind` bỏ trống / `null` = giữ nguyên) | 200 `PracticeAssignmentDto` | 400 `PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_DUE_DATE_AFTER_EVENT` (cả hai chỉ kiểm khi đổi `dueDate`; bài quá hạn vẫn sửa được tiêu đề) · 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` (cả bài của ca đoàn khác) |
+| PUT | `/api/practice-assignments/{id}` — sửa nội dung, hạn nộp, loại bài và đoạn tập | `{ "title", "instruction?", "dueDate", "kind?", "fromMeasure?", "toMeasure?", "referenceMaterialId?", "clearPassage?" }` | 200 `PracticeAssignmentDto` | 400 `PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_DUE_DATE_AFTER_EVENT`, `PRACTICE_PASSAGE_INVALID` · 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` · 409 `PRACTICE_ASSIGNMENT_HAS_SUBMISSIONS` khi sửa đoạn tập |
 | DELETE | `/api/practice-assignments/{id}` — huỷ bài khi chưa ai nộp; không gửi thông báo (thông báo cũ mở ra 404) | — | 204 | 404 `PRACTICE_ASSIGNMENT_NOT_FOUND` · 409 `PRACTICE_ASSIGNMENT_HAS_SUBMISSIONS` |
-| POST | `/api/practice-assignments` | `{ "choirId", "title", "instruction?", "scope", "kind?", "dueDate", "eventId?", "songId?", "materialIds?", "materialId?", "skillIds?", "memberIds?" }` | 200 `PracticeAssignmentDto` | 400 `VALIDATION_FAILED` (`PRACTICE_DUE_DATE_IN_PAST`, `PRACTICE_TARGET_REQUIRED`), `PRACTICE_DUE_DATE_AFTER_EVENT` (có `eventId` mà hạn nộp sau giờ bắt đầu lễ) · 404 `LITURGICAL_EVENT_NOT_FOUND`, `SONG_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `SKILL_NOT_FOUND`, `MEMBER_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `SONG_INACTIVE`, `SKILL_INACTIVE` · 422 `PRACTICE_ASSIGNMENT_NO_RECIPIENTS` |
+| POST | `/api/practice-assignments` | `{ "choirId", "title", "instruction?", "scope", "kind?", "dueDate", "eventId?", "songId?", "materialIds?", "materialId?", "skillIds?", "memberIds?", "fromMeasure?", "toMeasure?", "referenceMaterialId?" }` | 200 `PracticeAssignmentDto` | 400 `VALIDATION_FAILED`, `PRACTICE_DUE_DATE_AFTER_EVENT`, `PRACTICE_PASSAGE_INVALID` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `SONG_NOT_FOUND`, `MATERIAL_NOT_FOUND`, `SKILL_NOT_FOUND`, `MEMBER_NOT_FOUND`, `CHOIR_NOT_FOUND` · 409 `LITURGICAL_EVENT_CANCELLED`, `CHOIR_INACTIVE`, `CHOIR_NOT_SERVING_EVENT`, `SONG_INACTIVE`, `SKILL_INACTIVE` · 422 `PRACTICE_ASSIGNMENT_NO_RECIPIENTS` |
+
+- Giao bài theo đoạn MusicXML bằng cặp `fromMeasure` / `toMeasure` tính từ 1, gồm cả hai đầu mút theo thứ tự viết. Gửi
+  `referenceMaterialId` nếu có nhiều bản MusicXML phù hợp. DTO trả thêm bốn trường gồm cặp ô nhịp, ID và phiên bản
+  tham chiếu. Bài thiếu cặp ô nhịp chấm toàn bài. Tài liệu MIDI không hỗ trợ chọn đoạn theo ô nhịp.
+- Khi sửa, bỏ qua các trường đoạn tập để giữ cài đặt, hoặc gửi `clearPassage: true` để chấm toàn bài. Chỉ chỉnh/xóa đoạn
+  trước khi có bản nộp. Nếu tư liệu đã đổi phiên bản hoặc không còn khả dụng, hai API chấm trả `409 PRACTICE_REFERENCE_CHANGED`.
 
 - `GET`: bài tập ca trưởng đã giao, tất cả hoặc của một sự kiện (`eventId`), hạn nộp muộn nhất trước.
   Tên bài hát / tư liệu lấy theo `songId` / `materialId`; bài nộp của từng bài tập xem ở `GET …/{id}/submissions`.
@@ -2208,7 +2220,7 @@ Role `ParishPriest`, `ChoirDirector`. 200 `PagedList<SongSuggestionResponse>` ·
 | GET | `/api/practice-assignments/mine?isOpen=&status=&hasSubmission=&pageNumber=&pageSize=` | 200 `PagedList<PracticeAssignmentDetailDto>` | 404 `MEMBER_NOT_FOUND` |
 | GET | `/api/practice-assignments/mine/counts` | 200 `MyPracticeAssignmentCountsResponse` | 404 `MEMBER_NOT_FOUND` |
 | GET | `/api/practice-assignments/mine/{id}` | 200 `PracticeAssignmentDetailDto` | 404 `MEMBER_NOT_FOUND`, `PRACTICE_ASSIGNMENT_NOT_FOUND` |
-| POST | `/api/practice-assignments/mine/{id}/score` — multipart `file` (`.mp3`, `.m4a`, `.mp4`, `.wav`, ≤ 20 MB) | 200 `PracticeAudioScoreResponse` | 400 `PRACTICE_AUDIO_REQUIRED`, `PRACTICE_AUDIO_TYPE_NOT_ALLOWED` · 404 `MEMBER_NOT_FOUND`, `PRACTICE_ASSIGNMENT_NOT_FOUND` · 413 `PRACTICE_AUDIO_TOO_LARGE` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_APPLICABLE` · 502 `EXTERNAL_STORAGE_FAILED` |
+| POST | `/api/practice-assignments/mine/{id}/score` — multipart `file` (`.mp3`, `.m4a`, `.mp4`, `.wav`, ≤ 20 MB) | 200 `PracticeAudioScoreResponse` | 400 `PRACTICE_AUDIO_REQUIRED`, `PRACTICE_AUDIO_TYPE_NOT_ALLOWED`, `PRACTICE_PASSAGE_INVALID` · 404 `MEMBER_NOT_FOUND`, `PRACTICE_ASSIGNMENT_NOT_FOUND` · 409 `PRACTICE_REFERENCE_CHANGED` · 413 `PRACTICE_AUDIO_TOO_LARGE` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_APPLICABLE` · 502 `EXTERNAL_STORAGE_FAILED` |
 
 **Chấm thử trước khi nộp — `POST mine/{id}/score`.** Điểm tham khảo, **không lưu**, không nộp bài; file phân tích xong bỏ
 luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản mẫu MIDI của bài tập (`notes.json` của tư liệu MIDI hoặc
@@ -2216,7 +2228,7 @@ luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản 
 
 ```json
 {
-  "score": 82, "pitchScore": 85, "rhythmScore": 75, "coveragePercent": 90, "trackName": "Soprano",
+  "score": 74, "pitchScore": 85, "rhythmScore": 75, "coveragePercent": 90, "trackName": "Soprano",
   "issues": [
     { "startSeconds": 12.3, "endSeconds": 17.1, "kind": "Flat", "amount": 0.6 },
     { "startSeconds": 40.0, "endSeconds": 45.2, "kind": "Rushing", "amount": 25 }
@@ -2230,7 +2242,7 @@ Bản thu nhạc cụ (`recordingKind` = `Instrument`):
 
 ```json
 {
-  "score": 74, "pitchScore": null, "chordScore": 78, "rhythmScore": 68, "coveragePercent": 95, "trackName": null,
+  "score": 70, "pitchScore": null, "chordScore": 78, "rhythmScore": 68, "coveragePercent": 95, "trackName": null,
   "recordingKind": "Instrument",
   "issues": [
     { "startSeconds": 0.0, "endSeconds": 92.4, "kind": "KeyShift", "amount": 2 },
@@ -2250,7 +2262,8 @@ Bản thu nhạc cụ (`recordingKind` = `Instrument`):
   Áp cho cả `POST /api/practice-submissions/{id}/score`.
 - Thang 0–100. `Vocal`: `score` = 70% `pitchScore` + 30% `rhythmScore`, `chordScore` = `null`. `Instrument`: `score` =
   60% `chordScore` + 40% `rhythmScore`, `pitchScore` = `null`, `trackName` = `null` (so với **mọi track cộng lại** — hòa
-  âm của bài). `coveragePercent`: phần bài mẫu bản thu đã tới, chỉ để xem, không tính vào điểm. `trackName`: track (bè)
+  âm của bài). `coveragePercent`: phần khung tham chiếu bản thu ghép được, tính trên đoạn giao nếu có. Nhân điểm tổng
+  theo công thức trên với tỉ lệ này trước khi làm tròn. `trackName`: track (bè)
   đã chấm — xem mục giữ bè dưới đây.
 - **Giữ bè** (`Vocal`): bè của người nộp = các kỹ năng nhóm Vocal **đã duyệt** (Soprano, Alto…); bài giao theo nhóm kỹ năng
   có chỉ định bè thì chỉ lấy những bè vừa được giao vừa đã duyệt (giao rỗng → mọi bè đã duyệt). Track của MIDI có tên khớp
@@ -2271,7 +2284,8 @@ Bản thu nhạc cụ (`recordingKind` = `Instrument`):
   `Rushing` (nhanh) / `Dragging` (chậm) — `amount` là % nhanh/chậm so với tempo mẫu (≥ 20). Riêng `Instrument`:
   `WrongChord` — `amount` là % hợp âm sai trong đoạn (≥ 40); `Stopped` — dừng ≥ 1 giây khi bản mẫu vẫn đang vang,
   `amount` là số giây; `KeyShift` — cả bản thu lệch tông, `amount` là số nửa cung có dấu (dương = cao hơn), luôn hiện nếu
-  có. Riêng `Vocal`: `WrongPart` — hát theo bè khác (xem mục giữ bè). Không có đoạn nào → `[]`.
+  có. Bản hát cũng có thể trả `KeyShift` khi nhận diện đủ chắc chắn. `WrongPart` báo hát theo bè khác đã xác định.
+  Ánh xạ `trackVoiceParts` được ưu tiên hơn tên track. `isTrackVoicePartUnknown` báo track chấm chưa xác định được bè.
 - `aiComment`: 2–3 câu nhận xét tiếng Việt từ kết quả chấm, tiêu đề và hướng dẫn của bài tập. Ở luồng tự chấm, AI nói
   trực tiếp với ca viên. Ở `POST /api/practice-submissions/{id}/score`, AI viết cho ca trưởng. AI lỗi thì `aiComment`
   là `null`, `aiCommentError` là `AI_QUOTA_EXCEEDED` hoặc `EXTERNAL_AI_FAILED` (gồm timeout); điểm vẫn trả 200.
@@ -2379,7 +2393,7 @@ của người nộp); `keyword` (≤ 100 ký tự, không phân biệt hoa thư
 tiêu đề hoặc tên ca viên được giao đích danh. Mọi bộ lọc vẫn nằm trong phạm vi ca đoàn ca trưởng phụ trách (và bài chưa gắn ca
 đoàn). `.../{id}/submissions` bỏ qua `choirId`, `skillId`.
 | GET | `/api/practice-submissions/{id}` | 200 `PracticeSubmissionDetailDto` | 404 `PRACTICE_SUBMISSION_NOT_FOUND` |
-| POST | `/api/practice-submissions/{id}/score` | 200 `PracticeAudioScoreResponse` — điểm tự động tham khảo cho ca trưởng, **không lưu** (cùng cách chấm với `POST /api/practice-assignments/mine/{id}/score`) | 404 `PRACTICE_SUBMISSION_NOT_FOUND` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_APPLICABLE` · 502 `EXTERNAL_STORAGE_FAILED` |
+| POST | `/api/practice-submissions/{id}/score` | 200 `PracticeAudioScoreResponse` — điểm tự động tham khảo cho ca trưởng, **không lưu** (cùng cách chấm với `POST /api/practice-assignments/mine/{id}/score`) | 400 `PRACTICE_PASSAGE_INVALID` · 404 `PRACTICE_SUBMISSION_NOT_FOUND` · 409 `PRACTICE_REFERENCE_CHANGED` · 422 `PRACTICE_AUDIO_UNREADABLE`, `PRACTICE_REFERENCE_MISSING`, `PRACTICE_SCORING_NOT_APPLICABLE` · 502 `EXTERNAL_STORAGE_FAILED` |
 
 - `allAttempts`: mặc định `false` = mỗi ca viên chỉ lần nộp **mới nhất** của mỗi bài; `true` = mọi lần nộp.
 - `status` (`Submitted` | `Passed` | `NeedsRevision` | `Overdue`) lọc **sau** bước trên: hàng chờ chấm là
@@ -2673,7 +2687,7 @@ danh sách (dữ liệu cũ vẫn trỏ tới nó). Không phân trang — trả
 | `GET /api/lookups/liturgical-seasons` | `{ "id", "name", "calendarKey", "startDate", "endDate", "colorHex", "isActive" }` — `startDate` / `endDate` `null` ở mùa có `calendarKey` | mùa có `calendarKey` theo thứ tự năm phụng vụ (Vọng, Giáng Sinh, Chay, Phục Sinh, Thường Niên), rồi `startDate` |
 | `GET /api/lookups/liturgical-slots` | `{ "id", "name", "defaultOrder", "isActive" }` | `defaultOrder` (thứ tự trong lễ) |
 | `GET /api/lookups/worship-locations` | `{ "id", "name", "address", "isActive" }` | tên |
-| `GET /api/lookups/skills?categoryId=` | `{ "id", "categoryId", "name", "description", "gender", "isActive" }` | tên |
+| `GET /api/lookups/skills?categoryId=` | `{ "id", "categoryId", "name", "description", "gender", "isActive", "rosterPriority" }` | tên |
 
 - `description`, `address`, `colorHex` có thể `null`.
 - `skills`: `categoryId` tuỳ chọn; bỏ qua kỹ năng thuộc nhóm đã tắt.
@@ -2686,7 +2700,10 @@ danh sách (dữ liệu cũ vẫn trỏ tới nó). Không phân trang — trả
 | Method | Route | Body | Thành công | Lỗi |
 |---|---|---|---|---|
 | POST · PUT `{id}` | `/api/lookups/mass-types` · `ceremony-types` · `event-categories` · `skill-categories` | `{ "name", "description?", "isActive" }` | 200 phần tử như bảng trên | 400 `VALIDATION_FAILED` · 404 `LOOKUP_NOT_FOUND` (PUT) · 409 `LOOKUP_NAME_DUPLICATE`, `LOOKUP_IN_USE` (chỉ `skill-categories`) |
-| POST · PUT `{id}` | `/api/lookups/skills` | `{ "categoryId", "name", "description?", "gender?", "isActive" }` | 200 `SkillDto` | 400 `VALIDATION_FAILED` · 404 `SKILL_CATEGORY_NOT_FOUND`, `SKILL_NOT_FOUND` (PUT) · 409 `SKILL_NAME_DUPLICATE`, `LOOKUP_INACTIVE`, `SKILL_IN_USE`, `LOOKUP_IN_USE` (tắt kỹ năng đang có dòng phân công ở sự kiện sắp tới) |
+| POST · PUT `{id}` | `/api/lookups/skills` | `{ "categoryId", "name", "description?", "gender?", "isActive", "rosterPriority?" }` | 200 `SkillDto` | 400 `VALIDATION_FAILED` · 404 `SKILL_CATEGORY_NOT_FOUND`, `SKILL_NOT_FOUND` (PUT) · 409 `SKILL_NAME_DUPLICATE`, `LOOKUP_INACTIVE`, `SKILL_IN_USE`, `LOOKUP_IN_USE` (tắt kỹ năng đang có dòng phân công ở sự kiện sắp tới) |
+
+`rosterPriority` nhận giá trị từ 2 đến 4, số nhỏ được xếp trước. Bỏ trường khi sửa sẽ giữ giá trị cũ.
+Kỹ năng nhạc cụ luôn đứng trước các nhóm khác.
 | POST · PUT `{id}` | `/api/lookups/song-themes` | `{ "name", "description?", "isActive", "parentId?" }` | 200 `SongThemeDto` | 400 `VALIDATION_FAILED`, `SONG_THEME_PARENT_INVALID` · 404 `LOOKUP_NOT_FOUND` (PUT) · 409 `LOOKUP_NAME_DUPLICATE` |
 | POST · PUT `{id}` | `/api/lookups/liturgical-slots` · `Admin`, `ChoirDirector` | `{ "name", "defaultOrder", "isActive" }` | 200 `LiturgicalSlotDto` | như trên |
 | POST · PUT `{id}` | `/api/lookups/worship-locations` | `{ "name", "address?", "isActive" }` | 200 `WorshipLocationDto` | như trên |

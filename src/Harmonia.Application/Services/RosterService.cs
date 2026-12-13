@@ -1,3 +1,4 @@
+using System.Text;
 using AutoMapper;
 using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
@@ -844,28 +845,54 @@ public class RosterService(
                 && IsVocal(a.Skill))
             .Select(a => (a.SongListItemId!.Value, a.MemberId))
             .ToHashSet() ?? [];
+        var wholeServicePicks = new HashSet<(Guid SkillId, Guid MemberId)>();
 
-        // Whole-service slots come first in the list, so their picks are known before any song slot of the same skill.
-        foreach (var slot in slots)
+        foreach (var tier in slots.Where(x => x.NeededCount > 0).GroupBy(x => RosterTier(x.Need.Skill)).OrderBy(x => x.Key))
         {
-            var vocalSongId = IsVocal(slot.Need.Skill) ? slot.Need.Item?.Id : null;
-            // OrderBy is stable: candidates with the same load keep their best-first order.
-            foreach (var memberId in slot.Candidates.Select(c => c.MemberId).OrderBy(id => load.GetValueOrDefault(id)).ToList())
+            var pending = tier.ToList();
+            var pendingWholeService = tier.Where(x => x.Need.Item is null).Select(x => x.Need.SkillId).ToHashSet();
+            while (pending.Count > 0)
             {
-                if (slot.Picked.Count >= slot.NeededCount) break;
-                if (slot.Picked.Contains(memberId) || HoldsWholeService(slots, slot, memberId)) continue;
-                if (vocalSongId is { } songId && !vocalAssignments.Add((songId, memberId))) continue;
-
-                slot.Picked.Add(memberId);
-                load[memberId] = load.GetValueOrDefault(memberId) + 1;
+                // Within a skill, its whole-service line must be settled before any of its song lines.
+                var slot = pending.Where(x => x.Need.Item is null || !pendingWholeService.Contains(x.Need.SkillId))
+                    .MinBy(x => x.Candidates.Count(c => CanPick(x, c.MemberId)))!;
+                pending.Remove(slot);
+                if (slot.Need.Item is null) pendingWholeService.Remove(slot.Need.SkillId);
+                var eligible = slot.Candidates.Where(c => CanPick(slot, c.MemberId))
+                    .OrderBy(c => load.GetValueOrDefault(c.MemberId)).Take(slot.NeededCount).ToList();
+                foreach (var candidate in eligible)
+                {
+                    var memberId = candidate.MemberId;
+                    if (slot.Need.Item is null)
+                        wholeServicePicks.Add((slot.Need.SkillId, memberId));
+                    else if (IsVocal(slot.Need.Skill))
+                        vocalAssignments.Add((slot.Need.Item.Id, memberId));
+                    slot.Picked.Add(memberId);
+                    load[memberId] = load.GetValueOrDefault(memberId) + 1;
+                }
             }
         }
+
+        bool CanPick(Slot slot, Guid memberId) => slot.Need.Item is not { } song
+            || (!wholeServicePicks.Contains((slot.Need.SkillId, memberId))
+                && (!IsVocal(slot.Need.Skill) || !vocalAssignments.Contains((song.Id, memberId))));
+    }
+
+    private static int RosterTier(Skill skill)
+    {
+        if (skill.CategoryId == SkillCategoryIds.Instrument) return 1;
+        if (skill.RosterPriority is { } priority) return priority;
+        if (!IsVocal(skill)) return 4;
+
+        var name = string.Concat(skill.Name.Trim().ToUpperInvariant().Normalize(NormalizationForm.FormD)
+            .Where(c => char.IsAsciiLetter(c) || char.IsWhiteSpace(c)));
+        return name switch
+        {
+            "BASS" or "ALTO" or "NAM TRAM" or "NU TRAM" => 2,
+            _ => 3,
+        };
     }
 
     private static bool IsVocal(Skill? skill) => skill?.CategoryId == SkillCategoryIds.Vocal;
 
-    /// <summary>True when a song slot's member already fills the same skill for the whole service: one person, not two.</summary>
-    private static bool HoldsWholeService(List<Slot> slots, Slot slot, Guid memberId) =>
-        slot.Need.Item is not null
-        && slots.Any(x => x.Need.Item is null && x.Need.SkillId == slot.Need.SkillId && x.Picked.Contains(memberId));
 }

@@ -95,6 +95,19 @@ public class PracticeAudioScorerTests
     }
 
     [Fact]
+    public void Score_KnownOtherPartInWrittenKey_TakesPrecedenceOverShiftedOwnPart()
+    {
+        var alto = Melody.Select(pitch => pitch - 2).ToArray();
+
+        var result = PracticeAudioScorer.Score(Sing(Melody), "take.wav",
+            Notes(("Alto", alto), ("Soprano", Melody)), expectedParts: ["Alto"]);
+
+        Assert.True(result.IsSuccess, result.Code);
+        Assert.Equal("Soprano", result.Value!.MatchedTrackName);
+        Assert.Contains(result.Value.Issues, x => x.Kind == PracticeScoreIssue.WrongPart);
+    }
+
+    [Fact]
     public void Score_TwoOwnParts_ScoresTheOneSung()
     {
         var result = PracticeAudioScorer.Score(
@@ -119,6 +132,29 @@ public class PracticeAudioScorerTests
     }
 
     [Fact]
+    public void Score_MusicXmlPassage_ScoresOnlyTheSelectedMeasuresAndUsesMappedPart()
+    {
+        var skillId = Guid.NewGuid();
+        var extended = new[] { 65, 68, 71, 74 }.Concat(Melody).Concat(new[] { 65, 68, 71, 74 }).ToArray();
+        var notes = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            schemaVersion = 2,
+            tracks = new[] { new { id = 0, name = "P1", partId = "P1" } },
+            measures = Enumerable.Range(0, 4).Select(i => new { partId = "P1", measureIndex = i, start = 2.0 * i, end = 2.0 * (i + 1) }),
+            notes = extended.Select((pitch, i) => new { track = 0, pitch, start = i * NoteSeconds, duration = NoteSeconds }),
+        });
+        var reference = new PracticeScoreReferenceOptions(2, 3, new Dictionary<string, Guid> { ["P1"] = skillId },
+            new HashSet<Guid> { skillId });
+
+        var result = PracticeAudioScorer.Score(Sing(Melody), "take.wav", notes, reference: reference);
+
+        Assert.True(result.IsSuccess, result.Code);
+        Assert.True(result.Value!.CoveragePercent >= 90);
+        Assert.False(result.Value.IsTrackVoicePartUnknown);
+        Assert.Equal("P1", result.Value.TrackName);
+    }
+
+    [Fact]
     public void Score_OctaveLower_IsNotPenalised()
     {
         var result = PracticeAudioScorer.Score(Sing(Melody, transpose: -12), "take.wav", Notes(("Soprano", Melody)));
@@ -127,11 +163,28 @@ public class PracticeAudioScorerTests
     }
 
     [Fact]
-    public void Score_TwoSemitonesSharp_ScoresLowPitch()
+    public void Score_TwoSemitonesHigher_ReportsKeyShiftWithoutPitchPenalty()
     {
         var result = PracticeAudioScorer.Score(Sing(Melody, transpose: 2), "take.wav", Notes(("Soprano", Melody)));
 
-        Assert.True(result.Value!.PitchScore <= 30, $"pitch {result.Value.PitchScore}");
+        Assert.True(result.Value!.PitchScore >= 90, $"pitch {result.Value.PitchScore}");
+        Assert.Contains(result.Value.Issues, x => x is { Kind: PracticeScoreIssue.KeyShift, Amount: 2 });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Score_RecordingOnlyCoversBeginning_LimitsTotalToCoverage(bool oneNote)
+    {
+        var melody = Enumerable.Range(0, 18).SelectMany(_ => Melody).ToArray();
+        var clip = oneNote ? Enumerable.Repeat(Melody[0], 6) : melody.Take(6);
+
+        var result = PracticeAudioScorer.Score(Sing(clip), "take.wav", Notes(("Soprano", melody)));
+
+        Assert.True(result.IsSuccess, result.Code);
+        Assert.InRange(result.Value!.CoveragePercent, 0, 10);
+        Assert.InRange(result.Value.Score, 0, 10);
+        Assert.DoesNotContain(result.Value.Issues, x => x.Kind == PracticeScoreIssue.KeyShift);
     }
 
     [Fact]

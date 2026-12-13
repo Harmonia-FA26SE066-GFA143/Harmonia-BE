@@ -1149,6 +1149,7 @@ namespace Harmonia.Infrastructure.Migrations
                         .HasColumnType("nvarchar(255)");
 
                     b.Property<int>("FileRevision")
+                        .IsConcurrencyToken()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(1);
@@ -1204,6 +1205,9 @@ namespace Harmonia.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("TrackVoicePartsJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -1335,6 +1339,9 @@ namespace Harmonia.Infrastructure.Migrations
                     b.Property<Guid?>("EventId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("FromMeasure")
+                        .HasColumnType("int");
+
                     b.Property<string>("Instruction")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -1343,6 +1350,12 @@ namespace Harmonia.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<Guid?>("MaterialId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("ReferenceFileRevision")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("ReferenceMaterialId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("Scope")
@@ -1355,6 +1368,9 @@ namespace Harmonia.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("ToMeasure")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -1838,6 +1854,7 @@ namespace Harmonia.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("UpdatedAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("datetime2");
 
                     b.Property<Guid?>("UpdatedBy")
@@ -1881,6 +1898,9 @@ namespace Harmonia.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("RosterPriority")
+                        .HasColumnType("int");
 
                     b.HasKey("Id");
 

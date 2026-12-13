@@ -24,6 +24,7 @@ public class PracticeAssignmentService(
     IChoirScopeService choirScope,
     IPracticeAudioScorer audioScorer,
     IPracticeScoreCommentService scoreCommentService,
+    IScoreTimelineReader scoreTimelineReader,
     IMapper mapper) : IPracticeAssignmentService
 {
     public const long MaxAudioSizeBytes = 20 * 1024 * 1024;
@@ -65,6 +66,14 @@ public class PracticeAssignmentService(
             x => choirMemberIds.Contains(x.Id) && x.Status == MemberStatus.Active, cancellationToken);
         var choirUserIds = choirMembers.Select(x => x.UserId).ToHashSet();
         var materialIds = MaterialIdsOf(request);
+        MusicMaterial? reference = null;
+        if (request.FromMeasure is not null || request.ToMeasure is not null || request.ReferenceMaterialId is not null)
+        {
+            var passage = await CheckPassageAsync(materialIds, request.ReferenceMaterialId, request.FromMeasure,
+                request.ToMeasure, cancellationToken);
+            if (!passage.IsSuccess) return Result<PracticeAssignmentDto>.Failure(passage.Code!);
+            reference = passage.Value;
+        }
 
         var assignment = new PracticeAssignment
         {
@@ -73,6 +82,10 @@ public class PracticeAssignmentService(
             EventId = request.EventId,
             SongId = request.SongId,
             MaterialId = materialIds.Count > 0 ? materialIds[0] : null,
+            FromMeasure = request.FromMeasure,
+            ToMeasure = request.ToMeasure,
+            ReferenceMaterialId = reference?.Id,
+            ReferenceFileRevision = reference?.FileRevision,
             Title = request.Title,
             Instruction = request.Instruction,
             Scope = request.Scope,
@@ -178,11 +191,43 @@ public class PracticeAssignmentService(
             return Result<PracticeAssignmentDto>.Failure(ErrorCodes.PracticeDueDateAfterEvent);
         }
 
+        var setsPassage = request.FromMeasure is not null || request.ToMeasure is not null || request.ReferenceMaterialId is not null;
+        var changesPassage = setsPassage || (request.ClearPassage && assignment.FromMeasure is not null);
+        if (request.ClearPassage && setsPassage)
+            return Result<PracticeAssignmentDto>.Failure(ErrorCodes.PracticePassageInvalid);
+        if (changesPassage)
+        {
+            if (await practiceAssignmentRepository.HasSubmissionsAsync(assignment.Id, cancellationToken))
+                return Result<PracticeAssignmentDto>.Failure(ErrorCodes.PracticeAssignmentHasSubmissions);
+
+            MusicMaterial? reference = null;
+            if (setsPassage)
+            {
+                var materialIds = assignment.Materials.Select(m => m.MaterialId).ToList();
+                var passage = await CheckPassageAsync(materialIds, request.ReferenceMaterialId ?? assignment.ReferenceMaterialId,
+                    request.FromMeasure, request.ToMeasure, cancellationToken);
+                if (!passage.IsSuccess) return Result<PracticeAssignmentDto>.Failure(passage.Code!);
+                reference = passage.Value;
+            }
+            assignment.FromMeasure = request.FromMeasure;
+            assignment.ToMeasure = request.ToMeasure;
+            assignment.ReferenceMaterialId = reference?.Id;
+            assignment.ReferenceFileRevision = reference?.FileRevision;
+        }
+
         assignment.Title = request.Title;
         assignment.Instruction = request.Instruction;
         assignment.DueDate = request.DueDate;
         if (request.Kind is { } kind) assignment.Kind = kind;
-        await practiceAssignmentRepository.SaveChangesAsync(cancellationToken);
+        if (changesPassage)
+        {
+            if (!await practiceAssignmentRepository.TrySavePassageChangesAsync(id, cancellationToken))
+                return Result<PracticeAssignmentDto>.Failure(ErrorCodes.PracticeAssignmentHasSubmissions);
+        }
+        else
+        {
+            await practiceAssignmentRepository.SaveChangesAsync(cancellationToken);
+        }
 
         return Result<PracticeAssignmentDto>.Success(mapper.Map<PracticeAssignmentDto>(assignment));
     }
@@ -362,16 +407,21 @@ public class PracticeAssignmentService(
             _ => await practiceAssignmentRepository.IsInstrumentOnlyForMemberAsync(assignment.Id, member.Id, cancellationToken),
         };
 
-        var notesId = await practiceAssignmentRepository.GetReferenceNotesPublicIdAsync(assignment.Id, cancellationToken);
-        if (notesId is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
+        var material = await practiceAssignmentRepository.GetScoringReferenceAsync(
+            assignment.Id, assignment.ReferenceMaterialId, cancellationToken);
+        if (assignment.ReferenceFileRevision is { } revision && material?.FileRevision != revision)
+            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceChanged);
+        if (material?.PlaybackNotesPublicId is not { } notesId)
+            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
 
         // A singer is scored against their own voice part when the reference names it.
-        IReadOnlyCollection<string> parts = asInstrument
+        List<Skill> parts = asInstrument
             ? []
-            : await practiceAssignmentRepository.GetVocalPartNamesForMemberAsync(assignment.Id, member.Id, cancellationToken);
+            : await practiceAssignmentRepository.GetVocalSkillsForMemberAsync(assignment.Id, member.Id, cancellationToken);
 
         var score = await audioScorer.ScoreAsync(
-            file!.Content, file.FileName, fileStorageService.GetSignedUrl(notesId), asInstrument, parts, cancellationToken);
+            file!.Content, file.FileName, fileStorageService.GetSignedUrl(notesId), asInstrument,
+            parts.Select(x => x.Name).ToList(), cancellationToken, PracticeScoreReferenceOptions.From(assignment, material, parts));
         return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction,
             isForDirector: false, cancellationToken);
     }
@@ -429,4 +479,26 @@ public class PracticeAssignmentService(
     /// <summary>MaterialIds when sent, else the older single MaterialId; duplicates dropped, order kept.</summary>
     private static List<Guid> MaterialIdsOf(CreatePracticeAssignmentRequest request) =>
         (request.MaterialIds ?? (request.MaterialId is { } id ? [id] : [])).Distinct().ToList();
+
+    private async Task<Result<MusicMaterial>> CheckPassageAsync(
+        List<Guid> materialIds, Guid? selectedId, int? from, int? to, CancellationToken cancellationToken)
+    {
+        if (from is null or < 1 || to is null || from > to)
+            return Result<MusicMaterial>.Failure(ErrorCodes.PracticePassageInvalid);
+
+        var candidates = await musicMaterialRepository.ListAsync(m => materialIds.Contains(m.Id)
+            && (selectedId == null || m.Id == selectedId) && m.IsActive
+            && m.MaterialType == MaterialType.InteractiveScore && m.PlaybackNotesPublicId != null, cancellationToken);
+        if (candidates.Count != 1)
+            return Result<MusicMaterial>.Failure(ErrorCodes.PracticePassageInvalid);
+
+        var material = candidates[0];
+        var timeline = await scoreTimelineReader.ReadAsync(
+            fileStorageService.GetSignedUrl(material.PlaybackNotesPublicId!), cancellationToken);
+        if (!timeline.IsSuccess) return Result<MusicMaterial>.Failure(timeline.Code!);
+
+        return timeline.Value!.TryGetWindow(from.Value, to.Value, out _)
+            ? Result<MusicMaterial>.Success(material)
+            : Result<MusicMaterial>.Failure(ErrorCodes.PracticePassageInvalid);
+    }
 }

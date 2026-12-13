@@ -11,5 +11,6 @@ public class SaveSkillRequestValidator : AbstractValidator<SaveSkillRequest>
         RuleFor(x => x.Name).NotEmpty().MaximumLength(50);
         RuleFor(x => x.Description).MaximumLength(300);
         RuleFor(x => x.Gender).IsInEnum();
+        RuleFor(x => x.RosterPriority).InclusiveBetween(2, 4);
     }
 }
