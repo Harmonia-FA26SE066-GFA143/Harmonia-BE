@@ -2243,7 +2243,7 @@ luôn. Hạn nộp và trạng thái bài không ảnh hưởng. So với bản 
     { "startSeconds": 12.3, "endSeconds": 17.1, "kind": "Flat", "amount": 0.6 },
     { "startSeconds": 40.0, "endSeconds": 45.2, "kind": "Rushing", "amount": 25 }
   ],
-  "aiComment": "Bạn vào nhịp đều và giữ đúng bè. Đoạn giây 12–17 bạn hát hơi thấp, hãy nghe lại và lấy hơi trước nốt cao.",
+  "aiComment": "Bản thu giữ nhịp đều và đúng bè. Một vài nốt còn hơi thấp, có thể tập chậm cùng bản mẫu để giữ cao độ ổn định hơn.",
   "recordingKind": "Vocal", "chordScore": null, "matchedTrackName": null
 }
 ```
@@ -2296,8 +2296,9 @@ Bản thu nhạc cụ (`recordingKind` = `Instrument`):
   `amount` là số giây; `KeyShift` — cả bản thu lệch tông, `amount` là số nửa cung có dấu (dương = cao hơn), luôn hiện nếu
   có. Bản hát cũng có thể trả `KeyShift` khi nhận diện đủ chắc chắn. `WrongPart` báo hát theo bè khác đã xác định.
   Ánh xạ `trackVoiceParts` được ưu tiên hơn tên track. `isTrackVoicePartUnknown` báo track chấm chưa xác định được bè.
-- `aiComment`: 2–3 câu nhận xét tiếng Việt từ kết quả chấm, tiêu đề và hướng dẫn của bài tập. Ở luồng tự chấm, AI nói
-  trực tiếp với ca viên. Ở `POST /api/practice-submissions/{id}/score`, AI viết cho ca trưởng. AI lỗi thì `aiComment`
+- `aiComment` gồm 2–3 câu tiếng Việt nhận xét chung về bản thu dựa trên kết quả chấm và yêu cầu bài tập.
+  Cả hai luồng chấm dùng giọng trung lập, nêu điểm tốt và gợi ý luyện tập, không xưng hô theo vai trò.
+  Mốc thời gian chi tiết vẫn có trong `issues`. Khi AI gặp lỗi, `aiComment`
   là `null`, `aiCommentError` là `AI_QUOTA_EXCEEDED` hoặc `EXTERNAL_AI_FAILED` (gồm timeout); điểm vẫn trả 200.
   Khi AI trả nhận xét, `aiCommentError` là `null`. Luồng này không gửi file âm thanh hay thông tin định danh ca viên cho AI.
 - Bản thu không đọc được hoặc quá ít âm thanh để chấm → 422 `PRACTICE_AUDIO_UNREADABLE`.

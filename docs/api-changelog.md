@@ -11,6 +11,12 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-12-14
+
+### Không phá vỡ
+
+- `POST /api/practice-assignments/mine/{id}/score` và `POST /api/practice-submissions/{id}/score` cùng dùng cách viết trung lập cho `aiComment` để ca viên và ca trưởng đều dễ đọc. Chi tiết theo thời gian vẫn nằm trong `issues`.
+
 ## 2026-12-13
 
 ### Phá vỡ

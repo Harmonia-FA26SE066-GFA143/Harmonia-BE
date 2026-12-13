@@ -18,12 +18,12 @@ public class PracticeScoreCommentService(
     ICurrentUserService currentUser) : IPracticeScoreCommentService
 {
     public async Task<Result<PracticeAudioScoreResponse>> AddCommentAsync(
-        Result<PracticeAudioScoreResponse> score, string title, string? instruction, bool isForDirector,
+        Result<PracticeAudioScoreResponse> score, string title, string? instruction,
         CancellationToken cancellationToken)
     {
         if (!score.IsSuccess) return score;
 
-        var (comment, usage) = await commenter.CommentAsync(score.Value!, title, instruction, isForDirector, cancellationToken);
+        var (comment, usage) = await commenter.CommentAsync(score.Value!, title, instruction, cancellationToken);
         if (usage is not null)
         {
             await aiUsageLogRepository.AddAsync(new AiUsageLog

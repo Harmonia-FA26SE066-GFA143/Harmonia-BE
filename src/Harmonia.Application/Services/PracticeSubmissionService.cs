@@ -73,7 +73,7 @@ public class PracticeSubmissionService(
         }
 
         return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction,
-            isForDirector: true, cancellationToken);
+            cancellationToken);
     }
 
     private const int MinimumMemberCount = 3;

@@ -47,7 +47,7 @@ public class PracticeSubmissionServiceTests
         _sut = new PracticeSubmissionService(_submissions, _assignments, _members, _notifications, _storage, _scope, _scorer, _comments, mapper);
         // Passes the score through; PracticeScoreCommentServiceTests covers the comment.
         _comments.AddCommentAsync(
-                Arg.Any<Result<PracticeAudioScoreResponse>>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+                Arg.Any<Result<PracticeAudioScoreResponse>>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<Result<PracticeAudioScoreResponse>>());
         _storage.GetSignedUrl(Arg.Any<string>()).Returns(call => $"signed:{call.Arg<string>()}");
 
@@ -543,7 +543,7 @@ public class PracticeSubmissionServiceTests
         Assert.Equal(expected, result.Value);
         await _assignments.DidNotReceiveWithAnyArgs().IsInstrumentOnlyForMemberAsync(default, default, default);
         await _comments.Received(1).AddCommentAsync(
-            Arg.Any<Result<PracticeAudioScoreResponse>>(), _assignment.Title, _assignment.Instruction, true, _ct);
+            Arg.Any<Result<PracticeAudioScoreResponse>>(), _assignment.Title, _assignment.Instruction, _ct);
     }
 
     [Fact]

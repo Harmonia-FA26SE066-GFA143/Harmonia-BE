@@ -423,7 +423,7 @@ public class PracticeAssignmentService(
             file!.Content, file.FileName, fileStorageService.GetSignedUrl(notesId), asInstrument,
             parts.Select(x => x.Name).ToList(), cancellationToken, PracticeScoreReferenceOptions.From(assignment, material, parts));
         return await scoreCommentService.AddCommentAsync(score, assignment.Title, assignment.Instruction,
-            isForDirector: false, cancellationToken);
+            cancellationToken);
     }
 
     private static string? CheckAudio(FileContent? file)

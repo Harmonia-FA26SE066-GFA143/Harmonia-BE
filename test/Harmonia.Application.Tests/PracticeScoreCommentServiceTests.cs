@@ -35,12 +35,12 @@ public class PracticeScoreCommentServiceTests
     [Fact]
     public async Task AddComment_AiAnswers_AttachesCommentAndLogsUsage_Async()
     {
-        _commenter.CommentAsync(Score, Title, Instruction, false, _ct)
-            .Returns((Result<string>.Success("Bạn giữ nhịp tốt."), new AiUsage("gemini-2.5-flash", 400, 80)));
+        _commenter.CommentAsync(Score, Title, Instruction, _ct)
+            .Returns((Result<string>.Success("Nhịp khá đều."), new AiUsage("gemini-2.5-flash", 400, 80)));
 
-        var result = await _sut.AddCommentAsync(Result<PracticeAudioScoreResponse>.Success(Score), Title, Instruction, false, _ct);
+        var result = await _sut.AddCommentAsync(Result<PracticeAudioScoreResponse>.Success(Score), Title, Instruction, _ct);
 
-        Assert.Equal("Bạn giữ nhịp tốt.", result.Value!.AiComment);
+        Assert.Equal("Nhịp khá đều.", result.Value!.AiComment);
         Assert.Equal(Score.Issues, result.Value.Issues);
         await _aiUsage.Received(1).AddAsync(Arg.Is<AiUsageLog>(x => x.Feature == AiFeature.PracticeScoreComment
             && x.IsSuccess && x.UserId == _userId && x.InputTokens == 400 && x.OutputTokens == 80), _ct);
@@ -50,10 +50,10 @@ public class PracticeScoreCommentServiceTests
     [Fact]
     public async Task AddComment_AiOutOfQuota_ReturnsScoreWithoutComment_AndLogsFailure_Async()
     {
-        _commenter.CommentAsync(Score, Title, Instruction, true, _ct)
+        _commenter.CommentAsync(Score, Title, Instruction, _ct)
             .Returns((Result<string>.Failure(ErrorCodes.AiQuotaExceeded), new AiUsage("gemini-2.5-flash", 0, 0)));
 
-        var result = await _sut.AddCommentAsync(Result<PracticeAudioScoreResponse>.Success(Score), Title, Instruction, true, _ct);
+        var result = await _sut.AddCommentAsync(Result<PracticeAudioScoreResponse>.Success(Score), Title, Instruction, _ct);
 
         Assert.True(result.IsSuccess);
         Assert.Null(result.Value!.AiComment);
@@ -65,9 +65,9 @@ public class PracticeScoreCommentServiceTests
     [Fact]
     public async Task AddComment_AiNeverAsked_LogsNothing_Async()
     {
-        _commenter.CommentAsync(Score, Title, Instruction, false, _ct).Returns((Result<string>.Failure(ErrorCodes.ExternalAiFailed), (AiUsage?)null));
+        _commenter.CommentAsync(Score, Title, Instruction, _ct).Returns((Result<string>.Failure(ErrorCodes.ExternalAiFailed), (AiUsage?)null));
 
-        var result = await _sut.AddCommentAsync(Result<PracticeAudioScoreResponse>.Success(Score), Title, Instruction, false, _ct);
+        var result = await _sut.AddCommentAsync(Result<PracticeAudioScoreResponse>.Success(Score), Title, Instruction, _ct);
 
         Assert.Equal(Score.Score, result.Value!.Score);
         Assert.Equal(ErrorCodes.ExternalAiFailed, result.Value.AiCommentError);
@@ -78,9 +78,9 @@ public class PracticeScoreCommentServiceTests
     public async Task AddComment_FailedScore_PassesThroughWithoutAskingAi_Async()
     {
         var result = await _sut.AddCommentAsync(
-            Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable), Title, Instruction, false, _ct);
+            Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable), Title, Instruction, _ct);
 
         Assert.Equal(ErrorCodes.PracticeAudioUnreadable, result.Code);
-        await _commenter.DidNotReceiveWithAnyArgs().CommentAsync(default!, default!, default, default, default);
+        await _commenter.DidNotReceiveWithAnyArgs().CommentAsync(default!, default!, default, default);
     }
 }
