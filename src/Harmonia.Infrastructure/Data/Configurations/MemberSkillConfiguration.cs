@@ -11,7 +11,7 @@ public class MemberSkillConfiguration : IEntityTypeConfiguration<MemberSkill>
     {
         builder.Property(x => x.RejectReason).HasMaxLength(500);
         builder.Property(x => x.RevokeReason).HasMaxLength(500);
-        builder.Property(x => x.EvidencePublicId).HasMaxLength(255);
+        builder.Property(x => x.EvidencePublicId).HasMaxLength(255).IsConcurrencyToken();
         builder.Property(x => x.EvidenceFileName).HasMaxLength(255);
 
         // A review saves only while the row still holds the status it was read with, so two

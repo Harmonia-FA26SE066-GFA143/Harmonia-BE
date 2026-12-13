@@ -644,6 +644,7 @@ public class MemberSkillServiceTests
     {
         var row = StubForReview(ApprovalStatus.Pending);
         _memberSkills.TrySaveReviewAsync(row, _ct).Returns(false);
+        _memberSkills.GetWithSkillAsync(row.Id, _ct).Returns(new MemberSkill { Status = ApprovalStatus.Rejected });
 
         var result = await _sut.ApproveAsync(Guid.NewGuid(), row.Id, _ct);
 
@@ -756,11 +757,26 @@ public class MemberSkillServiceTests
     }
 
     [Fact]
+    public async Task UploadEvidence_CompetingUploadWon_RemovesOnlyLosingFile_Async()
+    {
+        var row = StubForReview(ApprovalStatus.Pending);
+        row.EvidencePublicId = "previous.mp4";
+        _memberSkills.TrySaveReviewAsync(row, _ct).Returns(false);
+        _memberSkills.GetWithSkillAsync(row.Id, _ct).Returns(new MemberSkill
+            { Status = ApprovalStatus.Pending, EvidencePublicId = "winner.mp4" });
+        var result = await _sut.UploadEvidenceAsync(_userId, row.Id, Evidence("clip.mp4"), _ct);
+        Assert.Equal(ErrorCodes.Conflict, result.Code);
+        await _files.Received(1).DeleteAsync("harmonia/member-skill-evidence/new.mp4", true, CancellationToken.None);
+        await _files.ReceivedWithAnyArgs(1).DeleteAsync(default!, default, default);
+    }
+
+    [Fact]
     public async Task UploadEvidence_DirectorReviewsDuringUpload_RemovesNewFile_AndKeepsPrevious_Async()
     {
         var row = StubForReview(ApprovalStatus.Pending);
         row.EvidencePublicId = "harmonia/member-skill-evidence/old.mp3";
         _memberSkills.TrySaveReviewAsync(row, _ct).Returns(false);
+        _memberSkills.GetWithSkillAsync(row.Id, _ct).Returns(new MemberSkill { Status = ApprovalStatus.Approved });
 
         var result = await _sut.UploadEvidenceAsync(_userId, row.Id, Evidence("clip.mp4"), _ct);
 

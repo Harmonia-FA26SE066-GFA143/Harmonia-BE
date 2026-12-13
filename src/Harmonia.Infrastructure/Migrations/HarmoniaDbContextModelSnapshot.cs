@@ -255,13 +255,21 @@ namespace Harmonia.Infrastructure.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("IsActive")
+                        .IsConcurrencyToken()
                         .HasColumnType("bit");
+
+                    b.Property<DateTime?>("JoinedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
 
                     b.Property<DateOnly>("JoinedDate")
                         .HasColumnType("date");
 
                     b.Property<Guid>("MemberId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("MembershipHistoryJson")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
@@ -1077,6 +1085,7 @@ namespace Harmonia.Infrastructure.Migrations
                         .HasColumnType("nvarchar(255)");
 
                     b.Property<string>("EvidencePublicId")
+                        .IsConcurrencyToken()
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 

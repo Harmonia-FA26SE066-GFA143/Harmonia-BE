@@ -345,6 +345,8 @@ public static class ErrorCodes
 
     // An instrumentalist plays the whole service: instruments are required and assigned on the event, never per song.
     public const string PersonnelRequirementInstrumentWholeServiceOnly = "PERSONNEL_REQUIREMENT_INSTRUMENT_WHOLE_SERVICE_ONLY";
+    public const string PersonnelRequirementVocalSongOnly = "PERSONNEL_REQUIREMENT_VOCAL_SONG_ONLY";
+    public const string RosterAssignmentVocalSongOnly = "ROSTER_ASSIGNMENT_VOCAL_SONG_ONLY";
 
     public const string RosterAssignmentInstrumentWholeServiceOnly = "ROSTER_ASSIGNMENT_INSTRUMENT_WHOLE_SERVICE_ONLY";
 

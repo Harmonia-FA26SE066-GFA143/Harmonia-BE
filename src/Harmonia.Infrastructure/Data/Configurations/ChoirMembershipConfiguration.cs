@@ -9,6 +9,9 @@ public class ChoirMembershipConfiguration : IEntityTypeConfiguration<ChoirMember
     public void Configure(EntityTypeBuilder<ChoirMembership> builder)
     {
         builder.HasIndex(x => new { x.MemberId, x.ChoirId }).IsUnique();
+        builder.Property(x => x.JoinedAt).IsConcurrencyToken();
+        builder.Property(x => x.IsActive).IsConcurrencyToken();
+        builder.Property(x => x.MembershipHistoryJson).IsRequired(false);
 
         // One active choir per member (2026-11-18). IsActive is a key column, not only the filter, so EF orders the
         // UPDATE that leaves the old choir before the one that joins the new choir within a single save.

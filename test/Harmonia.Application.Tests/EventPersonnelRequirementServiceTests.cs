@@ -35,6 +35,15 @@ public class EventPersonnelRequirementServiceTests
             .Returns(call => skills.Where(call.Arg<Expression<Func<Skill, bool>>>().Compile()).ToList());
     }
 
+    [Fact]
+    public async Task Update_VocalPartMustBeRequestedOnASong_Async()
+    {
+        _organ.CategoryId = SkillCategoryIds.Vocal;
+        Assert.Equal(ErrorCodes.PersonnelRequirementVocalSongOnly, (await UpdateAsync((_organ.Id, 1))).Code);
+        Assert.Empty(_event.PersonnelRequirements);
+        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
     private Task<Harmonia.Application.Common.Models.Result<List<EventPersonnelRequirementDto>>> UpdateAsync(
         params (Guid SkillId, int Count)[] requirements) =>
         _sut.UpdateAsync(_event.Id, new UpdateEventPersonnelRequirementsRequest

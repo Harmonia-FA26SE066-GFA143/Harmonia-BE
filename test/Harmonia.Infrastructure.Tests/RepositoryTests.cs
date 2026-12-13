@@ -1203,6 +1203,27 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task MemberSkill_TwoUploadsOfPendingEvidence_OnlyFirstWins_Async()
+    {
+        var (memberId, skillId) = await SeedMemberAndSkillAsync(_ct);
+        var row = NewMemberSkill(memberId, skillId, ApprovalStatus.Pending);
+        await using var seed = _db.NewContext();
+        seed.Add(row);
+        await seed.SaveChangesAsync(_ct);
+        await using var first = _db.NewContext();
+        await using var second = _db.NewContext();
+        var a = new MemberSkillRepository(first);
+        var b = new MemberSkillRepository(second);
+        var winner = (await a.GetForReviewAsync(row.Id, _ct))!;
+        var stale = (await b.GetForReviewAsync(row.Id, _ct))!;
+        winner.EvidencePublicId = "winner.mp4";
+        stale.EvidencePublicId = "stale.mp4";
+        Assert.True(await a.TrySaveReviewAsync(winner, _ct));
+        Assert.False(await b.TrySaveReviewAsync(stale, _ct));
+        Assert.Equal("winner.mp4", (await b.GetWithSkillAsync(row.Id, _ct))!.EvidencePublicId);
+    }
+
+    [Fact]
     public async Task MemberSkill_TrySaveReview_ConcurrentReview_SecondReturnsFalseAndFirstStands_Async()
     {
         var (memberId, skillId) = await SeedMemberAndSkillAsync(_ct);
@@ -3079,6 +3100,12 @@ public sealed class RepositoryTests : IDisposable
         Assert.Empty(await repository.GetChoirConflictsAsync(idle.Id, null, start.AddHours(3), start.AddHours(4), null, _ct));
         Assert.NotEmpty(await repository.GetChoirConflictsAsync(null, mass.Id, start.AddHours(3), start.AddHours(4), null, _ct));
         Assert.Empty(await repository.GetChoirConflictsAsync(null, null, start, start.AddHours(4), null, _ct));
+        var overlap = new Rehearsal { ChoirId = paul.Id, StartTime = joint.StartTime, EndTime = joint.EndTime };
+        context.AddRange(overlap, new Rehearsal { ChoirId = idle.Id, StartTime = joint.EndTime, EndTime = joint.EndTime.AddHours(1) });
+        await context.SaveChangesAsync(_ct);
+        var warning = Assert.Single(await repository.GetAddedChoirConflictsAsync(mass.Id, [paul.Id, idle.Id], start, _ct));
+        Assert.Equal((paul.Id, joint.Id, overlap.Id), (warning.ChoirId, warning.Joint.Id, warning.Conflict.Id));
+        Assert.Empty(await repository.GetAddedChoirConflictsAsync(mass.Id, [paul.Id], joint.EndTime, _ct));
     }
 
     [Fact]

@@ -28,6 +28,7 @@ public class MemberProfileServiceTests
     {
         _sut = new MemberProfileService(_members, _events, _assignments, _scope, _choirService, Substitute.For<IMapper>());
         _members.GetByUserIdAsync(_userId, _ct).Returns(_member);
+        _members.GetMembershipHistoryAsync(_member.Id, _ct).Returns([]);
     }
 
     [Fact]
@@ -157,6 +158,30 @@ public class MemberProfileServiceTests
         Assert.Equal(ErrorCodes.MemberNotActive, result.Code);
         Assert.Equal(MemberStatus.Inactive, _member.Status);
         await _members.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task History_TransferAndReentry_CountOnlySessionsInsideMembershipPeriods_Async()
+    {
+        var start = DateTime.UtcNow.AddDays(-10);
+        var first = new ChoirMembership { ChoirId = Guid.NewGuid() };
+        var second = new ChoirMembership { ChoirId = Guid.NewGuid() };
+        first.Join(start);
+        first.Leave(start.AddHours(1));
+        second.Join(start.AddHours(1));
+        second.Leave(start.AddHours(2));
+        first.Join(start.AddHours(3));
+        _members.GetMembershipHistoryAsync(_member.Id, _ct).Returns([first, second]);
+        Rehearsal Session(ChoirMembership membership, int hour) =>
+            new() { ChoirId = membership.ChoirId, StartTime = start.AddHours(hour) };
+        HistoryPage(new LiturgicalEvent
+        {
+            Rehearsals = [Session(first, -1), Session(first, 0), Session(first, 1), Session(second, 1),
+                Session(second, 2), Session(first, 2), Session(first, 3), HeldRehearsal(AttendanceStatus.Late)],
+        });
+        _assignments.GetForMemberByEventsAsync(_member.Id, Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns([]);
+        var history = Assert.Single((await _sut.GetMyHistoryAsync(_userId, _request, _ct)).Value!.Items);
+        Assert.Equal((4, 1), (history.RehearsalsHeld, history.RehearsalsAttended));
     }
 
     private void HistoryPage(params LiturgicalEvent[] events) =>

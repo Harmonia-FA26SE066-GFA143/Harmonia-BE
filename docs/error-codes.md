@@ -275,7 +275,9 @@ một quyết định; đã quyết thì `Status` không còn `Submitted`).
 | `PERSONNEL_REQUIRED_COUNT_INVALID` | 400 | Số lượng người phải lớn hơn 0 |
 | `PERSONNEL_REQUIREMENT_DUPLICATE` | 409 | Kỹ năng này đã được khai báo cho bài hát |
 | `PERSONNEL_REQUIREMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` | 400 | Nhạc cụ được khai cho cả buổi lễ, không khai theo từng bài |
+| `PERSONNEL_REQUIREMENT_VOCAL_SONG_ONLY` | 400 | Hãy khai yêu cầu bè hát theo từng bài thay vì cả buổi lễ |
 | `ROSTER_ASSIGNMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` | 409 | Nhạc công được phân công cho cả buổi lễ, không phân công theo từng bài |
+| `ROSTER_ASSIGNMENT_VOCAL_SONG_ONLY` | 409 | Hãy gỡ phân công bè hát cả buổi lễ và xếp bè theo từng bài |
 
 ## 10. Buổi tập & điểm danh
 

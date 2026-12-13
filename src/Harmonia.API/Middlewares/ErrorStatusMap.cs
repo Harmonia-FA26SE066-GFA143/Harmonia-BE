@@ -176,6 +176,8 @@ public static class ErrorStatusMap
         [ErrorCodes.PersonnelRequiredCountInvalid] = StatusCodes.Status400BadRequest,
         [ErrorCodes.PersonnelRequirementDuplicate] = StatusCodes.Status409Conflict,
         [ErrorCodes.PersonnelRequirementInstrumentWholeServiceOnly] = StatusCodes.Status400BadRequest,
+        [ErrorCodes.PersonnelRequirementVocalSongOnly] = StatusCodes.Status400BadRequest,
+        [ErrorCodes.RosterAssignmentVocalSongOnly] = StatusCodes.Status409Conflict,
         [ErrorCodes.RosterAssignmentInstrumentWholeServiceOnly] = StatusCodes.Status409Conflict,
 
         // 10. Rehearsal & attendance.

@@ -49,6 +49,12 @@ public class RosterService(
 
         var roster = liturgicalEvent.ServiceRoster;
         var wholeServiceLocked = roster?.WholeServiceFinalizedAt is not null;
+        // Keep legacy manual and locked lines intact until the director explicitly removes them.
+        if (roster?.Assignments.FirstOrDefault(a => a.Status == RosterAssignmentStatus.Active
+            && a.SongListItemId == null && IsVocal(a.Skill)
+            && (a.Source == AssignmentSource.Manual || wholeServiceLocked)) is { } legacy)
+            return Result<RosterSuggestionResponse>.Failure(ErrorCodes.RosterAssignmentVocalSongOnly,
+                details: new Dictionary<string, string> { ["assignmentId"] = legacy.Id.ToString() });
 
         // Locked whole-service lines are neither re-picked nor reported here.
         var requirements = CollectNeeds(liturgicalEvent, songList).Where(x => x.Item is not null || !wholeServiceLocked).ToList();
@@ -208,9 +214,6 @@ public class RosterService(
             return Result<ServiceRosterDto>.Failure(scopeError);
         if (NotFinalizableCode(roster) is { } rosterError) return Result<ServiceRosterDto>.Failure(rosterError);
         if (roster.WholeServiceFinalizedAt is not null) return Result<ServiceRosterDto>.Failure(ErrorCodes.RosterAlreadyFinalized);
-        if (roster.LiturgicalEvent.PersonnelRequirements.Count == 0)
-            return Result<ServiceRosterDto>.Failure(ErrorCodes.RosterNoPersonnelRequirement);
-
         var assignments = await rosterRepository.GetAssignmentsWithEligibilityAsync(roster.Id, roster.EventId, cancellationToken);
         var eventMemberIds = await choirScope.GetEventMemberIdsAsync(roster.EventId, cancellationToken);
         if (FirstIneligible(assignments.Where(x => x.SongListItemId is null), eventMemberIds) is { } ineligible)
@@ -218,6 +221,8 @@ public class RosterService(
                 ineligible.Code, $"Assignment {ineligible.AssignmentId} is no longer valid.",
                 new Dictionary<string, string> { ["assignmentId"] = ineligible.AssignmentId.ToString() });
 
+        if (!roster.LiturgicalEvent.PersonnelRequirements.Any(r => !IsVocal(r.Skill)))
+            return Result<ServiceRosterDto>.Failure(ErrorCodes.RosterNoPersonnelRequirement);
         roster.WholeServiceFinalizedAt = DateTime.UtcNow;
         await rosterRepository.SaveChangesAsync(cancellationToken);
 
@@ -242,6 +247,7 @@ public class RosterService(
         {
             var code = assignment switch
             {
+                { SongListItemId: null } when IsVocal(assignment.Skill) => ErrorCodes.RosterAssignmentVocalSongOnly,
                 _ when eventMemberIds is not null && !eventMemberIds.Contains(assignment.MemberId) => ErrorCodes.MemberNotFound,
                 { Member.Status: not MemberStatus.Active } => ErrorCodes.MemberNotActive,
                 { Source: AssignmentSource.Suggested } when !assignment.Member.MemberSkills.Any(s => s.SkillId == assignment.SkillId) =>
@@ -362,9 +368,10 @@ public class RosterService(
     /// </summary>
     private static List<Need> CollectNeeds(LiturgicalEvent liturgicalEvent, SongList? songList)
     {
-        var wholeServiceCount = liturgicalEvent.PersonnelRequirements.ToDictionary(x => x.SkillId, x => x.RequiredCount);
+        var wholeService = liturgicalEvent.PersonnelRequirements.Where(x => !IsVocal(x.Skill)).ToList();
+        var wholeServiceCount = wholeService.ToDictionary(x => x.SkillId, x => x.RequiredCount);
 
-        return liturgicalEvent.PersonnelRequirements
+        return wholeService
             .OrderBy(x => x.Skill.Name)
             .Select(x => new Need(null, x.SkillId, x.Skill, x.RequiredCount))
             .Concat((songList?.Items ?? [])
@@ -420,8 +427,10 @@ public class RosterService(
         var isVocal = false;
         if (request.SongListItemId is null)
         {
-            if (liturgicalEvent.PersonnelRequirements.All(r => r.SkillId != request.SkillId))
+            var whole = liturgicalEvent.PersonnelRequirements.FirstOrDefault(r => r.SkillId == request.SkillId);
+            if (whole == null)
                 return Result<RosterAssignmentDto>.Failure(ErrorCodes.PersonnelRequirementNotFound);
+            isVocal = IsVocal(whole.Skill);
         }
         else
         {
@@ -497,6 +506,7 @@ public class RosterService(
         var notice = await BuildDroppedLineNoticeAsync(roster, assignment, cancellationToken);
         // A line it replaced keeps its Replaced status; the FK clears its ReplacedByAssignmentId.
         roster.Assignments.Remove(assignment);
+        roster.UpdatedAt = DateTime.UtcNow;
         await rosterRepository.SaveChangesAsync(cancellationToken);
         if (notice is not null) await notificationService.SendAsync(notice, cancellationToken);
         return Result.Success();
@@ -584,8 +594,9 @@ public class RosterService(
         if (roster?.Assignments.Any(a => a.Status == RosterAssignmentStatus.Active && a.SkillId == skillId && a.MemberId == memberId
                 && (a.SongListItemId == songListItemId || a.SongListItemId is null || songListItemId is null)) == true)
             return ErrorCodes.RosterAssignmentDuplicate;
-        if (isVocal && songListItemId is not null && roster?.Assignments.Any(a =>
-                a.Status == RosterAssignmentStatus.Active && a.SongListItemId == songListItemId
+        if (isVocal && songListItemId is null) return ErrorCodes.RosterAssignmentVocalSongOnly;
+        if (isVocal && roster?.Assignments.Any(a =>
+                a.Status == RosterAssignmentStatus.Active && (a.SongListItemId == songListItemId || a.SongListItemId == null)
                 && a.MemberId == memberId && IsVocal(a.Skill)) == true)
             return ErrorCodes.RosterAssignmentDuplicate;
 

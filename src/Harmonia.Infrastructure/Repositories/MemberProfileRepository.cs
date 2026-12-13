@@ -12,6 +12,9 @@ namespace Harmonia.Infrastructure.Repositories;
 public class MemberProfileRepository(HarmoniaDbContext dbContext)
     : GenericRepository<MemberProfile>(dbContext), IMemberProfileRepository
 {
+    public Task<List<ChoirMembership>> GetMembershipHistoryAsync(Guid memberId, CancellationToken cancellationToken) =>
+        DbContext.ChoirMemberships.AsNoTracking().Where(m => m.MemberId == memberId).ToListAsync(cancellationToken);
+
     public Task<MemberProfile?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken) =>
         DbContext.MemberProfiles
             .AsNoTracking()
@@ -172,7 +175,7 @@ public class MemberProfileRepository(HarmoniaDbContext dbContext)
             .Where(x => !DbContext.LiturgicalEventChoirs.Any(e => e.EventId == eventId)
                 || x.ChoirMemberships.Any(m => m.IsActive && m.Choir.EventChoirs.Any(e => e.EventId == eventId)))
             .Include(x => x.User)
-            .Include(x => x.ChoirMemberships.Where(m => m.IsActive))
+            .Include(x => x.ChoirMemberships)
             .Include(x => x.MemberSkills.Where(s => s.Status == ApprovalStatus.Approved))
             .Include(x => x.EventParticipations.Where(p => p.EventId == eventId))
             .OrderBy(x => x.User.FullName)

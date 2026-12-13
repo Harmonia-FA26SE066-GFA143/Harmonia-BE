@@ -205,12 +205,22 @@ public class RehearsalRepository(HarmoniaDbContext dbContext)
         return conflicts.Select(x => (x.Rehearsal, x.Choir)).ToList();
     }
 
-    public Task<List<Rehearsal>> GetUpcomingJointForEventAsync(
-        Guid eventId, DateTime now, CancellationToken cancellationToken) =>
-        DbContext.Rehearsals.AsNoTracking()
-            .Where(x => x.EventId == eventId && x.IsJoint && x.EndTime > now)
-            .OrderBy(x => x.StartTime).ThenBy(x => x.Id)
-            .ToListAsync(cancellationToken);
+    public async Task<List<(Guid ChoirId, Rehearsal Joint, Rehearsal Conflict)>> GetAddedChoirConflictsAsync(
+        Guid eventId, IReadOnlyCollection<Guid> addedIds, DateTime now, CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from joint in DbContext.Rehearsals.AsNoTracking()
+            where joint.EventId == eventId && joint.IsJoint && joint.EndTime > now
+            from choir in DbContext.Choirs.AsNoTracking()
+            where addedIds.Contains(choir.Id)
+            from other in DbContext.Rehearsals.AsNoTracking()
+            where other.Id != joint.Id && other.StartTime < joint.EndTime && joint.StartTime < other.EndTime
+                && (other.ChoirId == choir.Id || (other.IsJoint && DbContext.LiturgicalEventChoirs.Any(
+                    c => c.EventId == other.EventId && c.ChoirId == choir.Id)))
+            orderby joint.StartTime, joint.Id, other.StartTime, other.Id
+            select new { ChoirId = choir.Id, Joint = joint, Conflict = other }).ToListAsync(cancellationToken);
+        return rows.Select(x => (x.ChoirId, x.Joint, x.Conflict)).ToList();
+    }
 
     public Task<bool> HasEndingAfterAsync(Guid eventId, DateTime utc, CancellationToken cancellationToken) =>
         DbContext.Rehearsals.AnyAsync(x => x.EventId == eventId && x.EndTime > utc, cancellationToken);

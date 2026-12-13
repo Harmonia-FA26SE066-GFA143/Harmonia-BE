@@ -109,7 +109,7 @@ public class MemberSkillRepository(HarmoniaDbContext dbContext)
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Status is a concurrency token: the UPDATE matched no row because another review got there first.
+            // Either the review status or the evidence changed while the request was in flight.
             DbContext.Entry(memberSkill).State = EntityState.Detached;
             return false;
         }

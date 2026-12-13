@@ -19,33 +19,29 @@
 
 ### B99 → B84 · Phân công bè theo từng bài
 
-- [ ] **B99.** Trong `RosterService`, kiểm tra khóa nghiệp vụ `(SongListItemId, MemberId)` cho các dòng `Active` thuộc `SkillCategoryIds.Vocal`. Áp dụng cho thêm tay, thay người và `FillByRules`; giữ chỗ đã gán tay khi chạy lại gợi ý. Dùng phản hồi `409` kèm mã lỗi nghiệp vụ thống nhất với Web. Khi chốt toàn bộ bảng, phát hiện dữ liệu cũ vi phạm và trả `details.assignmentId` để ca trưởng sửa. Soát đường lưu đồng thời của hai yêu cầu để việc cả hai đọc cùng trạng thái không vượt qua ràng buộc.
-- [ ] **B84.** Trong `SongListRepository.GetSongDefaultRequirementsAsync`, lấy thêm các bè hát bắt buộc. `SongListService.FillPersonnelRequirementsAsync` giữ nguyên chỉnh sửa cho cặp bài/vị trí đã có, kể cả khi ca trưởng đã bỏ hết yêu cầu. Tiếp tục đưa nhạc cụ lên cả buổi; lưu số lượng yêu cầu của từng bài theo ngữ nghĩa hiện tại để `RosterService.CollectNeeds` trừ phần đã bố trí cả buổi đúng một lần. Không tự điền lại các danh sách đã chốt trước đây.
-- [ ] **Kiểm thử** trong `RosterServiceTests` và `SongListServiceTests`, bổ sung kiểm tra truy vấn thực khi cần. Một ca viên biết hai bè của cùng bài chỉ lấp được một chỗ, bè còn lại hiện thiếu. Đổi người và chạy lại gợi ý tôn trọng dòng gán tay. Cùng người hát ở hai bài hoặc vừa chơi nhạc cụ vừa hát vẫn hợp lệ. Bài mới lấy đủ bè bắt buộc, bài giữ lại giữ phần chỉnh tay, nhạc cụ vẫn thuộc cả buổi.
+- [x] Bè Vocal chỉ khai theo bài. Kiểm tra thêm, thay, gợi ý, chốt sớm và chốt cả bảng. Giữ dòng tay và dòng đã khóa để ca trưởng xử lý. Bỏ yêu cầu Vocal toàn lễ cũ khi tính số còn thiếu và khi điền yêu cầu cho bài mới.
+- [x] Bài mới nhận bè bắt buộc từ thư viện. Giữ chỉnh sửa tay của bài cùng vị trí, kể cả khi đã gỡ hết yêu cầu. Nhạc cụ thuộc toàn lễ.
 
 ### B98 · Tiến độ tập và lịch sử cá nhân
 
-- [ ] Trong `EventPreparationService.GetProgressAsync`, đếm những buổi đã bắt đầu thuộc ca đoàn của ca viên hoặc buổi chung của lễ. Đếm `Present`/`Late` trên đúng tập buổi đó. Trong `GetStatusAsync`, tính `AttendanceExpected = rows.Sum(r => r.RehearsalsHeld)` và giữ `RehearsalsHeld` cấp sự kiện là số buổi đã bắt đầu của cả lễ. Cập nhật mô tả trong `EventPreparationStatusDto`.
-- [ ] Đối chiếu `MemberProfileService.GetMyHistoryAsync` và `LiturgicalEventRepository.GetHistoryForMemberAsync` trước khi áp dụng cùng quy tắc cho lịch sử. `ChoirMembership` có `JoinedDate` và `IsActive`, thiếu ngày rời, và `JoinedDate` bị ghi lại khi tham gia lại. Cần chốt cách tính lịch sử khi ca viên chuyển ca đoàn. Đề xuất sửa tiến độ hiện tại trước và giữ phần lịch sử ở trạng thái chờ quyết định nếu chưa có dữ liệu xác định tư cách tại thời điểm buổi tập.
-- [ ] **Kiểm thử** trong `EventPreparationServiceTests` và `MemberProfileServiceTests`. Với hai ca viên thuộc hai ca đoàn và ba buổi đã bắt đầu gồm hai buổi riêng và một buổi chung, mỗi ca viên có mẫu số 2, tổng kỳ vọng là 4, tổng số buổi của lễ là 3. Kiểm tra thêm buổi tương lai, dữ liệu cũ `ChoirId = null` và ca viên chuyển ca đoàn.
+- [x] Lưu khoảng tham gia theo UTC, tính buổi riêng theo thời điểm bắt đầu và giữ buổi chung. Tổng kỳ vọng là tổng mẫu số của các ca viên. Bài tập vẫn dùng tư cách hiện tại.
+- [x] Kiểm tra chuyển ca đoàn, gia nhập lại và dữ liệu cũ. Khi không biết ngày rời, chỉ tính buổi có điểm danh trong lượt cũ. Không khôi phục được các lượt đã bị ghi đè trước đây.
+- [ ] Áp dụng migration `AddChoirMembershipHistory` ở môi trường triển khai.
 
 ### B97 → B96 · Xung đột buổi tập
 
-- [ ] **B97.** Mở rộng truy vấn `IRehearsalRepository`/`RehearsalRepository` từ cờ xung đột sang kết quả có ca đoàn và khung giờ. `RehearsalService` giữ `409 REHEARSAL_CHOIR_TIME_CONFLICT`, bổ sung `details.choirName`, `details.startTime`, `details.endTime` cho xung đột đầu tiên theo thứ tự ổn định. Giữ quy tắc khoảng `[start, end)` và bỏ chính buổi đang sửa. Với buổi thuộc ca đoàn khác, chỉ trả dữ liệu cần giải thích trùng lịch theo quyền hiện có.
-- [ ] **B96.** Dùng lại truy vấn khi `ChoirService.UpdateEventChoirsAsync` thêm ca đoàn. So buổi chung chưa kết thúc của lễ với lịch tập của ca đoàn mới, bỏ các buổi chung đang được đối chiếu với chính chúng. `PUT /api/liturgical-events/{id}/choirs` vẫn lưu thành công và trả thêm `rehearsalConflicts[]`, gồm thời gian buổi chung và ca đoàn/khung giờ bị trùng. Giữ mã trạng thái và các trường phản hồi hiện có.
-- [ ] **Kiểm thử** trong `RehearsalServiceTests` và `ChoirServiceTests`. Tạo/dời buổi trùng giờ trả 409 có chi tiết, hai buổi sát nhau được phép, sửa ghi chú không đổi hành vi. Thêm ca đoàn có lịch trùng vẫn lưu và trả cảnh báo; gửi lại danh sách ca đoàn cũ không sinh cảnh báo thêm mới.
+- [x] Giữ lỗi 409 có ca đoàn và khung giờ khi tạo hoặc dời buổi trùng. Hai buổi sát nhau được phép.
+- [x] Khi thêm ca đoàn, truy vấn một lần cho cả danh sách và các buổi chung chưa kết thúc. Lưu thành công kèm cảnh báo. Không cảnh báo lại ca đoàn đã có.
 
-### B82 · Minh chứng kỹ năng trên Azure
+### B82 · Minh chứng kỹ năng
 
-- [ ] Đối chiếu log của `PUT /api/member-skills/{id}/evidence` trên Azure với giới hạn `MemberSkillsController`, `web.config` và kết quả từ `CloudinaryFileStorageService`. Web ghi nhận tệp đúng 104.857.600 byte trả 500 trên Azure và log local từng ghi Cloudinary trả 413. Hiện chưa xác minh nguyên nhân 500 trên Azure.
-- [ ] Nếu gói lưu trữ nhận được dung lượng này qua upload theo từng phần, dùng khả năng sẵn có của SDK cho clip lớn. Nếu giới hạn nằm ở gói lưu trữ, chốt mức công bố theo dung lượng đã xác minh và trả `413 MEMBER_SKILL_EVIDENCE_TOO_LARGE` trước khi gửi. Upload thất bại phải giữ minh chứng cũ và không để tệp mới bị bỏ lại.
-- [ ] **Kiểm thử** trong `MemberSkillServiceTests` và xác nhận lại qua đường upload trên Azure với clip nhỏ, đúng giới hạn và vượt 1 byte. Kiểm tra URL ký, quyền xem và lỗi khi thay tệp.
+- [x] Upload video lớn theo từng phần, ánh xạ lỗi 413 và dọn file của lượt thua khi hai yêu cầu thay minh chứng đồng thời.
+- [x] Kiểm thử multipart qua API local với lưu trữ giả ở 16 MiB, 100 MiB và 100 MiB + 1 byte. Swagger Azure có endpoint upload.
+- [ ] Chưa xác minh upload thật qua Azure và Cloudinary. Theo lựa chọn của người dùng chỉ thử dữ liệu giả ở local.
 
 ### B92 → B93 · Nhận xét AI khi chấm điểm
 
-- [ ] **B92.** Đối chiếu các lần `aiComment = null` với log Gemini và timeout phía BE. Từ `GeminiPracticeScoreCommenter` qua `PracticeScoreCommentService`, giữ kết quả chấm thành công và trả thêm `aiCommentError` khi nhận xét thất bại. Tận dụng mã `AI_QUOTA_EXCEEDED` và `EXTERNAL_AI_FAILED`; chỉ tách mã timeout/cấu hình nếu tầng gọi phân biệt được đáng tin cậy. Giữ hủy yêu cầu theo `CancellationToken` và ghi log không chứa dữ liệu nhạy cảm.
-- [ ] **B93.** Truyền đối tượng nhận lời từ hai điểm gọi vào `AddCommentAsync` và prompt Gemini. Luồng `PracticeAssignmentService` viết trực tiếp cho ca viên, luồng `PracticeSubmissionService` viết cho ca trưởng và nhắc đoạn nên nghe dựa trên mốc chấm. Web có thể bỏ tiêu đề tạm sau khi nối phản hồi mới.
-- [ ] **Kiểm thử** trong `PracticeScoreCommentServiceTests` và các test của hai service gọi chấm. Hết quota hoặc timeout vẫn có điểm và mã lý do, thành công có nhận xét, yêu cầu bị hủy dừng đúng. Xác nhận cả hai điểm gọi truyền đúng đối tượng nhận lời.
+- [x] Giữ điểm khi Gemini lỗi, trả `aiCommentError` và phân biệt quota với lỗi dịch vụ. Truyền đúng đối tượng nhận nhận xét cho luồng ca viên và ca trưởng.
 
 ## Đợt 2
 

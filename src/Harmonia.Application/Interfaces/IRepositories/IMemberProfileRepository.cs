@@ -9,6 +9,8 @@ public interface IMemberProfileRepository : IGenericRepository<MemberProfile>
     /// <summary>Read-only, with <see cref="MemberProfile.User"/> loaded.</summary>
     Task<MemberProfile?> GetByUserIdAsync(Guid userId, CancellationToken cancellationToken);
 
+    Task<List<ChoirMembership>> GetMembershipHistoryAsync(Guid memberId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Read-only, with <see cref="MemberProfile.User"/> and its Role loaded. <see cref="MemberProfile.MemberSkills"/>
     /// holds only approved skills that are still active, with <see cref="Skill.Category"/> loaded.
@@ -63,7 +65,7 @@ public interface IMemberProfileRepository : IGenericRepository<MemberProfile>
     /// <summary>
     /// Read-only active members, ordered by name, with <see cref="MemberProfile.User"/> loaded; when choirs serve the
     /// event (D8), only their members. <see cref="MemberProfile.MemberSkills"/> holds only approved skills,
-    /// <see cref="MemberProfile.ChoirMemberships"/> only active rows and
+    /// <see cref="MemberProfile.ChoirMemberships"/> including past memberships and
     /// <see cref="MemberProfile.EventParticipations"/> only the row for this event, if any.
     /// </summary>
     Task<List<MemberProfile>> GetActiveForEventAsync(Guid eventId, CancellationToken cancellationToken);

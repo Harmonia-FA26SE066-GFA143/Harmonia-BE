@@ -120,7 +120,7 @@ public class SongListRepository(HarmoniaDbContext dbContext)
 
     public Task<Dictionary<Guid, int>> GetWholeServiceRequirementsAsync(Guid eventId, CancellationToken cancellationToken) =>
         DbContext.EventPersonnelRequirements
-            .Where(x => x.EventId == eventId)
+            .Where(x => x.EventId == eventId && x.Skill.CategoryId != SkillCategoryIds.Vocal)
             .ToDictionaryAsync(x => x.SkillId, x => x.RequiredCount, cancellationToken);
 
     public Task<Dictionary<Guid, int>> GetSongInstrumentRequirementsAsync(

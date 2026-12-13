@@ -447,10 +447,9 @@ public class ChoirService(
             .SingleOrDefault();
         if (row is null)
         {
-            await membershipRepository.AddAsync(new ChoirMembership
-            {
-                Id = Guid.NewGuid(), ChoirId = choirId, MemberId = memberId, JoinedDate = VietnamTime.Today,
-            }, cancellationToken);
+            var membership = new ChoirMembership { Id = Guid.NewGuid(), ChoirId = choirId, MemberId = memberId };
+            membership.Join(DateTime.UtcNow);
+            await membershipRepository.AddAsync(membership, cancellationToken);
             return true;
         }
 
@@ -460,8 +459,7 @@ public class ChoirService(
         }
 
         var tracked = await membershipRepository.GetByIdAsync(row.Id, cancellationToken);
-        tracked!.IsActive = true;
-        tracked.JoinedDate = VietnamTime.Today;
+        tracked!.Join(DateTime.UtcNow);
         return true;
     }
 
@@ -481,7 +479,7 @@ public class ChoirService(
         }
 
         var tracked = await membershipRepository.GetByIdAsync(row.Id, cancellationToken);
-        tracked!.IsActive = false;
+        tracked!.Leave(DateTime.UtcNow);
 
         // Upcoming events the member now serves through no choir lose their invitation and roster lines.
         var today = VietnamTime.Today;
@@ -880,23 +878,17 @@ public class ChoirService(
     {
         if (addedChoirIds.Count == 0) return [];
 
-        var jointRehearsals = await rehearsalRepository.GetUpcomingJointForEventAsync(
-            eventId, DateTime.UtcNow, cancellationToken);
+        var rows = await rehearsalRepository.GetAddedChoirConflictsAsync(
+            eventId, addedChoirIds, DateTime.UtcNow, cancellationToken);
         var warnings = new Dictionary<Guid, List<EventChoirRehearsalConflictDto>>();
-        foreach (var choirId in addedChoirIds)
+        foreach (var (choirId, joint, conflict) in rows)
         {
-            var conflicts = new List<EventChoirRehearsalConflictDto>();
-            foreach (var joint in jointRehearsals)
-            {
-                var overlapping = await rehearsalRepository.GetChoirConflictsAsync(
-                    choirId, null, joint.StartTime, joint.EndTime, joint.Id, cancellationToken);
-                conflicts.AddRange(overlapping.Select(x => new EventChoirRehearsalConflictDto(
-                    joint.Id, DateTime.SpecifyKind(joint.StartTime, DateTimeKind.Utc),
-                    DateTime.SpecifyKind(joint.EndTime, DateTimeKind.Utc), x.Rehearsal.Id,
-                    DateTime.SpecifyKind(x.Rehearsal.StartTime, DateTimeKind.Utc),
-                    DateTime.SpecifyKind(x.Rehearsal.EndTime, DateTimeKind.Utc))));
-            }
-            if (conflicts.Count > 0) warnings.Add(choirId, conflicts);
+            if (!warnings.TryGetValue(choirId, out var conflicts)) warnings[choirId] = conflicts = [];
+            conflicts.Add(new EventChoirRehearsalConflictDto(
+                joint.Id, DateTime.SpecifyKind(joint.StartTime, DateTimeKind.Utc),
+                DateTime.SpecifyKind(joint.EndTime, DateTimeKind.Utc), conflict.Id,
+                DateTime.SpecifyKind(conflict.StartTime, DateTimeKind.Utc),
+                DateTime.SpecifyKind(conflict.EndTime, DateTimeKind.Utc)));
         }
         return warnings;
     }

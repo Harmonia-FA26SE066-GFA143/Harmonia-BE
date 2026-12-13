@@ -432,7 +432,11 @@ Ca trưởng (khi không lọc `eventId`) chỉ thấy ca viên ca đoàn mình 
   (`yyyy-MM-dd`, bao gồm hai đầu).
 - `participationStatus` `null` khi ca viên không được mời. `servedSkills`: kỹ năng phục vụ trên phân công **đã chốt**
   (không trùng tên); `[]` nếu không phục vụ.
-- `rehearsalsAttended` tính `Present` + `Late`. `assignmentsPassed` xét bản thu **mới nhất** của từng bài.
+- `rehearsalsHeld` đếm buổi chung, buổi chưa gắn ca đoàn và buổi riêng mà ca viên thuộc ca đoàn lúc bắt đầu.
+  Tính từ thời điểm gia nhập đến ngay trước lúc rời, kể cả khi gia nhập lại. Dòng cũ chỉ có ngày vào được tính từ
+  đầu ngày theo giờ Việt Nam. Với lượt tham gia cũ đã kết thúc nhưng thiếu ngày rời, chỉ tính buổi có bản ghi
+  điểm danh của ca viên. Không thể khôi phục các khoảng đã bị ghi đè trước khi có lịch sử.
+- `rehearsalsAttended` tính `Present` + `Late` trong các buổi trên. `assignmentsPassed` xét bản thu **mới nhất** của từng bài.
   Chi tiết từng bản thu: `GET /api/practice-submissions/mine`.
 
 ---
@@ -517,8 +521,10 @@ giá trị). Bản `Rejected` hoặc `Revoked` là lịch sử: ca viên khai b�
   cũ nhất trước. Duyệt / từ chối bản khai của ca viên khác → 404 `MEMBER_SKILL_NOT_FOUND`.
 - `reason` bắt buộc, tối đa 500 ký tự.
 - Chỉ duyệt/từ chối được bản `Pending`; bản đã duyệt hoặc đã từ chối → 409.
+- Nếu minh chứng bị thay trong khi đang tải lên, duyệt hoặc từ chối, BE trả `409 CONFLICT` khi bản khai vẫn
+  `Pending`. Tải lại bản khai trước khi thử lại. Lượt tải lên thua xung đột chỉ dọn file mới của chính nó.
 - `bulk-approve`: duyệt **từng** bản như `PATCH .../approve` (id trùng tự loại); bản lỗi không chặn bản khác — `failed` ghi
-  mã lỗi mà duyệt lẻ sẽ trả (`MEMBER_SKILL_NOT_FOUND`, `MEMBER_SKILL_ALREADY_REVIEWED`). Mỗi bản duyệt được vẫn gửi thông báo
+  mã lỗi mà duyệt lẻ sẽ trả (`MEMBER_SKILL_NOT_FOUND`, `MEMBER_SKILL_ALREADY_REVIEWED`, `CONFLICT`). Mỗi bản duyệt được vẫn gửi thông báo
   và email riêng cho ca viên.
 - `assign`: ca trưởng ghi nhận kỹ năng đã tự nghe / thấy, bản mới vào thẳng `Approved` (không qua `Pending`). `memberId` là
   id `MemberProfile` của ca viên ca trưởng **quản lý** (ca đoàn mình hoặc chưa có ca đoàn), khác → 404 `MEMBER_NOT_FOUND`.
@@ -713,7 +719,7 @@ Gồm mọi trường của `LiturgicalEventDto` (kể cả 4 tên danh mục), 
 
 - Mỗi dòng một ca viên đang hoạt động, sắp theo tên. Không phân trang. Xem được cả sự kiện đã qua.
 - `participationStatus`: `Invited` | `Confirmed` | `Declined` | `Unsure`, hoặc `null` khi ca viên chưa được mời.
-- `rehearsalsHeld`: số buổi đã bắt đầu thuộc ca đoàn của ca viên hoặc là buổi chung của sự kiện;
+- `rehearsalsHeld` đếm buổi đã bắt đầu theo lịch sử thành viên tại thời điểm buổi tập, cùng quy tắc với lịch sử cá nhân.
   `rehearsalsAttended`: trong số đó, buổi ca viên được điểm danh `Present` hoặc `Late`.
 - `assignmentsTotal`: số bài tập gắn với sự kiện mà ca viên nhận (cùng luật với `GET /api/practice-assignments/mine`);
   `assignmentsPassed` / `assignmentsOverdue` xét theo bản thu mới nhất, luật quá hạn giống `isOverdue`.
@@ -1904,8 +1910,8 @@ Sự kiện đã huỷ hoặc đã tới giờ lễ (giờ Việt Nam) thì danh
 **Điền sẵn yêu cầu nhân sự** khi tạo danh sách (`POST /api/song-lists`) hoặc sửa bài (`PUT .../items`):
 1. Cùng bài hát ở cùng vị trí trong phiên bản trước / bản nháp trước khi sửa → giữ nguyên yêu cầu ca trưởng đã để lại
    (kể cả không có gì). Trước đây sửa danh sách làm mất hết yêu cầu đã khai.
-2. Bài mới: lấy yêu cầu `isMandatory` khác bè Vocal ở thư viện + yêu cầu mặc định của vị trí, trùng kỹ năng thì lấy số lớn hơn;
-   bỏ kỹ năng sự kiện đã khai cả buổi lễ.
+2. Bài mới lấy yêu cầu bắt buộc đang hoạt động, gồm cả bè Vocal, và yêu cầu mặc định của vị trí.
+   Nếu trùng kỹ năng thì lấy số lớn hơn. Chỉ lưu yêu cầu vượt số người đã bố trí cho cả lễ và lưu nguyên số cần cho bài.
 3. Nhạc cụ `isMandatory` của các bài trong danh sách → thêm vào yêu cầu **cả buổi lễ** của sự kiện (số lớn nhất giữa các bài),
    chỉ với nhạc cụ sự kiện chưa khai; không đổi số ca trưởng đã đặt, bỏ bài cũng không tự xoá. Nhờ vậy `shortages` có sẵn ô
    để ca trưởng chọn người (2026-12-11).
@@ -1915,7 +1921,7 @@ Ca trưởng vẫn sửa được bằng `PUT /api/song-list-items/{id}/personne
 - `PUT` **thay cả bộ**: skill nào không gửi lên thì bị gỡ. Gửi `[]` để gỡ hết.
 - `requiredCount` từ 1 đến 50 (`errors.<field>` chứa `PERSONNEL_REQUIRED_COUNT_INVALID`); skill trùng trong
   danh sách → `PERSONNEL_REQUIREMENT_DUPLICATE`. Cả hai bắt ở validator, trả 400 `VALIDATION_FAILED`.
-- Nhận skill thuộc mọi nhóm (bè, nhạc cụ, solo, xướng đáp ca…). Skill **thêm mới** phải đang hoạt động;
+- Có thể thêm bè, solo và xướng đáp ca theo bài. Nhạc cụ chỉ thêm ở cấp cả lễ. Skill **thêm mới** phải đang hoạt động;
   skill đã có từ trước vẫn giữ được dù sau đó bị vô hiệu hoá.
 - Chỉ sửa được bài thuộc **phiên bản mới nhất** của danh sách, ở trạng thái nào cũng được, tới trước **giờ lễ**, kể cả khi
   bảng phân công đã chốt (chốt 2026-12-03).
@@ -1971,11 +1977,11 @@ mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay tr�
 `note` là ghi chú vai ("Thuật giả", "câu 2"), tối đa 200 ký tự; `replacement` không gửi `note` thì giữ ghi chú của dòng cũ,
 `PUT .../note` gửi rỗng để xoá. `MyAssignmentDto` của ca viên cũng có `note`.
 
-### Ba tầng nhân sự
+### Phạm vi phân công nhân sự
 
 | Tầng | Ví dụ | Khai ở đâu | Phân công |
 |---|---|---|---|
-| Đồng ca | hát bè S/A/T/B | không khai | không — chỉ xác nhận tham gia |
+| Bè hát | Soprano, Alto, Tenor, Bass | theo bài, điền từ yêu cầu bắt buộc của thư viện | tối đa một bè mỗi người trong một bài |
 | Cả buổi lễ | organ, guitar, bắt nhịp | `PUT /api/liturgical-events/{id}/personnel-requirements` (nhạc cụ được điền sẵn từ bài) | một người giữ cả lễ, `songListItemId = null` |
 | Theo bài | xướng đáp ca, Alleluia, solo, song ca, vai Thương Khó | `PUT /api/song-list-items/{id}/personnel-requirements` (được điền sẵn) | theo từng bài |
 
@@ -1984,8 +1990,11 @@ mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay tr�
   (409 `ROSTER_ASSIGNMENT_INSTRUMENT_WHOLE_SERVICE_ONLY`). Yêu cầu và dòng phân công nhạc cụ theo bài có từ trước giữ nguyên
   nhưng gợi ý và `shortages` bỏ qua. Kỹ năng khác (solo, xướng đáp ca…) một người vẫn được phân công vào nhiều bài.
 
-- Người cả buổi lễ chơi **mọi bài**, nên bài chỉ cần **phần vượt quá**: bài cần Guitar ×2, cả lễ có Guitar ×1 → bài còn
-  Guitar ×1 (gợi ý, thiếu người tính trên phần này, `requiredCount` của dòng thiếu = phần còn lại). Bài cần ≤ số của cả lễ
+- Bè Vocal chỉ khai theo bài. Thêm hoặc thay người cho dòng Vocal cả lễ trả `409 ROSTER_ASSIGNMENT_VOCAL_SONG_ONLY`.
+  Khi chốt toàn lễ hoặc cả bảng, lỗi này kèm `details.assignmentId`. Gợi ý cũng báo lỗi nếu dòng cũ được gán tay hoặc
+  đã khóa. Gỡ dòng đó và yêu cầu Vocal toàn lễ cũ, rồi khai theo từng bài. Gợi ý và tính thiếu bỏ qua yêu cầu Vocal cả lễ.
+- Với kỹ năng được phép ở cả hai cấp, bài chỉ cần **phần vượt quá**. Ví dụ bài cần 2 người xướng, cả lễ đã có 1,
+  còn thiếu 1 (gợi ý, thiếu người tính trên phần này, `requiredCount` của dòng thiếu = phần còn lại). Bài cần ≤ số của cả lễ
   → coi là đủ, không gợi ý riêng. Người đang giữ kỹ năng đó cho cả lễ không được chọn lại cho phần thêm của bài — gợi ý tự bỏ qua, thêm / thay tay
   trả 409 `ROSTER_ASSIGNMENT_DUPLICATE` (cả chiều ngược lại: người có dòng ở bài không được làm dòng cả lễ cùng kỹ năng).
 - Khi lưu danh sách bài, các bài mới lấy thêm bè hát bắt buộc từ thư viện. Mỗi ca viên chỉ giữ một bè thuộc nhóm Hát trong
@@ -2005,6 +2014,7 @@ mọi ca viên; buổi tập gắn với chính sự kiện này (tập ngay tr�
 | PUT | `ChoirDirector` (ca đoàn phụ trách) | `{ "requirements": [{ "skillId", "requiredCount" }] }` | 200 `EventPersonnelRequirementDto[]` | 400 `VALIDATION_FAILED` (`PERSONNEL_REQUIREMENT_DUPLICATE`, `PERSONNEL_REQUIRED_COUNT_INVALID`) · 403 `CHOIR_NOT_LEAD` · 404 `LITURGICAL_EVENT_NOT_FOUND`, `SKILL_NOT_FOUND` · 409 `SKILL_INACTIVE`, `LITURGICAL_EVENT_CANCELLED`, `LITURGICAL_EVENT_ALREADY_PASSED`, `PERSONNEL_REQUIREMENT_IN_USE` |
 
 `EventPersonnelRequirementDto` = `{ "skillId", "skillName", "skillCategoryId", "requiredCount" }`, sắp theo tên kỹ năng.
+`PUT` có bè Vocal trả `400 PERSONNEL_REQUIREMENT_VOCAL_SONG_ONLY`, kể cả khi gửi lại yêu cầu Vocal cũ.
 `PUT` thay cả bộ; `requiredCount` 1–50. Bỏ một kỹ năng đang có người được gán → 409 `PERSONNEL_REQUIREMENT_IN_USE`
 (gỡ dòng phân công trước). Sửa được tới trước **giờ lễ**, kể cả khi đã chốt (chốt 2026-12-03).
 

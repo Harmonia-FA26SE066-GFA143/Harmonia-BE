@@ -24,13 +24,15 @@ public class MemberProfileService(
 
         var page = await liturgicalEventRepository.GetHistoryForMemberAsync(
             member.Id, request, VietnamTime.Today, cancellationToken);
+        var memberships = await memberProfileRepository.GetMembershipHistoryAsync(member.Id, cancellationToken);
         var assignments = await practiceAssignmentRepository.GetForMemberByEventsAsync(
             member.Id, page.Items.Select(e => e.Id).ToList(), cancellationToken);
 
         var now = DateTime.UtcNow;
         var items = page.Items.Select(e =>
         {
-            var held = e.Rehearsals.Where(r => r.StartTime <= now).ToList();
+            var held = e.Rehearsals.Where(r => r.StartTime <= now
+                && EventPreparationService.AppliesToMember(r, memberships, member.Id)).ToList();
             var received = assignments.Where(a => a.EventId == e.Id).ToList();
 
             return new ParticipationHistoryDto

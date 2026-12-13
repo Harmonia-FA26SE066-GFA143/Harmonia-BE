@@ -15,6 +15,13 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Phá vỡ
 
+- **[Phá vỡ] B99/B84** — Bè Vocal chỉ khai theo bài. Web ca trưởng cần loại Vocal khỏi yêu cầu toàn lễ
+  (`400 PERSONNEL_REQUIREMENT_VOCAL_SONG_ONLY`). Thêm, thay, gợi ý có dòng cố định hoặc chốt phân công Vocal
+  toàn lễ trả `409 ROSTER_ASSIGNMENT_VOCAL_SONG_ONLY`. Gỡ dòng cũ trước khi xếp lại.
+- **[Phá vỡ] B98** — Lịch sử cá nhân và tiến độ dùng khoảng tham gia ca đoàn tại thời điểm bắt đầu buổi tập.
+  Cần áp dụng migration `AddChoirMembershipHistory` trước khi triển khai. Không suy đoán ngày rời của dữ liệu cũ.
+- **[Phá vỡ] B82** — Khi minh chứng đang chờ duyệt bị thay đồng thời, upload, duyệt hoặc từ chối có thể trả
+  `409 CONFLICT`. Mobile và Web cần tải lại bản khai trước khi thao tác lại. Duyệt hàng loạt trả mã theo từng dòng.
 - **[Phá vỡ] B89–B90** — Cả hai API chấm bản thu nhân điểm tổng với `coveragePercent / 100` trước khi làm tròn. Các
   điểm thành phần vẫn theo thang 0–100. Bản hát lệch tông đủ rõ có thể được chấm sau khi bù tông và trả `KeyShift`
   theo số nửa cung có dấu.

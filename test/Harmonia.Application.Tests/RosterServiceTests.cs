@@ -1235,6 +1235,42 @@ public class RosterServiceTests
 
     // ---- Whole-service requirements (organist, conductor...) ----
 
+    [Fact]
+    public async Task LegacyWholeServiceVocal_CannotBeAddedReplacedOrFinalized_Async()
+    {
+        _soprano.CategoryId = SkillCategoryIds.Vocal;
+        _event.PersonnelRequirements.Add(new EventPersonnelRequirement
+            { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 1 });
+        var line = SopranoLineFor(_an);
+        line.SongListItemId = null;
+        line.Source = AssignmentSource.Manual;
+        var roster = FinalizableRoster(RosterStatus.Suggested, line);
+        roster.Assignments.Add(line);
+        _repository.GetRosterByAssignmentAsync(line.Id, _ct).Returns(roster);
+        var add = await _sut.AddAssignmentAsync(new CreateRosterAssignmentRequest
+            { EventId = _event.Id, SkillId = _soprano.Id, MemberId = _binh }, _ct);
+        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly, add.Code);
+        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly, (await SuggestAsync()).Code);
+        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly, (await _sut.FinalizeAsync(roster.Id, _ct)).Code);
+        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly, (await _sut.FinalizeWholeServiceAsync(roster.Id, _ct)).Code);
+        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly,
+            (await _sut.ReplaceAssignmentAsync(line.Id, new() { MemberId = _binh }, _ct)).Code);
+        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Suggest_LegacyWholeVocalRequirementDoesNotConsumeSongPositions_Async()
+    {
+        _soprano.CategoryId = SkillCategoryIds.Vocal;
+        var roster = ExistingRoster();
+        _event.PersonnelRequirements.Add(new EventPersonnelRequirement
+            { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 2 });
+        var result = await SuggestAsync();
+        Assert.True(result.IsSuccess);
+        Assert.Equal(2, roster.Assignments.Count(a => a.SkillId == _soprano.Id && a.SongListItemId == _entrance.Id));
+        Assert.DoesNotContain(roster.Assignments, a => a.SongListItemId == null);
+    }
+
     private void EventNeedsGuitar() =>
         _event.PersonnelRequirements.Add(new EventPersonnelRequirement { SkillId = _guitar.Id, Skill = _guitar, RequiredCount = 1 });
 

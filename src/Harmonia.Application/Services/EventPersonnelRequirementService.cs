@@ -48,6 +48,8 @@ public class EventPersonnelRequirementService(
         {
             if (!skills.TryGetValue(skillId, out var skill)) return Result<List<EventPersonnelRequirementDto>>.Failure(ErrorCodes.SkillNotFound);
             if (!skill.IsActive && !current.Contains(skillId)) return Result<List<EventPersonnelRequirementDto>>.Failure(ErrorCodes.SkillInactive);
+            if (skill.CategoryId == SkillCategoryIds.Vocal)
+                return Result<List<EventPersonnelRequirementDto>>.Failure(ErrorCodes.PersonnelRequirementVocalSongOnly);
         }
 
         var removedRequirements = liturgicalEvent.PersonnelRequirements.Where(x => !skillIds.Contains(x.SkillId)).ToList();

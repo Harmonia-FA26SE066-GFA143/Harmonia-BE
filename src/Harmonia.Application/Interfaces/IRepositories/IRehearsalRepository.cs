@@ -77,8 +77,8 @@ public interface IRehearsalRepository : IGenericRepository<Rehearsal>
         Guid? choirId, Guid? jointEventId, DateTime start, DateTime end, Guid? excludeId,
         CancellationToken cancellationToken);
 
-    Task<List<Rehearsal>> GetUpcomingJointForEventAsync(
-        Guid eventId, DateTime now, CancellationToken cancellationToken);
+    Task<List<(Guid ChoirId, Rehearsal Joint, Rehearsal Conflict)>> GetAddedChoirConflictsAsync(
+        Guid eventId, IReadOnlyCollection<Guid> addedIds, DateTime now, CancellationToken cancellationToken);
 
     /// <summary>True when a rehearsal of the event ends after <paramref name="utc"/>.</summary>
     Task<bool> HasEndingAfterAsync(Guid eventId, DateTime utc, CancellationToken cancellationToken);

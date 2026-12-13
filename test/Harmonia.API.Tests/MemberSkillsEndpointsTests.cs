@@ -226,6 +226,32 @@ public class MemberSkillsEndpointsTests(HarmoniaApiFactory factory) : IClassFixt
     }
 
     [Fact]
+    public async Task UploadEvidence_MultipartAtLimitAccepted_OneByteOverRejected_Async()
+    {
+        var member = await CreateMemberClientAsync("ms-limit@test.com", _ct);
+        var skill = await AddSkillAsync("ms-Limit", cancellationToken: _ct);
+        var declared = await DeclareAsync(member, skill.Id, _ct);
+        const int limit = 100 * 1024 * 1024;
+        var bytes = new byte[limit + 1];
+        foreach (var size in new[] { 16 * 1024 * 1024, limit, limit + 1 })
+        {
+            using var form = new MultipartFormDataContent { { new ByteArrayContent(bytes, 0, size), "file", "clip.mp4" } };
+            using var response = await member.PutAsync($"api/member-skills/{declared.Id}/evidence", form, _ct);
+            if (size <= limit)
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                var dto = await response.Content.ReadFromJsonAsync<MemberSkillDto>(TestJson.Options, _ct);
+                Assert.Equal(size, dto!.Evidence!.FileSizeBytes);
+            }
+            else
+            {
+                Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+                Assert.Contains(ErrorCodes.MemberSkillEvidenceTooLarge, await response.Content.ReadAsStringAsync(_ct));
+            }
+        }
+    }
+
+    [Fact]
     public async Task Member_UploadsEvidence_DirectorSeesItInPending_Async()
     {
         var member = await CreateMemberClientAsync("ms-evidence@test.com", _ct);

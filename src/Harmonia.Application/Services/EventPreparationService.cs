@@ -81,8 +81,7 @@ public class EventPreparationService(
 
         var rows = members.Select(member =>
         {
-            var memberRehearsals = held.Where(r => r.IsJoint || r.ChoirId is null
-                || member.ChoirMemberships.Any(m => m.IsActive && m.ChoirId == r.ChoirId)).ToList();
+            var memberRehearsals = held.Where(r => AppliesToMember(r, member.ChoirMemberships, member.Id)).ToList();
             var received = assignments.Where(a => Receives(a, member)).ToList();
             var latestStatuses = received
                 .Select(a => (a.DueDate, Latest: a.Submissions.Where(s => s.MemberId == member.Id)
@@ -106,11 +105,16 @@ public class EventPreparationService(
         return Result<List<EventPreparationProgressDto>>.Success(rows);
     }
 
+    internal static bool AppliesToMember(Rehearsal rehearsal, IEnumerable<ChoirMembership> memberships, Guid memberId) =>
+        rehearsal.IsJoint || rehearsal.ChoirId == null
+        || memberships.Any(m => m.ChoirId == rehearsal.ChoirId
+            && m.Includes(rehearsal.StartTime, rehearsal.Attendances.Any(a => a.MemberId == memberId)));
+
     // Same rule as PracticeAssignmentRepository.VisibleToMember: scope All, a target naming the member,
     // or a target skill the member holds approved today, and an assignment of a choir only for its active members.
-    // MemberSkills holds only approved skills and ChoirMemberships only active rows here.
+    // Historical memberships are for rehearsals only.
     internal static bool Receives(PracticeAssignment assignment, MemberProfile member) =>
-        (assignment.ChoirId is null || member.ChoirMemberships.Any(m => m.ChoirId == assignment.ChoirId))
+        (assignment.ChoirId is null || member.ChoirMemberships.Any(m => m.IsActive && m.ChoirId == assignment.ChoirId))
         && (assignment.Scope == AssignmentScope.All
             || assignment.Targets.Any(t => t.MemberId == member.Id
                 || member.MemberSkills.Any(ms => ms.SkillId == t.SkillId)));

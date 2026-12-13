@@ -47,7 +47,7 @@ public interface IMemberSkillRepository : IGenericRepository<MemberSkill>
 
     /// <summary>
     /// Saves a review of a row loaded by <see cref="GetForReviewAsync"/>. Returns false when another
-    /// request changed the row's status after it was read, so nothing is saved.
+    /// request changed the status or evidence after it was read, so nothing is saved.
     /// </summary>
     Task<bool> TrySaveReviewAsync(MemberSkill memberSkill, CancellationToken cancellationToken);
 

@@ -282,11 +282,11 @@ public class MemberSkillService(
             throw;
         }
 
-        // The director reviewed the row while the file was uploading; their decision stands on what they saw.
+        // A competing upload or review won. Only this request's new file is safe to remove.
         if (!saved)
         {
             await fileStorageService.DeleteAsync(newPublicId, isPrivate: true, CancellationToken.None);
-            return Result<MemberSkillDto>.Failure(ErrorCodes.MemberSkillAlreadyReviewed);
+            return Result<MemberSkillDto>.Failure(await ReviewConflictCodeAsync(id, cancellationToken));
         }
 
         // The row already points at the new file; an old file the provider failed to delete is only an orphan in storage.
@@ -414,6 +414,10 @@ public class MemberSkillService(
         }
     }
 
+    private async Task<string> ReviewConflictCodeAsync(Guid id, CancellationToken cancellationToken) =>
+        (await memberSkillRepository.GetWithSkillAsync(id, cancellationToken))?.Status == ApprovalStatus.Pending
+            ? ErrorCodes.Conflict : ErrorCodes.MemberSkillAlreadyReviewed;
+
     private async Task<Result<MemberSkillDetailDto>> ReviewAsync(
         Guid directorUserId, Guid id, ApprovalStatus decision, string? rejectReason, CancellationToken cancellationToken)
     {
@@ -434,10 +438,10 @@ public class MemberSkillService(
         memberSkill.ApprovedAt = DateTime.UtcNow;
         memberSkill.RejectReason = rejectReason;
 
-        // Another director reviewed the row between our read and our save; theirs stands.
+        // Do not approve different evidence from the one read at the start of this request.
         if (!await memberSkillRepository.TrySaveReviewAsync(memberSkill, cancellationToken))
         {
-            return Result<MemberSkillDetailDto>.Failure(ErrorCodes.MemberSkillAlreadyReviewed);
+            return Result<MemberSkillDetailDto>.Failure(await ReviewConflictCodeAsync(id, cancellationToken));
         }
 
         var skillName = memberSkill.Skill.Name;

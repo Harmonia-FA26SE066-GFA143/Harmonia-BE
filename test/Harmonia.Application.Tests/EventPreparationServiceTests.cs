@@ -100,6 +100,27 @@ public class EventPreparationServiceTests
     }
 
     [Fact]
+    public async Task GetProgress_UsesMembershipAtStartButOnlyActiveChoirsForAssignments_Async()
+    {
+        var past = DateTime.UtcNow.AddDays(-2);
+        var previous = new ChoirMembership { ChoirId = Guid.NewGuid() };
+        previous.Join(past);
+        previous.Leave(past.AddHours(1));
+        var current = new ChoirMembership { ChoirId = Guid.NewGuid() };
+        current.Join(past.AddHours(1));
+        _alice.ChoirMemberships = [previous, current];
+        var first = RehearsalAt(past, (_alice.Id, AttendanceStatus.Present));
+        first.ChoirId = previous.ChoirId;
+        var next = RehearsalAt(past.AddHours(1));
+        next.ChoirId = previous.ChoirId;
+        _rehearsals.GetByEventWithAttendancesAsync(_eventId, _ct).Returns([first, next]);
+        _assignments.GetByEventWithSubmissionsAsync(_eventId, _ct).Returns([
+            new PracticeAssignment { ChoirId = previous.ChoirId, Scope = AssignmentScope.All }]);
+        var alice = (await _sut.GetProgressAsync(_eventId, _ct)).Value!.Single(r => r.MemberId == _alice.Id);
+        Assert.Equal((1, 1, 0), (alice.RehearsalsHeld, alice.RehearsalsAttended, alice.AssignmentsTotal));
+    }
+
+    [Fact]
     public async Task GetProgress_AppliesReceivingRule_AndLatestAttempt_Async()
     {
         var pastDue = DateTime.UtcNow.AddDays(-1);
