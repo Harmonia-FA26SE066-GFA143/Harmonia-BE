@@ -27,7 +27,7 @@ public class PracticeAssignmentService(
     IScoreTimelineReader scoreTimelineReader,
     IMapper mapper) : IPracticeAssignmentService
 {
-    public const long MaxAudioSizeBytes = 20 * 1024 * 1024;
+    public const long MaxAudioSizeBytes = 100 * 1024 * 1024;
 
     // .mp4: the mobile recorder saves AAC audio in an MP4 container, the same format as .m4a.
     private static readonly string[] AudioExtensions = [".mp3", ".m4a", ".mp4", ".wav"];

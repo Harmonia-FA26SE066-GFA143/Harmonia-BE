@@ -15,6 +15,8 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ### Không phá vỡ
 
+- Mobile · Tăng giới hạn file bản thu từ 20 MB lên 100 MB (104.857.600 byte) cho cả `POST /api/practice-assignments/{id}/submissions` và `POST /api/practice-assignments/mine/{id}/score`. Giữ nguyên định dạng và mã lỗi `PRACTICE_AUDIO_TOO_LARGE`.
+
 - `POST /api/practice-assignments/mine/{id}/score` và `POST /api/practice-submissions/{id}/score` cùng dùng cách viết trung lập cho `aiComment` để ca viên và ca trưởng đều dễ đọc. Chi tiết theo thời gian vẫn nằm trong `issues`.
 
 ## 2026-12-13

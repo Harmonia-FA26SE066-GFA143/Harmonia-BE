@@ -11,6 +11,20 @@ public class PracticeSubmissionsEndpointsTests(HarmoniaApiFactory factory) : ICl
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task PracticeUploads_RequireChoirMember_Async()
+    {
+        var director = await factory.AddUserAsync("upload-director@test.com", RoleNames.ChoirDirector, cancellationToken: _ct);
+        using var client = await factory.CreateClientAsAsync(director.Email, _ct);
+        var id = Guid.NewGuid();
+        foreach (var route in new[] { $"{id}/submissions", $"mine/{id}/score" })
+        {
+            using var form = new MultipartFormDataContent();
+            using var response = await client.PostAsync($"api/practice-assignments/{route}", form, _ct);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+    }
+
+    [Fact]
     public async Task Statistics_RequiresDirectorAndValidScope_Async()
     {
         var director = await factory.AddUserAsync("stats-director@test.com", RoleNames.ChoirDirector, cancellationToken: _ct);

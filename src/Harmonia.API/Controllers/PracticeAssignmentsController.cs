@@ -14,6 +14,9 @@ public class PracticeAssignmentsController(
     IPracticeAssignmentService practiceAssignmentService,
     IPracticeSubmissionService practiceSubmissionService) : ApiControllerBase
 {
+    // Allow 1 MiB for multipart fields and headers within the IIS limit in web.config.
+    private const long MaxAudioRequestBytes = 101 * 1024 * 1024;
+
     [HttpPost]
     [Authorize(Roles = RoleNames.ChoirDirector)]
     [ProducesResponseType<PracticeAssignmentDto>(StatusCodes.Status200OK)]
@@ -72,8 +75,9 @@ public class PracticeAssignmentsController(
         Guid id, [FromQuery] SearchPracticeSubmissionsRequest request, CancellationToken cancellationToken) =>
         ToActionResult(await practiceSubmissionService.GetByAssignmentAsync(id, request, cancellationToken));
 
-    /// <summary>Submits the calling member's recorded audio as their next attempt (UC-09 / FE-11).</summary>
+    /// <summary>Submits the calling member's recording (up to 100 MB) as their next attempt (UC-09 / FE-11).</summary>
     [HttpPost("{id:guid}/submissions")]
+    [RequestSizeLimit(MaxAudioRequestBytes)]
     [Authorize(Roles = RoleNames.ChoirMember)]
     [Consumes("multipart/form-data")]
     [ProducesResponseType<PracticeSubmissionDto>(StatusCodes.Status200OK)]
@@ -89,10 +93,11 @@ public class PracticeAssignmentsController(
     }
 
     /// <summary>
-    /// Scores a recording against the assignment's MIDI reference before the member submits it. Advisory only:
+    /// Scores a recording up to 100 MB against the assignment's MIDI reference before submission. Advisory only:
     /// the file is analysed and discarded, nothing is submitted.
     /// </summary>
     [HttpPost("mine/{id:guid}/score")]
+    [RequestSizeLimit(MaxAudioRequestBytes)]
     [Authorize(Roles = RoleNames.ChoirMember)]
     [Consumes("multipart/form-data")]
     [ProducesResponseType<PracticeAudioScoreResponse>(StatusCodes.Status200OK)]

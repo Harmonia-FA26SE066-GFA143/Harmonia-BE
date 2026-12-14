@@ -790,7 +790,7 @@ public class PracticeAssignmentServiceTests
     [InlineData("take.m4a", 0, ErrorCodes.PracticeAudioRequired)]
     [InlineData("take.ogg", 1024, ErrorCodes.PracticeAudioTypeNotAllowed)]
     [InlineData("take.MP3.exe", 1024, ErrorCodes.PracticeAudioTypeNotAllowed)]
-    [InlineData("take.wav", PracticeAssignmentService.MaxAudioSizeBytes + 1, ErrorCodes.PracticeAudioTooLarge)]
+    [InlineData("take.wav", 104_857_601L, ErrorCodes.PracticeAudioTooLarge)]
     public async Task Submit_InvalidAudio_ReturnsCode_Async(string? fileName, long length, string expectedCode)
     {
         var assignment = ReceivedAssignment();
@@ -799,6 +799,14 @@ public class PracticeAssignmentServiceTests
 
         Assert.Equal(expectedCode, result.Code);
         await AssertNothingUploadedAsync();
+    }
+
+    [Fact]
+    public async Task Submit_Exactly100MiB_IsAccepted_Async()
+    {
+        var result = await SubmitAsync(ReceivedAssignment(), NewAudio("take.wav", 104_857_600L));
+
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
@@ -852,8 +860,10 @@ public class PracticeAssignmentServiceTests
         await _scorer.DidNotReceiveWithAnyArgs().ScoreAsync(default(Stream)!, default!, default!, default, default!, default);
     }
 
-    [Fact]
-    public async Task ScoreMyRecording_WithMidiReference_ScoresWithoutStoring_Async()
+    [Theory]
+    [InlineData(1024L)]
+    [InlineData(104_857_600L)]
+    public async Task ScoreMyRecording_WithMidiReference_ScoresWithoutStoring_Async(long length)
     {
         var assignment = ReceivedAssignment();
         var expected = new PracticeAudioScoreResponse(90, 92, 85, 100, "Alto");
@@ -861,7 +871,7 @@ public class PracticeAssignmentServiceTests
         _scorer.ScoreAsync(Arg.Any<Stream>(), "take.m4a", "signed:notes.json", false, Arg.Any<IReadOnlyCollection<string>>(), _ct)
             .Returns(Result<PracticeAudioScoreResponse>.Success(expected));
 
-        var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(), _ct);
+        var result = await _sut.ScoreMyRecordingAsync(_activeMember.UserId, assignment.Id, NewAudio(length: length), _ct);
 
         Assert.Equal(expected, result.Value);
         await AssertNothingUploadedAsync();
