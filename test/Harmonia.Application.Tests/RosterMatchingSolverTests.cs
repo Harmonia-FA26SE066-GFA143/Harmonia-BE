@@ -35,11 +35,11 @@ public class RosterMatchingSolverTests(ITestOutputHelper output)
         var load = new Dictionary<Guid, int>();
         foreach (var slot in slots.OrderBy(s => s.Tier))
         {
-            var picks = slot.RankedMembers.Where(id => !used.Contains((slot.VocalSongId, id)))
+            var picks = slot.RankedMembers.Where(id => !used.Contains((slot.ExclusiveScopeId, id)))
                 .OrderBy(id => load.GetValueOrDefault(id)).Take(slot.Count).ToList();
             foreach (var id in picks)
             {
-                used.Add((slot.VocalSongId, id));
+                used.Add((slot.ExclusiveScopeId, id));
                 load[id] = load.GetValueOrDefault(id) + 1;
             }
         }

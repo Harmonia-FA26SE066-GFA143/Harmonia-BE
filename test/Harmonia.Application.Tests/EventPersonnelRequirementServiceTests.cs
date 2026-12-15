@@ -36,12 +36,11 @@ public class EventPersonnelRequirementServiceTests
     }
 
     [Fact]
-    public async Task Update_VocalPartMustBeRequestedOnASong_Async()
+    public async Task Update_VocalPartAllowedForWholeService_Async()
     {
         _organ.CategoryId = SkillCategoryIds.Vocal;
-        Assert.Equal(ErrorCodes.PersonnelRequirementVocalSongOnly, (await UpdateAsync((_organ.Id, 1))).Code);
-        Assert.Empty(_event.PersonnelRequirements);
-        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+        Assert.True((await UpdateAsync((_organ.Id, 1))).IsSuccess);
+        Assert.Single(_event.PersonnelRequirements);
     }
 
     private Task<Harmonia.Application.Common.Models.Result<List<EventPersonnelRequirementDto>>> UpdateAsync(

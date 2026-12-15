@@ -11,6 +11,7 @@ namespace Harmonia.API.Controllers;
 [Authorize(Roles = RoleNames.ChoirDirector)]
 public class ServiceRostersController(IRosterService rosterService) : ApiControllerBase
 {
+    /// <summary>Staffs the whole service first, then fills remaining song needs without overlapping musical roles.</summary>
     [HttpPost("suggestions")]
     [ProducesResponseType<RosterSuggestionResponse>(StatusCodes.Status200OK)]
     public async Task<IActionResult> SuggestAsync(
@@ -31,7 +32,7 @@ public class ServiceRostersController(IRosterService rosterService) : ApiControl
         [FromQuery] Guid eventId, CancellationToken cancellationToken) =>
         ToActionResult(await rosterService.GetShortagesAsync(eventId, cancellationToken));
 
-    /// <summary>Manually assigns a member to a song / skill (UC-25b / FE-38).</summary>
+    /// <summary>Assigns any skill for one song or the whole service. Singing while playing raises HasRoleConflict.</summary>
     [HttpPost("assignments")]
     [ProducesResponseType<RosterAssignmentDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> AddAssignmentAsync(

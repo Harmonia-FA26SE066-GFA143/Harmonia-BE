@@ -137,14 +137,14 @@ public class SongPersonnelRequirementServiceTests
     }
 
     [Fact]
-    public async Task Update_NewInstrument_ReturnsWholeServiceOnly_Async()
+    public async Task Update_NewInstrument_IsAllowed_Async()
     {
         var item = StubItem();
 
         var result = await _sut.UpdateAsync(item.Id, Request((_guitar.Id, 1)), _ct);
 
-        Assert.Equal(ErrorCodes.PersonnelRequirementInstrumentWholeServiceOnly, result.Code);
-        Assert.Empty(item.PersonnelRequirements);
+        Assert.True(result.IsSuccess);
+        Assert.Single(item.PersonnelRequirements);
     }
 
     [Fact]

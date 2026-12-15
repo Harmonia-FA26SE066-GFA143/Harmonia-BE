@@ -1,22 +1,29 @@
-﻿/* Harmonia — bước 1/2: tạo database và schema trên SQL Server.
-   Chạy toàn bộ file trong SSMS hoặc sqlcmd (có GO). Cần quyền tạo database nếu chưa có.
-   Database mặc định là HarmoniaDb_Demo. Nếu đổi tên, thay mọi chỗ HarmoniaDb_Demo
-   trong cả hai file SQL bằng cùng một tên có chứa Demo và cấu hình API tương ứng.
-   Có thể chạy lại để bổ sung migration còn thiếu. File này không reset dữ liệu demo.
-   Sau khi chạy thành công, khởi động API một lần trên database này để DataSeeder
-   tạo các danh mục và Admin, sau đó chạy demo-data.sql.
+﻿/* Harmonia — bước 1/2, chuẩn bị database và bảng trên SQL Server hoặc Azure SQL.
+   Script dùng database của kết nối hiện tại. Kiểm tra bằng SELECT DB_NAME().
+   Nếu dùng tên khác, chỉnh @DemoDatabase trong file này. File seed chỉ yêu cầu tên chứa Demo.
+
+   - Chưa có database: kết nối master, chỉ chạy khối đầu đến GO đầu tiên để tạo
+     database. Chờ database sẵn sàng rồi mở kết nối mới trực tiếp tới database đó.
+   - Đã có database: kết nối trực tiếp tới database demo và chạy toàn bộ file bằng
+     công cụ hỗ trợ GO. Các migration đã có sẽ được bỏ qua.
+   - Khởi động API một lần trên cùng database để DataSeeder tạo danh mục và Admin.
+     Sau đó chạy demo-data.sql trên kết nối tới database demo.
 */
-IF DB_ID(N'HarmoniaDb_Demo') IS NULL
-    EXEC(N'CREATE DATABASE [HarmoniaDb_Demo]');
-GO
+DECLARE @DemoDatabase sysname = N'HarmoniaDb_Demo';
 
-USE [HarmoniaDb_Demo];
-GO
-
--- A failed USE can leave the connection on the previous database across GO batches.
-IF DB_NAME() <> N'HarmoniaDb_Demo' OR DB_NAME() NOT LIKE N'%Demo%'
+IF DB_NAME() = N'master' AND @DemoDatabase LIKE N'%Demo%'
 BEGIN
-    RAISERROR('Wrong database. Schema creation stopped.', 16, 1);
+    IF DB_ID(@DemoDatabase) IS NULL
+    BEGIN
+        DECLARE @CreateDatabase nvarchar(300) = N'CREATE DATABASE ' + QUOTENAME(@DemoDatabase);
+        EXEC(@CreateDatabase);
+    END;
+    PRINT N'Open a new connection to ' + @DemoDatabase + N' and run demo-schema.sql there.';
+    SET NOEXEC ON;
+END
+ELSE IF DB_NAME() <> @DemoDatabase OR DB_NAME() NOT LIKE N'%Demo%'
+BEGIN
+    RAISERROR('Connect directly to the configured demo database before creating tables.', 16, 1);
     SET NOEXEC ON;
 END;
 GO

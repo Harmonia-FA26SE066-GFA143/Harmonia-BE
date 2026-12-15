@@ -1,7 +1,8 @@
 ﻿/* =====================================================================
    Harmonia — bước 2/2: nạp hoặc reset dữ liệu demo trên SQL Server.
    ---------------------------------------------------------------------
-   1. Chạy demo-schema.sql để tạo hoặc cập nhật HarmoniaDb_Demo.
+   1. Mở kết nối trực tiếp tới database demo đã chạy demo-schema.sql.
+      Kiểm tra bằng SELECT DB_NAME(). Tên chỉ cần chứa Demo, không phân biệt hoa thường.
    2. Trỏ API tới database đó và khởi động một lần để DataSeeder tạo role, Admin,
       loại lễ, nghi thức, vị trí trong lễ, mùa phụng vụ và cấu hình hệ thống.
    3. Chạy toàn bộ demo-data.sql trong SSMS hoặc sqlcmd. Khi cần reset cùng phiên bản
@@ -37,11 +38,8 @@
      Ca viên khác: SELECT Email, FullName FROM Users WHERE Email LIKE '%@demo.harmonia.vn'
    ===================================================================== */
 
-USE [HarmoniaDb_Demo];
-GO
-
-IF DB_NAME() <> N'HarmoniaDb_Demo' OR DB_NAME() NOT LIKE N'%Demo%'
-    THROW 50002, 'Wrong database. Demo reset stopped.', 1;
+IF LOWER(DB_NAME()) NOT LIKE N'%demo%'
+    THROW 50002, 'Demo reset requires a database name containing Demo.', 1;
 
 IF OBJECT_ID(N'dbo.__EFMigrationsHistory', N'U') IS NULL
     THROW 50005, 'Run demo-schema.sql first.', 1;

@@ -196,7 +196,7 @@ public sealed class DataSeederTests : IDisposable
     }
 
     [Fact]
-    public async Task SeedAsync_UpcomingEventLatestSongList_GetsMissingWholeServiceInstruments_Async()
+    public async Task SeedAsync_UpcomingEventLatestSongList_DoesNotPromoteSongInstruments_Async()
     {
         await SeedAsync(_ct);
 
@@ -242,8 +242,7 @@ public sealed class DataSeederTests : IDisposable
         var rows = await context.EventPersonnelRequirements
             .Select(x => new { x.EventId, x.SkillId, x.RequiredCount })
             .ToListAsync(_ct);
-        Assert.Equal(2, rows.Count);
-        Assert.Contains(new { EventId = upcoming.Id, SkillId = organ.Id, RequiredCount = 2 }, rows);
+        Assert.Single(rows);
         Assert.Contains(new { EventId = upcoming.Id, SkillId = guitar.Id, RequiredCount = 5 }, rows);
     }
 

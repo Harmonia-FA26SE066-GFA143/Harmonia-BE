@@ -253,13 +253,15 @@ Trạng thái bảng: `Draft` / `Suggested` → `Finalized`, mở lại thì v�
 | BR-RST-01 | Nhân sự khai ở hai mức: cho từng bài và cho cả buổi lễ; mỗi kỹ năng một dòng, 1–50 người | `PERSONNEL_REQUIREMENT_DUPLICATE`, `PERSONNEL_REQUIRED_COUNT_INVALID` |
 | BR-RST-02 | Nhân sự của bài chỉ sửa ở phiên bản mới nhất. Nhân sự theo bài và cả buổi lễ đều sửa được tới trước giờ lễ, kể cả khi đã chốt | `SONG_LIST_NOT_LATEST_VERSION`, `LITURGICAL_EVENT_ALREADY_PASSED` |
 | BR-RST-03 | Không bỏ yêu cầu đang có người được phân công | `PERSONNEL_REQUIREMENT_IN_USE` |
-| BR-RST-04 | Người cả buổi lễ được tính cho mọi bài: bài chỉ cần thêm phần chênh lệch | — |
+| BR-RST-04 | Bè hát và nhạc cụ đều khai được theo bài hoặc cả lễ. Bài mới giữ nhu cầu của thư viện theo bài. Mỗi bài chỉ cần bổ sung phần vượt số người thực tế được xếp cả lễ cho cùng kỹ năng | — |
 | BR-RST-05 | Phân công theo bài cần danh sách bài đã duyệt; phân công cả buổi lễ thì không. Vị trí phải có yêu cầu nhân sự | `ROSTER_SONG_LIST_NOT_APPROVED`, `PERSONNEL_REQUIREMENT_NOT_FOUND`, `ROSTER_NO_PERSONNEL_REQUIREMENT` |
 | BR-RST-06 | Gợi ý chỉ chọn ca viên `Active` thuộc ca đoàn phục vụ, có kỹ năng đã duyệt, đã `Confirmed`, không trùng lễ khác và không trùng buổi tập | — |
-| BR-RST-07 | Gợi ý theo luật cố định (không dùng AI): ưu tiên người phục vụ ít trong 60 ngày (cấu hình) và chia đều việc | — |
+| BR-RST-07 | Gợi ý xếp cả lễ trước rồi đến từng bài, cân bằng theo số bài (cả lễ tính ít nhất 1) và ưu tiên người lâu chưa phục vụ cùng kỹ năng trong 60 ngày (cấu hình) | — |
 | BR-RST-08 | Gợi ý lại chỉ thay dòng do gợi ý sinh ra; giữ dòng chọn tay, dòng đã bị thay, và phần cả buổi lễ đã chốt. Người ca trưởng đã thay ra không được gợi ý lại vào vị trí đó | — |
 | BR-RST-09 | Chọn tay: ca viên `Active`, thuộc ca đoàn phục vụ, đã `Confirmed` hoặc `Unsure`. Không bắt buộc kỹ năng đã duyệt | `MEMBER_NOT_FOUND`, `MEMBER_NOT_ACTIVE`, `ROSTER_ASSIGNMENT_MEMBER_NOT_CONFIRMED` |
 | BR-RST-10 | Một người không giữ trùng kỹ năng trong cùng bài, hoặc vừa cả buổi lễ vừa ở một bài | `ROSTER_ASSIGNMENT_DUPLICATE` |
+| BR-RST-10a | Một người không hát hai bè hoặc chơi hai nhạc cụ cùng bài. Vai trò cả lễ chồng lấn với mọi bài, kể cả khi phân công theo bài trước | `ROSTER_ASSIGNMENT_VOCAL_CONFLICT`, `ROSTER_ASSIGNMENT_INSTRUMENT_CONFLICT` |
+| BR-RST-10b | Gợi ý tránh xếp cùng người vừa đàn vừa hát cùng lúc. Xếp tay được phép và cả hai dòng có cảnh báo | `hasRoleConflict` |
 | BR-RST-11 | Không phân công người đang phục vụ lễ khác cùng ngày bắt đầu cách dưới 120 phút (cấu hình), cộng thêm thời gian di chuyển nếu khác nơi (cấu hình, mặc định 0) | `ROSTER_MEMBER_TIME_CONFLICT` |
 | BR-RST-12 | Chọn tay người trùng buổi tập thì chỉ gắn cờ. Buổi tập của chính sự kiện đó không tính là trùng | — |
 | BR-RST-13 | Chốt cần danh sách bài đã duyệt và mọi dòng còn hợp lệ: thuộc ca đoàn phục vụ, `Active`, `Confirmed` hoặc `Unsure`, còn kỹ năng đã duyệt (chỉ với dòng gợi ý). Lỗi chỉ ra dòng sai | `ROSTER_SONG_LIST_NOT_APPROVED`, `ROSTER_ASSIGNMENT_MEMBER_SKILL_NOT_APPROVED`, … |
@@ -368,6 +370,7 @@ Trạng thái: `Pending` → `Approved` → `InTraining` → `Trained` → `Appo
 | BR-COM-07 | Mỗi file xuất được lưu lại; chỉ Admin xem lịch sử xuất | — |
 | BR-COM-08 | Khoảng ngày: từ ≤ đến. Xu hướng tối đa 3 năm (1.098 ngày), lịch tập tối đa 93 ngày | `REPORT_DATE_RANGE_INVALID`, `REPORT_DATE_RANGE_TOO_LARGE` |
 | BR-COM-09 | Nhật ký tự ghi thay đổi tài khoản, cấu hình, danh sách bài, phân công, kỹ năng, đề cử, sự kiện, tài liệu, danh mục; điểm danh chỉ ghi khi sửa. Không ghi mật khẩu, token. Chỉ Admin xem | `FORBIDDEN` |
+| BR-COM-10 | Báo cáo sử dụng AI có thể tải lâu hơn khi khoảng ngày được chọn có nhiều bản ghi sử dụng AI. | — |
 
 ## 20. Ràng buộc chung và ràng buộc DB (SYS)
 

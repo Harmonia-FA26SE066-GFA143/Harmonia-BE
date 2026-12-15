@@ -13,6 +13,7 @@ public class RosterAssignmentProfile : Profile
             .ForMember(d => d.MemberName, o => o.MapFrom(s => s.Member.User.FullName))
             .ForMember(d => d.SongTitle, o => o.MapFrom(s => s.SongListItem != null ? s.SongListItem.Song.Title : null))
             .ForMember(d => d.HasApprovedSkill, o => o.MapFrom(s => s.Member.MemberSkills.Any(ms => ms.SkillId == s.SkillId)))
+            .ForMember(d => d.HasRoleConflict, o => o.Ignore())
             .ForMember(d => d.HasRehearsalConflict, o => o.Ignore());
 
         CreateMap<RosterAssignment, MyAssignmentDto>()

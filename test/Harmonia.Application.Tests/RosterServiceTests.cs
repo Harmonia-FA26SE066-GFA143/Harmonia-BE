@@ -158,7 +158,7 @@ public class RosterServiceTests
     }
 
     [Fact]
-    public async Task AddAssignment_MemberSingsAnotherPartInSameSong_ReturnsDuplicate_Async()
+    public async Task AddAssignment_MemberSingsAnotherPartInSameSong_ReturnsVocalConflict_Async()
     {
         _soprano.CategoryId = SkillCategoryIds.Vocal;
         var existing = SopranoLine(_an);
@@ -167,7 +167,7 @@ public class RosterServiceTests
         RosterWith(RosterStatus.Suggested, existing);
         MemberIs(_an);
 
-        Assert.Equal(ErrorCodes.RosterAssignmentDuplicate, (await AddAsync(_an)).Code);
+        Assert.Equal(ErrorCodes.RosterAssignmentVocalConflict, (await AddAsync(_an)).Code);
         await _repository.DidNotReceive().SaveChangesAsync(_ct);
     }
 
@@ -222,14 +222,14 @@ public class RosterServiceTests
     }
 
     [Fact]
-    public async Task Suggest_InstrumentRequiredOnASong_IsNotStaffedPerSong_Async()
+    public async Task Suggest_InstrumentRequiredOnASong_IsStaffedPerSong_Async()
     {
         var roster = ExistingRoster();
         _guitar.CategoryId = SkillCategoryIds.Instrument;
 
         var result = await SuggestAsync();
 
-        Assert.DoesNotContain(roster.Assignments, x => x.SkillId == _guitar.Id);
+        Assert.Contains(roster.Assignments, x => x.SkillId == _guitar.Id && x.SongListItemId == _entrance.Id);
         Assert.DoesNotContain(result.Value!.Shortages, x => x.SkillId == _guitar.Id);
     }
 
@@ -689,7 +689,7 @@ public class RosterServiceTests
     }
 
     [Fact]
-    public async Task AddAssignment_InstrumentOnASong_ReturnsWholeServiceOnly_Async()
+    public async Task AddAssignment_InstrumentOnASong_IsAllowed_Async()
     {
         RosterWith(RosterStatus.Suggested);
         MemberIs(_an);
@@ -697,7 +697,7 @@ public class RosterServiceTests
 
         var result = await AddAsync(_an, _guitar.Id);
 
-        Assert.Equal(ErrorCodes.RosterAssignmentInstrumentWholeServiceOnly, result.Code);
+        Assert.True(result.IsSuccess);
     }
 
     [Fact]
@@ -1236,39 +1236,140 @@ public class RosterServiceTests
     // ---- Whole-service requirements (organist, conductor...) ----
 
     [Fact]
-    public async Task LegacyWholeServiceVocal_CannotBeAddedReplacedOrFinalized_Async()
+    public async Task WholeServiceVocal_CanBeAddedAndFinalized_Async()
     {
         _soprano.CategoryId = SkillCategoryIds.Vocal;
-        _event.PersonnelRequirements.Add(new EventPersonnelRequirement
-            { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 1 });
+        _event.PersonnelRequirements.Add(new() { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 1 });
+        MemberIs(_an);
+        RosterWith(RosterStatus.Draft);
+        Assert.True((await _sut.AddAssignmentAsync(new()
+            { EventId = _event.Id, SkillId = _soprano.Id, MemberId = _an }, _ct)).IsSuccess);
         var line = SopranoLineFor(_an);
         line.SongListItemId = null;
-        line.Source = AssignmentSource.Manual;
-        var roster = FinalizableRoster(RosterStatus.Suggested, line);
-        roster.Assignments.Add(line);
-        _repository.GetRosterByAssignmentAsync(line.Id, _ct).Returns(roster);
-        var add = await _sut.AddAssignmentAsync(new CreateRosterAssignmentRequest
-            { EventId = _event.Id, SkillId = _soprano.Id, MemberId = _binh }, _ct);
-        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly, add.Code);
-        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly, (await SuggestAsync()).Code);
-        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly, (await _sut.FinalizeAsync(roster.Id, _ct)).Code);
-        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly, (await _sut.FinalizeWholeServiceAsync(roster.Id, _ct)).Code);
-        Assert.Equal(ErrorCodes.RosterAssignmentVocalSongOnly,
-            (await _sut.ReplaceAssignmentAsync(line.Id, new() { MemberId = _binh }, _ct)).Code);
+        var roster = FinalizableRoster(RosterStatus.Draft, line);
+        Assert.True((await _sut.FinalizeWholeServiceAsync(roster.Id, _ct)).IsSuccess);
+        Assert.True((await _sut.FinalizeAsync(roster.Id, _ct)).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task SameCategory_OverlappingScopes_BlockedBothWays_Async(bool wholeFirst, bool vocal)
+    {
+        _soprano.CategoryId = _guitar.CategoryId = vocal ? SkillCategoryIds.Vocal : SkillCategoryIds.Instrument;
+        _event.PersonnelRequirements.Add(new() { SkillId = _guitar.Id, Skill = _guitar, RequiredCount = 1 });
+        var line = SopranoLineFor(_an);
+        if (wholeFirst) line.SongListItemId = null;
+        RosterWith(RosterStatus.Draft, line);
+        MemberIs(_an);
+        var result = await _sut.AddAssignmentAsync(new() { EventId = _event.Id, MemberId = _an,
+            SkillId = _guitar.Id, SongListItemId = wholeFirst ? _entrance.Id : null }, _ct);
+        Assert.Equal(vocal ? ErrorCodes.RosterAssignmentVocalConflict : ErrorCodes.RosterAssignmentInstrumentConflict, result.Code);
         await _repository.DidNotReceive().SaveChangesAsync(_ct);
     }
 
     [Fact]
-    public async Task Suggest_LegacyWholeVocalRequirementDoesNotConsumeSongPositions_Async()
+    public async Task ManualInstrumentWithWholeServiceVocal_WarnsOnBothLines_Async()
     {
         _soprano.CategoryId = SkillCategoryIds.Vocal;
+        _guitar.CategoryId = SkillCategoryIds.Instrument;
+        var line = SopranoLineFor(_an);
+        line.SongListItemId = null;
+        var roster = RosterWith(RosterStatus.Draft, line);
+        // The repository includes the skill on every returned row.
+        _repository.GetAssignmentsAsync(roster.Id, _ct).Returns(_ =>
+        {
+            roster.Assignments.Single(a => a.SkillId == _guitar.Id).Skill = _guitar;
+            return roster.Assignments.ToList();
+        });
+        MemberIs(_an);
+        Assert.True((await AddAsync(_an, _guitar.Id)).Value!.HasRoleConflict);
+        Assert.All((await _sut.GetByEventAsync(_event.Id, _ct)).Value!.Assignments, a => Assert.True(a.HasRoleConflict));
+    }
+
+    [Fact]
+    public async Task Suggest_WholeVocalCoversSongsAndBlocksInstrument_Async()
+    {
+        _soprano.CategoryId = SkillCategoryIds.Vocal;
+        _guitar.CategoryId = SkillCategoryIds.Instrument;
         var roster = ExistingRoster();
-        _event.PersonnelRequirements.Add(new EventPersonnelRequirement
-            { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 2 });
+        _event.PersonnelRequirements.Add(new() { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 3 });
         var result = await SuggestAsync();
-        Assert.True(result.IsSuccess);
-        Assert.Equal(2, roster.Assignments.Count(a => a.SkillId == _soprano.Id && a.SongListItemId == _entrance.Id));
-        Assert.DoesNotContain(roster.Assignments, a => a.SongListItemId == null);
+        Assert.Equal(3, roster.Assignments.Count);
+        Assert.All(roster.Assignments, a => Assert.Null(a.SongListItemId));
+        Assert.Equal(_guitar.Id, Assert.Single(result.Value!.Shortages).SkillId);
+    }
+
+    [Fact]
+    public async Task Shortage_UsesActualWholeServiceCount_Async()
+    {
+        _event.PersonnelRequirements.Add(new() { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 5 });
+        _entrance.PersonnelRequirements.Single(x => x.SkillId == _soprano.Id).RequiredCount = 6;
+        ExistingRoster();
+        var result = await SuggestAsync();
+        var shortage = Assert.Single(result.Value!.Shortages, x => x.SongListItemId == _entrance.Id);
+        Assert.Equal(3, shortage.RequiredCount - shortage.AssignedCount);
+        Assert.Equal(3, Assert.Single((await _sut.GetShortagesAsync(_event.Id, _ct)).Value!,
+            x => x.SongListItemId == _entrance.Id).RequiredCount);
+    }
+
+    [Fact]
+    public async Task WholeVocalAndDifferentSongPart_BlockReplacementAndBothFinalizations_Async()
+    {
+        _soprano.CategoryId = SkillCategoryIds.Vocal;
+        _event.PersonnelRequirements.Add(new() { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 1 });
+        var whole = SopranoLineFor(_an);
+        whole.SongListItemId = null;
+        var part = SopranoLineFor(_binh);
+        part.Skill = new Skill { Id = Guid.NewGuid(), CategoryId = SkillCategoryIds.Vocal, Name = "Alto" };
+        part.SkillId = part.Skill.Id;
+        part.Source = AssignmentSource.Manual;
+        RosterWith(RosterStatus.Draft, whole, part);
+        MemberIs(_an);
+        var replace = await _sut.ReplaceAssignmentAsync(part.Id, new() { MemberId = _an }, _ct);
+        Assert.Equal(ErrorCodes.RosterAssignmentVocalConflict, replace.Code);
+        Assert.Equal(RosterAssignmentStatus.Active, part.Status);
+
+        part.MemberId = _an;
+        part.Member = whole.Member;
+        var roster = FinalizableRoster(RosterStatus.Draft, part, whole);
+        Assert.Equal(ErrorCodes.RosterAssignmentVocalConflict, (await _sut.FinalizeWholeServiceAsync(roster.Id, _ct)).Code);
+        Assert.Equal(ErrorCodes.RosterAssignmentVocalConflict, (await _sut.FinalizeAsync(roster.Id, _ct)).Code);
+        await _repository.DidNotReceive().SaveChangesAsync(_ct);
+    }
+
+    [Fact]
+    public async Task Suggest_InstrumentAndVoiceShareOnePositionPerMemberPerSong_Async()
+    {
+        _guitar.CategoryId = SkillCategoryIds.Instrument;
+        _soprano.CategoryId = SkillCategoryIds.Vocal;
+        var second = new SongListItem { Id = Guid.NewGuid(), Song = new Song { Title = "Second hymn" } };
+        second.PersonnelRequirements.Add(new() { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 1 });
+        _songList.Items.Add(second);
+        _repository.GetCandidateSkillsAsync(_event.Id, Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns(
+            [new MemberSkill { MemberId = _an, SkillId = _guitar.Id }, new MemberSkill { MemberId = _an, SkillId = _soprano.Id }]);
+        var roster = ExistingRoster();
+        await SuggestAsync();
+        Assert.Equal(_guitar.Id, Assert.Single(roster.Assignments, a => a.SongListItemId == _entrance.Id).SkillId);
+        Assert.Equal(_soprano.Id, Assert.Single(roster.Assignments, a => a.SongListItemId == second.Id).SkillId);
+    }
+
+    [Fact]
+    public async Task Suggest_WholeServiceLoadCountsEveryApprovedSong_Async()
+    {
+        var roster = ExistingRoster();
+        _songList.Items.Add(new SongListItem { Id = Guid.NewGuid() });
+        _entrance.PersonnelRequirements.Clear();
+        _entrance.PersonnelRequirements.Add(new() { SkillId = _soprano.Id, Skill = _soprano, RequiredCount = 1 });
+        roster.Assignments.Add(new() { MemberId = _binh, SkillId = _guitar.Id, Source = AssignmentSource.Manual });
+        roster.Assignments.Add(new() { MemberId = _an, SkillId = _guitar.Id, Source = AssignmentSource.Manual,
+            SongListItemId = _entrance.Id });
+        _repository.GetCandidateSkillsAsync(_event.Id, Arg.Any<IReadOnlyCollection<Guid>>(), _ct).Returns(
+            [new MemberSkill { MemberId = _an, SkillId = _soprano.Id }, new MemberSkill { MemberId = _binh, SkillId = _soprano.Id }]);
+        await SuggestAsync();
+        Assert.Equal(_an, Assert.Single(roster.Assignments, a => a.SkillId == _soprano.Id).MemberId);
     }
 
     private void EventNeedsGuitar() =>

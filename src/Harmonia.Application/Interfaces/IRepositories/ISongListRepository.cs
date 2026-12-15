@@ -35,27 +35,12 @@ public interface ISongListRepository : IGenericRepository<SongList>
     Task<List<SongListItem>> GetItemsWithRequirementsAsync(Guid songListId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Mandatory library requirements (vocal and instrument tables) of the given songs, for active skills outside the
-    /// Vocal and Instrument categories: choir parts are sung by everyone and instruments play the whole service, so neither
-    /// is staffed per song.
+    /// Mandatory requirements for active skills, including vocals and instruments.
     /// </summary>
     Task<List<(Guid SongId, Guid SkillId, int RequiredCount)>> GetSongDefaultRequirementsAsync(
         IReadOnlyCollection<Guid> songIds, CancellationToken cancellationToken);
 
-    /// <summary>Requirements of the given liturgical slots, for active skills outside the Instrument category.</summary>
+    /// <summary>Requirements of the given liturgical slots, for active skills.</summary>
     Task<List<(Guid SlotId, Guid SkillId, int RequiredCount)>> GetSlotDefaultRequirementsAsync(
         IReadOnlyCollection<Guid> slotIds, CancellationToken cancellationToken);
-
-    /// <summary>Skill → count the event already needs for the whole service (EventPersonnelRequirement).</summary>
-    Task<Dictionary<Guid, int>> GetWholeServiceRequirementsAsync(Guid eventId, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Instrument skill → largest mandatory count among the given songs, for active skills of the Instrument category:
-    /// instruments play the whole service, so these become EventPersonnelRequirement rows.
-    /// </summary>
-    Task<Dictionary<Guid, int>> GetSongInstrumentRequirementsAsync(
-        IReadOnlyCollection<Guid> songIds, CancellationToken cancellationToken);
-
-    Task AddWholeServiceRequirementsAsync(
-        IEnumerable<EventPersonnelRequirement> requirements, CancellationToken cancellationToken);
 }

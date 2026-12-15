@@ -268,16 +268,14 @@ một quyết định; đã quyết thì `Status` không còn `Submitted`).
 | `ROSTER_ASSIGNMENT_NOT_FOUND` | 404 | Không tìm thấy dòng phân công |
 | `ROSTER_ASSIGNMENT_MEMBER_SKILL_NOT_APPROVED` | 409 | Ca viên được gợi ý không còn kỹ năng đã duyệt (chỉ trả khi chốt phân công) |
 | `ROSTER_ASSIGNMENT_MEMBER_NOT_CONFIRMED` | 409 | Ca viên chưa xác nhận tham gia (chưa phản hồi hoặc đã từ chối) |
-| `ROSTER_ASSIGNMENT_DUPLICATE` | 409 | Ca viên đã được phân công vị trí này hoặc đã giữ bè khác trong cùng bài |
+| `ROSTER_ASSIGNMENT_DUPLICATE` | 409 | Ca viên đã được phân công cùng kỹ năng trong phạm vi chồng lấn |
+| `ROSTER_ASSIGNMENT_VOCAL_CONFLICT` | 409 | Ca viên đã hát bè khác trong bài này hoặc có phân công hát cả lễ chồng lấn |
+| `ROSTER_ASSIGNMENT_INSTRUMENT_CONFLICT` | 409 | Ca viên đã chơi nhạc cụ khác trong bài này hoặc có phân công nhạc cụ cả lễ chồng lấn |
 | `ROSTER_MEMBER_TIME_CONFLICT` | 409 | Ca viên đã được phân công ở một lễ khác gần giờ này |
 | `PERSONNEL_REQUIREMENT_NOT_FOUND` | 404 | Không tìm thấy yêu cầu nhân sự |
 | `PERSONNEL_REQUIREMENT_IN_USE` | 409 | Yêu cầu nhân sự này đang có người được phân công, hãy gỡ phân công trước |
 | `PERSONNEL_REQUIRED_COUNT_INVALID` | 400 | Số lượng người phải lớn hơn 0 |
 | `PERSONNEL_REQUIREMENT_DUPLICATE` | 409 | Kỹ năng này đã được khai báo cho bài hát |
-| `PERSONNEL_REQUIREMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` | 400 | Nhạc cụ được khai cho cả buổi lễ, không khai theo từng bài |
-| `PERSONNEL_REQUIREMENT_VOCAL_SONG_ONLY` | 400 | Hãy khai yêu cầu bè hát theo từng bài thay vì cả buổi lễ |
-| `ROSTER_ASSIGNMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` | 409 | Nhạc công được phân công cho cả buổi lễ, không phân công theo từng bài |
-| `ROSTER_ASSIGNMENT_VOCAL_SONG_ONLY` | 409 | Hãy gỡ phân công bè hát cả buổi lễ và xếp bè theo từng bài |
 
 ## 10. Buổi tập & điểm danh
 
@@ -515,3 +513,4 @@ xem — trả 404, để không lộ sự tồn tại của bản ghi.
 - 2026-12-11: thêm `PERSONNEL_REQUIREMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` (thêm kỹ năng nhóm Nhạc cụ vào yêu cầu nhân sự của
   bài) và `ROSTER_ASSIGNMENT_INSTRUMENT_WHOLE_SERVICE_ONLY` (phân công tay nhạc cụ vào một bài). Nhạc cụ chỉ khai và phân công
   cho cả buổi lễ.
+- 2026-12-15: bỏ bốn mã giới hạn phạm vi nhạc cụ và bè hát. Dùng mã trùng kỹ năng hoặc xung đột cùng nhóm khi chồng lấn.

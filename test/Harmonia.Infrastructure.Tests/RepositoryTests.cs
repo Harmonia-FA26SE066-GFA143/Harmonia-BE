@@ -2020,7 +2020,7 @@ public sealed class RepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task GetSongDefaultRequirementsAsync_IncludesMandatoryActiveVoiceParts_Async()
+    public async Task GetSongDefaultRequirementsAsync_IncludesMandatoryActiveVoicePartsAndInstruments_Async()
     {
         var song = new Song { Id = Guid.NewGuid(), Title = "Opening hymn" };
         var required = new Skill { Id = Guid.NewGuid(), Name = "Alto", CategoryId = SkillCategoryIds.Vocal, IsActive = true };
@@ -2033,14 +2033,16 @@ public sealed class RepositoryTests : IDisposable
                 new SongVocalRequirement { SongId = song.Id, SkillId = required.Id, IsMandatory = true, RequiredCount = 2 },
                 new SongVocalRequirement { SongId = song.Id, SkillId = optional.Id },
                 new SongVocalRequirement { SongId = song.Id, SkillId = inactive.Id, IsMandatory = true },
-                new SongInstrumentRequirement { SongId = song.Id, SkillId = instrument.Id, IsMandatory = true });
+                new SongInstrumentRequirement { SongId = song.Id, SkillId = instrument.Id, IsMandatory = true, RequiredCount = 1 });
             await seed.SaveChangesAsync(_ct);
         }
         await using var context = _db.NewContext();
 
         var result = await new SongListRepository(context).GetSongDefaultRequirementsAsync([song.Id], _ct);
 
-        Assert.Equal((song.Id, required.Id, 2), Assert.Single(result));
+        Assert.Equal(2, result.Count);
+        Assert.Contains((song.Id, required.Id, 2), result);
+        Assert.Contains((song.Id, instrument.Id, 1), result);
     }
 
     private sealed record RosterSeed(

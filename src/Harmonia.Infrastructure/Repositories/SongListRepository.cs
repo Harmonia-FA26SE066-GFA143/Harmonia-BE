@@ -96,12 +96,11 @@ public class SongListRepository(HarmoniaDbContext dbContext)
         IReadOnlyCollection<Guid> songIds, CancellationToken cancellationToken)
     {
         var vocal = await DbContext.SongVocalRequirements
-            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive && x.Skill.CategoryId != SkillCategoryIds.Instrument)
+            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive)
             .Select(x => new { x.SongId, x.SkillId, x.RequiredCount })
             .ToListAsync(cancellationToken);
         var instrument = await DbContext.SongInstrumentRequirements
-            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive
-                && x.Skill.CategoryId != SkillCategoryIds.Instrument)
+            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive)
             .Select(x => new { x.SongId, x.SkillId, x.RequiredCount })
             .ToListAsync(cancellationToken);
 
@@ -112,27 +111,9 @@ public class SongListRepository(HarmoniaDbContext dbContext)
     public async Task<List<(Guid SlotId, Guid SkillId, int RequiredCount)>> GetSlotDefaultRequirementsAsync(
         IReadOnlyCollection<Guid> slotIds, CancellationToken cancellationToken) =>
         (await DbContext.LiturgicalSlotRequirements
-            .Where(x => slotIds.Contains(x.SlotId) && x.Skill.IsActive && x.Skill.CategoryId != SkillCategoryIds.Instrument)
+            .Where(x => slotIds.Contains(x.SlotId) && x.Skill.IsActive)
             .Select(x => new { x.SlotId, x.SkillId, x.RequiredCount })
             .ToListAsync(cancellationToken))
         .Select(x => (x.SlotId, x.SkillId, x.RequiredCount))
         .ToList();
-
-    public Task<Dictionary<Guid, int>> GetWholeServiceRequirementsAsync(Guid eventId, CancellationToken cancellationToken) =>
-        DbContext.EventPersonnelRequirements
-            .Where(x => x.EventId == eventId && x.Skill.CategoryId != SkillCategoryIds.Vocal)
-            .ToDictionaryAsync(x => x.SkillId, x => x.RequiredCount, cancellationToken);
-
-    public Task<Dictionary<Guid, int>> GetSongInstrumentRequirementsAsync(
-        IReadOnlyCollection<Guid> songIds, CancellationToken cancellationToken) =>
-        DbContext.SongInstrumentRequirements
-            .Where(x => songIds.Contains(x.SongId) && x.IsMandatory && x.Skill.IsActive
-                && x.Skill.CategoryId == SkillCategoryIds.Instrument)
-            .GroupBy(x => x.SkillId)
-            .Select(g => new { SkillId = g.Key, Count = g.Max(x => x.RequiredCount) })
-            .ToDictionaryAsync(x => x.SkillId, x => x.Count, cancellationToken);
-
-    public async Task AddWholeServiceRequirementsAsync(
-        IEnumerable<EventPersonnelRequirement> requirements, CancellationToken cancellationToken) =>
-        await DbContext.EventPersonnelRequirements.AddRangeAsync(requirements, cancellationToken);
 }

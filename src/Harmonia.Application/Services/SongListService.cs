@@ -156,7 +156,7 @@ public class SongListService(
         };
 
         var earlierItems = latest is null ? [] : await songListRepository.GetItemsWithRequirementsAsync(latest.Id, cancellationToken);
-        await FillPersonnelRequirementsAsync(request.EventId, songList.Items, earlierItems, cancellationToken);
+        await FillPersonnelRequirementsAsync(songList.Items, earlierItems, cancellationToken);
 
         await songListRepository.AddAsync(songList, cancellationToken);
         await songListRepository.SaveChangesAsync(cancellationToken);
@@ -216,7 +216,7 @@ public class SongListService(
             DisplayOrder = i.DisplayOrder,
             Note = i.Note,
         }).ToList();
-        await FillPersonnelRequirementsAsync(songList.EventId, newItems, earlierItems, cancellationToken);
+        await FillPersonnelRequirementsAsync(newItems, earlierItems, cancellationToken);
 
         await songListRepository.AddItemsAsync(newItems, cancellationToken);
         await songListRepository.SaveChangesAsync(cancellationToken);
@@ -361,27 +361,11 @@ public class SongListService(
     /// <summary>
     /// Pre-fills who each new item needs from the library and liturgical slot defaults.
     /// The same song in the same slot of the earlier version (or of this draft before the edit) keeps the requirements
-    /// the director left there, even none. Otherwise: the song's mandatory non-instrument library requirements,
-    /// plus the slot's defaults, the larger count winning; a skill the event staffs for the whole service is added only
-    /// when the song needs more people than the service has. Mandatory instruments of the songs become whole-service
-    /// requirements of the event, so the roster shows their slots ready to fill; only skills the event lacks are added,
-    /// never touching a count the director set.
+    /// the director left there, even none. For new items the larger library or slot count wins.
     /// </summary>
     private async Task FillPersonnelRequirementsAsync(
-        Guid eventId, ICollection<SongListItem> items, List<SongListItem> earlierItems, CancellationToken cancellationToken)
+        ICollection<SongListItem> items, List<SongListItem> earlierItems, CancellationToken cancellationToken)
     {
-        if (items.Count > 0)
-        {
-            var instruments = await songListRepository.GetSongInstrumentRequirementsAsync(
-                items.Select(x => x.SongId).Distinct().ToList(), cancellationToken);
-            var current = await songListRepository.GetWholeServiceRequirementsAsync(eventId, cancellationToken);
-            var missing = instruments.Where(x => !current.ContainsKey(x.Key)).ToList();
-            if (missing.Count > 0)
-                await songListRepository.AddWholeServiceRequirementsAsync(
-                    missing.Select(x => new EventPersonnelRequirement { EventId = eventId, SkillId = x.Key, RequiredCount = x.Value }),
-                    cancellationToken);
-        }
-
         var earlier = earlierItems.GroupBy(x => (x.SongId, x.SlotId)).ToDictionary(g => g.Key, g => g.First().PersonnelRequirements);
         var fresh = items.Where(x => !earlier.ContainsKey((x.SongId, x.SlotId))).ToList();
 
@@ -397,15 +381,13 @@ public class SongListService(
             fresh.Select(x => x.SongId).Distinct().ToList(), cancellationToken)).ToLookup(x => x.SongId, x => (x.SkillId, x.RequiredCount));
         var bySlot = (await songListRepository.GetSlotDefaultRequirementsAsync(
             fresh.Select(x => x.SlotId).Distinct().ToList(), cancellationToken)).ToLookup(x => x.SlotId, x => (x.SkillId, x.RequiredCount));
-        var wholeService = await songListRepository.GetWholeServiceRequirementsAsync(eventId, cancellationToken);
 
         foreach (var item in fresh)
         {
             foreach (var skill in bySong[item.SongId].Concat(bySlot[item.SlotId]).GroupBy(x => x.SkillId))
             {
                 var count = skill.Max(x => x.RequiredCount);
-                if (count > wholeService.GetValueOrDefault(skill.Key))
-                    item.PersonnelRequirements.Add(NewRequirement(item.Id, skill.Key, count));
+                item.PersonnelRequirements.Add(NewRequirement(item.Id, skill.Key, count));
             }
         }
     }

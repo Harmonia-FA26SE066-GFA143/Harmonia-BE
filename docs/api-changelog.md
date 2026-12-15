@@ -11,6 +11,16 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
   huống trước đây chưa có. FE bỏ qua trường lạ, hiển thị câu chung cho mã lạ.
 - Mỗi PR đổi hợp đồng thêm một dòng vào mục ngày tương ứng ở đây, cùng PR cập nhật `api.md` / `error-codes.md`.
 
+## 2026-12-15
+
+### [Phá vỡ]
+
+- Web ca trưởng và mobile hỗ trợ bè hát và nhạc cụ ở cả hai phạm vi. Bài mới giữ nhu cầu nhạc cụ theo bài.
+  Bỏ bốn lỗi giới hạn phạm vi. Khi thêm, thay hoặc chốt, trùng kỹ năng vẫn trả 409 `ROSTER_ASSIGNMENT_DUPLICATE`,
+  khác bè hoặc khác nhạc cụ chồng lấn trả 409 `ROSTER_ASSIGNMENT_VOCAL_CONFLICT` hoặc `ROSTER_ASSIGNMENT_INSTRUMENT_CONFLICT`.
+  Web hiển thị `hasRoleConflict` khi xếp tay vừa đàn vừa hát. Gợi ý tránh kiêm nhiệm này, tính tải theo số bài
+  và trừ người thực tế đã đảm nhiệm cả lễ khi tính thiếu theo bài. Không đổi route, quyền hay request.
+
 ## 2026-12-14
 
 ### Không phá vỡ

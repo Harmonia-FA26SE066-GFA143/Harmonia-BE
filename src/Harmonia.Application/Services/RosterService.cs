@@ -28,7 +28,8 @@ public class RosterService(
     /// <summary>One requirement still to be staffed; Candidates are ordered best first for the rule-based fill.</summary>
     private sealed record Slot(Need Need, int ManualCount, List<Candidate> Candidates)
     {
-        public int NeededCount => Math.Max(0, Need.RequiredCount - ManualCount);
+        public int CoveredByWholeService { get; set; }
+        public int NeededCount => Math.Max(0, Need.RequiredCount - CoveredByWholeService - ManualCount);
 
         public List<Guid> Picked { get; } = [];
     }
@@ -49,13 +50,6 @@ public class RosterService(
 
         var roster = liturgicalEvent.ServiceRoster;
         var wholeServiceLocked = roster?.WholeServiceFinalizedAt is not null;
-        // Keep legacy manual and locked lines intact until the director explicitly removes them.
-        if (roster?.Assignments.FirstOrDefault(a => a.Status == RosterAssignmentStatus.Active
-            && a.SongListItemId == null && IsVocal(a.Skill)
-            && (a.Source == AssignmentSource.Manual || wholeServiceLocked)) is { } legacy)
-            return Result<RosterSuggestionResponse>.Failure(ErrorCodes.RosterAssignmentVocalSongOnly,
-                details: new Dictionary<string, string> { ["assignmentId"] = legacy.Id.ToString() });
-
         // Locked whole-service lines are neither re-picked nor reported here.
         var requirements = CollectNeeds(liturgicalEvent, songList).Where(x => x.Item is not null || !wholeServiceLocked).ToList();
         if (requirements.Count == 0) return Result<RosterSuggestionResponse>.Failure(ErrorCodes.RosterNoPersonnelRequirement);
@@ -63,7 +57,7 @@ public class RosterService(
         if (roster is { Status: RosterStatus.Finalized }) return Result<RosterSuggestionResponse>.Failure(ErrorCodes.RosterAlreadyFinalized);
 
         var slots = await BuildSlotsAsync(liturgicalEvent, requirements, roster, cancellationToken);
-        FillByRules(slots, roster, cancellationToken);
+        FillByRules(slots, roster, Math.Max(1, songList?.Items.Count ?? 0), cancellationToken);
 
         if (roster is null)
         {
@@ -109,7 +103,7 @@ public class RosterService(
             Assignments = await ToAssignmentDtosAsync(liturgicalEvent, assignments, cancellationToken),
             Shortages = slots
                 .Where(x => x.Picked.Count < x.NeededCount)
-                .Select(x => ToShortage(x.Need, x.ManualCount + x.Picked.Count))
+                .Select(x => ToShortage(x.Need, x.ManualCount + x.Picked.Count, x.CoveredByWholeService))
                 .ToList(),
         });
     }
@@ -216,12 +210,12 @@ public class RosterService(
         if (roster.WholeServiceFinalizedAt is not null) return Result<ServiceRosterDto>.Failure(ErrorCodes.RosterAlreadyFinalized);
         var assignments = await rosterRepository.GetAssignmentsWithEligibilityAsync(roster.Id, roster.EventId, cancellationToken);
         var eventMemberIds = await choirScope.GetEventMemberIdsAsync(roster.EventId, cancellationToken);
-        if (FirstIneligible(assignments.Where(x => x.SongListItemId is null), eventMemberIds) is { } ineligible)
+        if (FirstIneligible(assignments, eventMemberIds, wholeOnly: true) is { } ineligible)
             return Result<ServiceRosterDto>.Failure(
                 ineligible.Code, $"Assignment {ineligible.AssignmentId} is no longer valid.",
                 new Dictionary<string, string> { ["assignmentId"] = ineligible.AssignmentId.ToString() });
 
-        if (!roster.LiturgicalEvent.PersonnelRequirements.Any(r => !IsVocal(r.Skill)))
+        if (roster.LiturgicalEvent.PersonnelRequirements.Count == 0)
             return Result<ServiceRosterDto>.Failure(ErrorCodes.RosterNoPersonnelRequirement);
         roster.WholeServiceFinalizedAt = DateTime.UtcNow;
         await rosterRepository.SaveChangesAsync(cancellationToken);
@@ -240,22 +234,22 @@ public class RosterService(
     /// GetAssignmentsWithEligibilityAsync; eventMemberIds is null for an event with no choirs.
     /// </summary>
     private static (string Code, Guid AssignmentId)? FirstIneligible(
-        IEnumerable<RosterAssignment> assignments, IReadOnlyCollection<Guid>? eventMemberIds)
+        List<RosterAssignment> assignments, IReadOnlyCollection<Guid>? eventMemberIds, bool wholeOnly = false)
     {
-        var vocalAssignments = new HashSet<(Guid SongListItemId, Guid MemberId)>();
+        var byMember = assignments.ToLookup(a => a.MemberId);
         foreach (var assignment in assignments)
         {
+            if (wholeOnly && assignment.SongListItemId != null) continue;
             var code = assignment switch
             {
-                { SongListItemId: null } when IsVocal(assignment.Skill) => ErrorCodes.RosterAssignmentVocalSongOnly,
                 _ when eventMemberIds is not null && !eventMemberIds.Contains(assignment.MemberId) => ErrorCodes.MemberNotFound,
                 { Member.Status: not MemberStatus.Active } => ErrorCodes.MemberNotActive,
                 { Source: AssignmentSource.Suggested } when !assignment.Member.MemberSkills.Any(s => s.SkillId == assignment.SkillId) =>
                     ErrorCodes.RosterAssignmentMemberSkillNotApproved,
                 { Member.EventParticipations.Count: 0 } => ErrorCodes.RosterAssignmentMemberNotConfirmed,
-                _ when assignment.SongListItemId is { } songId && IsVocal(assignment.Skill)
-                    && !vocalAssignments.Add((songId, assignment.MemberId)) => ErrorCodes.RosterAssignmentDuplicate,
-                _ => null,
+                _ => byMember[assignment.MemberId].Where(a => a != assignment)
+                    .Select(a => RosterAssignmentPolicy.Conflict(a, assignment.SongListItemId, assignment.SkillId, assignment.Skill))
+                    .FirstOrDefault(error => error != null),
             };
             if (code is not null) return (code, assignment.Id);
         }
@@ -361,36 +355,22 @@ public class RosterService(
         (line.SongListItem is null ? $"{line.Skill.Name} (cả buổi lễ)" : $"{line.Skill.Name} - {line.SongListItem.Song.Title}")
         + (line.Note is null ? string.Empty : $" ({line.Note})");
 
-    /// <summary>
-    /// Whole-service requirements first (by skill name), then song ones in song order. The whole-service people play every
-    /// song, so a song needs only the people beyond them: Guitar x2 on a song with Guitar x1 for the service leaves Guitar x1
-    /// on that song; a song asking no more than the service has is covered and skipped.
-    /// </summary>
-    private static List<Need> CollectNeeds(LiturgicalEvent liturgicalEvent, SongList? songList)
-    {
-        var wholeService = liturgicalEvent.PersonnelRequirements.Where(x => !IsVocal(x.Skill)).ToList();
-        var wholeServiceCount = wholeService.ToDictionary(x => x.SkillId, x => x.RequiredCount);
-
-        return wholeService
-            .OrderBy(x => x.Skill.Name)
+    // Keep gross song needs until the whole-service assignments are known.
+    private static List<Need> CollectNeeds(LiturgicalEvent liturgicalEvent, SongList? songList) =>
+        liturgicalEvent.PersonnelRequirements.OrderBy(x => x.Skill.Name)
             .Select(x => new Need(null, x.SkillId, x.Skill, x.RequiredCount))
-            .Concat((songList?.Items ?? [])
-                .OrderBy(item => item.DisplayOrder)
+            .Concat((songList?.Items ?? []).OrderBy(item => item.DisplayOrder)
                 .SelectMany(item => item.PersonnelRequirements
-                    // Instruments are staffed for the whole service only; song rows of them predate that rule.
-                    .Where(r => r.Skill.CategoryId != SkillCategoryIds.Instrument)
-                    .Select(r => new Need(item, r.SkillId, r.Skill, r.RequiredCount - wholeServiceCount.GetValueOrDefault(r.SkillId)))
-                    .Where(n => n.RequiredCount > 0)))
+                    .Select(r => new Need(item, r.SkillId, r.Skill, r.RequiredCount))))
             .ToList();
-    }
 
-    private static RosterShortageDto ToShortage(Need need, int assignedCount) => new()
+    private static RosterShortageDto ToShortage(Need need, int assignedCount, int covered) => new()
     {
         SongListItemId = need.Item?.Id,
         SongTitle = need.Item?.Song.Title,
         SkillId = need.SkillId,
         SkillName = need.Skill.Name,
-        RequiredCount = need.RequiredCount,
+        RequiredCount = Math.Max(0, need.RequiredCount - covered),
         AssignedCount = assignedCount,
     };
 
@@ -400,18 +380,27 @@ public class RosterService(
     {
         var staffed = CountedAssignments(activeAssignments).ToLookup(a => (a.SongListItemId, a.SkillId));
         return CollectNeeds(liturgicalEvent, songList)
-            .Select(n => ToShortage(n, staffed[(n.Item?.Id, n.SkillId)].Count()))
+            .Select(n => ToShortage(n, staffed[(n.Item?.Id, n.SkillId)].Count(),
+                n.Item == null ? 0 : staffed[(null, n.SkillId)].Count()))
             .Where(x => x.AssignedCount < x.RequiredCount)
             .ToList();
     }
 
-    /// <summary>Count a singer once per song even when an older roster still has multiple vocal lines.</summary>
+    // Keep legacy rows intact but count overlapping roles only once, preferring whole-service lines.
     private static IEnumerable<RosterAssignment> CountedAssignments(IEnumerable<RosterAssignment> assignments)
     {
-        var vocalAssignments = new HashSet<(Guid SongListItemId, Guid MemberId)>();
-        return assignments.OrderBy(a => a.Skill?.Name, StringComparer.Ordinal).ThenBy(a => a.SkillId).ThenBy(a => a.Id)
-            .Where(a => a.SongListItemId is not { } songId || !IsVocal(a.Skill)
-                || vocalAssignments.Add((songId, a.MemberId)));
+        foreach (var member in assignments.GroupBy(a => a.MemberId))
+        {
+            var counted = new List<RosterAssignment>();
+            foreach (var line in member.OrderBy(a => a.SongListItemId.HasValue)
+                         .ThenBy(a => a.Skill?.Name, StringComparer.Ordinal).ThenBy(a => a.SkillId).ThenBy(a => a.Id))
+            {
+                if (counted.Any(a => RosterAssignmentPolicy.Conflict(a, line.SongListItemId, line.SkillId, line.Skill) != null))
+                    continue;
+                counted.Add(line);
+                yield return line;
+            }
+        }
     }
 
     public async Task<Result<RosterAssignmentDto>> AddAssignmentAsync(CreateRosterAssignmentRequest request, CancellationToken cancellationToken)
@@ -424,13 +413,13 @@ public class RosterService(
         if (EventNotEditableCode(liturgicalEvent) is { } eventError) return Result<RosterAssignmentDto>.Failure(eventError);
 
         var roster = liturgicalEvent.ServiceRoster;
-        var isVocal = false;
+        Skill skill;
         if (request.SongListItemId is null)
         {
             var whole = liturgicalEvent.PersonnelRequirements.FirstOrDefault(r => r.SkillId == request.SkillId);
             if (whole == null)
                 return Result<RosterAssignmentDto>.Failure(ErrorCodes.PersonnelRequirementNotFound);
-            isVocal = IsVocal(whole.Skill);
+            skill = whole.Skill;
         }
         else
         {
@@ -439,13 +428,11 @@ public class RosterService(
             var requirement = songList.Items.FirstOrDefault(i => i.Id == request.SongListItemId)?
                 .PersonnelRequirements.FirstOrDefault(r => r.SkillId == request.SkillId);
             if (requirement is null) return Result<RosterAssignmentDto>.Failure(ErrorCodes.PersonnelRequirementNotFound);
-            if (requirement.Skill.CategoryId == SkillCategoryIds.Instrument)
-                return Result<RosterAssignmentDto>.Failure(ErrorCodes.RosterAssignmentInstrumentWholeServiceOnly);
-            isVocal = IsVocal(requirement.Skill);
+            skill = requirement.Skill;
         }
 
         var memberError = await MemberNotAssignableCodeAsync(
-            roster, liturgicalEvent, request.SongListItemId, request.SkillId, request.MemberId, isVocal, cancellationToken);
+            roster, liturgicalEvent, request.SongListItemId, request.SkillId, request.MemberId, skill, cancellationToken);
         if (memberError is not null) return Result<RosterAssignmentDto>.Failure(memberError);
 
         if (roster is null)
@@ -476,7 +463,7 @@ public class RosterService(
         if (EventNotEditableCode(roster.LiturgicalEvent) is { } eventError) return Result<RosterAssignmentDto>.Failure(eventError);
 
         var memberError = await MemberNotAssignableCodeAsync(
-            roster, roster.LiturgicalEvent, old.SongListItemId, old.SkillId, request.MemberId, IsVocal(old.Skill), cancellationToken);
+            roster, roster.LiturgicalEvent, old.SongListItemId, old.SkillId, request.MemberId, old.Skill, cancellationToken);
         if (memberError is not null) return Result<RosterAssignmentDto>.Failure(memberError);
 
         var notice = await BuildDroppedLineNoticeAsync(roster, old, cancellationToken);
@@ -587,18 +574,15 @@ public class RosterService(
     /// </summary>
     private async Task<string?> MemberNotAssignableCodeAsync(
         ServiceRoster? roster, LiturgicalEvent liturgicalEvent, Guid? songListItemId, Guid skillId, Guid memberId,
-        bool isVocal, CancellationToken cancellationToken)
+        Skill? skill, CancellationToken cancellationToken)
     {
         var eventId = liturgicalEvent.Id;
-        // Same song and skill, or the same skill across the whole service and a song: the organist already plays every song.
-        if (roster?.Assignments.Any(a => a.Status == RosterAssignmentStatus.Active && a.SkillId == skillId && a.MemberId == memberId
-                && (a.SongListItemId == songListItemId || a.SongListItemId is null || songListItemId is null)) == true)
-            return ErrorCodes.RosterAssignmentDuplicate;
-        if (isVocal && songListItemId is null) return ErrorCodes.RosterAssignmentVocalSongOnly;
-        if (isVocal && roster?.Assignments.Any(a =>
-                a.Status == RosterAssignmentStatus.Active && (a.SongListItemId == songListItemId || a.SongListItemId == null)
-                && a.MemberId == memberId && IsVocal(a.Skill)) == true)
-            return ErrorCodes.RosterAssignmentDuplicate;
+        foreach (var existing in roster?.Assignments ?? [])
+        {
+            if (existing.Status != RosterAssignmentStatus.Active || existing.MemberId != memberId) continue;
+            if (RosterAssignmentPolicy.Conflict(existing, songListItemId, skillId, skill) is { } conflict)
+                return conflict;
+        }
 
         var member = await rosterRepository.GetMemberForAssignmentAsync(memberId, eventId, cancellationToken);
         if (member is null) return ErrorCodes.MemberNotFound;
@@ -679,8 +663,10 @@ public class RosterService(
         var dtos = mapper.Map<List<RosterAssignmentDto>>(assignments);
         var rehearsing = await GetMembersInRehearsalAsync(
             dtos.Select(x => x.MemberId).Distinct().ToList(), liturgicalEvent, cancellationToken);
-        foreach (var dto in dtos)
+        var byMember = assignments.ToLookup(a => a.MemberId);
+        foreach (var (line, dto) in assignments.Zip(dtos))
         {
+            dto.HasRoleConflict = byMember[line.MemberId].Any(other => RosterAssignmentPolicy.HasRoleConflict(line, other));
             dto.HasRehearsalConflict = rehearsing.Contains(dto.MemberId);
         }
 
@@ -764,13 +750,13 @@ public class RosterService(
     {
         var assignments = await rosterRepository.GetAssignmentsAsync(rosterId, cancellationToken);
         return (await ToAssignmentDtosAsync(
-            liturgicalEvent, [assignments.First(x => x.Id == assignmentId)], cancellationToken))[0];
+            liturgicalEvent, assignments, cancellationToken)).First(x => x.Id == assignmentId);
     }
 
     /// <summary>
     /// One slot per requirement. Manual assignments already on the roster count as filled and their
     /// members are not candidates again for that slot, nor are members the Choir Director replaced in it.
-    /// A member may fill several skills of one song.
+    /// Singing and playing share one capacity per scope for automatic picks.
     /// </summary>
     private async Task<List<Slot>> BuildSlotsAsync(
         LiturgicalEvent liturgicalEvent, List<Need> requirements, ServiceRoster? roster, CancellationToken cancellationToken)
@@ -806,28 +792,18 @@ public class RosterService(
                     cancellationToken))
                 .ToDictionary(x => (x.MemberId, x.SkillId));
 
-        var kept = roster?.Assignments
-            .Where(x => x.Source == AssignmentSource.Manual || x.Status == RosterAssignmentStatus.Replaced)
-            .ToList() ?? [];
-        var countedManual = CountedAssignments(kept.Where(a => a.Status == RosterAssignmentStatus.Active))
-            .ToLookup(a => (a.SongListItemId, a.SkillId));
-
-        // Whole-service lines that survive this suggestion: their members already play that skill in every song.
-        var wholeServiceHolders = roster?.Assignments
-            .Where(a => a.Status == RosterAssignmentStatus.Active && a.SongListItemId is null
-                && (a.Source == AssignmentSource.Manual || roster.WholeServiceFinalizedAt is not null))
-            .ToList() ?? [];
+        var fixedLines = FixedLines(roster);
+        var counted = CountedAssignments(fixedLines).ToLookup(a => (a.SongListItemId, a.SkillId));
+        var replaced = roster?.Assignments.Where(a => a.Status == RosterAssignmentStatus.Replaced)
+            .ToLookup(a => (a.SongListItemId, a.SkillId), a => a.MemberId);
 
         return requirements.Select(x =>
         {
-            var inSlot = kept.Where(a => a.SongListItemId == x.Item?.Id && a.SkillId == x.SkillId).ToList();
-            var manualCount = countedManual[(x.Item?.Id, x.SkillId)].Count();
-            // One tier per member and skill (ROSTER_ASSIGNMENT_DUPLICATE): a song slot skips the whole-service holders, a
-            // whole-service slot skips members kept on a song line of that skill.
-            var otherTier = x.Item is null
-                ? kept.Where(a => a.Status == RosterAssignmentStatus.Active && a.SongListItemId is not null && a.SkillId == x.SkillId)
-                : wholeServiceHolders.Where(a => a.SkillId == x.SkillId);
-            var excludedMemberIds = inSlot.Select(a => a.MemberId).Concat(otherTier.Select(a => a.MemberId)).ToHashSet();
+            var key = (x.Item?.Id, x.SkillId);
+            var manualCount = counted[key].Count();
+            var excludedMemberIds = fixedLines
+                .Where(a => RosterAssignmentPolicy.BlocksSuggestion(a, x.Item?.Id, x.SkillId, x.Skill))
+                .Select(a => a.MemberId).Concat(replaced?[key] ?? []).ToHashSet();
 
             // Rotation: whoever has gone longest without serving this skill comes first; never inside the window ranks first.
             var candidates = candidateSkills
@@ -844,38 +820,52 @@ public class RosterService(
         }).ToList();
     }
 
-    private static void FillByRules(List<Slot> slots, ServiceRoster? roster, CancellationToken cancellationToken)
-    {
-        var fixedLines = roster?.Assignments.Where(a => a.Status == RosterAssignmentStatus.Active
-            && (a.Source == AssignmentSource.Manual || a.SongListItemId is null && roster.WholeServiceFinalizedAt != null))
+    private static List<RosterAssignment> FixedLines(ServiceRoster? roster) =>
+        roster?.Assignments.Where(a => a.Status == RosterAssignmentStatus.Active
+            && (a.Source == AssignmentSource.Manual || a.SongListItemId == null && roster.WholeServiceFinalizedAt != null))
             .ToList() ?? [];
-        var load = fixedLines.GroupBy(a => a.MemberId).ToDictionary(g => g.Key, g => g.Count());
-        var vocal = fixedLines.Where(a => IsVocal(a.Skill)).Select(a => (a.SongListItemId, a.MemberId)).ToHashSet();
-        var whole = new HashSet<(Guid SkillId, Guid MemberId)>();
 
-        // A whole-service pick covers that skill on every song. Resolve overlapping skills first.
-        var pending = slots.Where(s => s.NeededCount > 0).OrderBy(s => s.Need.Item?.DisplayOrder)
-            .ThenBy(s => s.Need.Item?.Id).ThenBy(s => s.Need.SkillId).ToList();
-        var songSkills = pending.Where(s => s.Need.Item != null).Select(s => s.Need.SkillId).ToHashSet();
-        foreach (var group in pending.GroupBy(s => s.Need.Item == null && songSkills.Contains(s.Need.SkillId))
-                     .OrderByDescending(g => g.Key))
+    private static void FillByRules(List<Slot> slots, ServiceRoster? roster, int songCount, CancellationToken cancellationToken)
+    {
+        var fixedLines = FixedLines(roster);
+        var load = fixedLines.GroupBy(a => a.MemberId)
+            .ToDictionary(g => g.Key, g => g.Sum(a => a.SongListItemId == null ? songCount : 1));
+        var whole = CountedAssignments(fixedLines.Where(a => a.SongListItemId == null)).ToList();
+
+        // Each batch shares a capacity of one musical role per member and scope.
+        foreach (var wholeService in new[] { true, false })
         {
-            var batch = group.ToList();
+            var batch = slots.Where(s => (s.Need.Item == null) == wholeService)
+                .OrderBy(s => s.Need.Item?.DisplayOrder).ThenBy(s => s.Need.Item?.Id).ThenBy(s => s.Need.SkillId).ToList();
+            if (!wholeService)
+            {
+                var coverage = whole.ToLookup(a => a.SkillId);
+                foreach (var slot in batch)
+                    slot.CoveredByWholeService = coverage[slot.Need.SkillId].Count();
+            }
+
+            batch.RemoveAll(s => s.NeededCount == 0);
+            if (batch.Count == 0) continue;
             var positions = batch.Select(s =>
             {
-                var song = IsVocal(s.Need.Skill) ? s.Need.Item?.Id : null;
-                var members = s.Candidates.Select(c => c.MemberId)
-                    .Where(id => !whole.Contains((s.Need.SkillId, id)) && (song == null || !vocal.Contains((song, id))));
-                return new RosterMatchingSolver.Position(song, RosterTier(s.Need.Skill), s.NeededCount, members.ToList());
+                var need = s.Need;
+                Guid? scope = RosterAssignmentPolicy.IsMusical(need.Skill) ? need.Item?.Id ?? Guid.Empty : null;
+                var excluded = whole.Where(a => RosterAssignmentPolicy.BlocksSuggestion(a, need.Item?.Id, need.SkillId, need.Skill))
+                    .Select(a => a.MemberId).ToHashSet();
+                return new RosterMatchingSolver.Position(scope, RosterTier(need.Skill), s.NeededCount,
+                    s.Candidates.Select(c => c.MemberId).Where(id => !excluded.Contains(id)).ToList());
             }).ToList();
-            var picks = RosterMatchingSolver.Solve(positions, load, cancellationToken);
+            var weight = wholeService ? songCount : 1;
+            var picks = RosterMatchingSolver.Solve(positions, load, cancellationToken, weight);
             for (var i = 0; i < batch.Count; i++)
             {
-                batch[i].Picked.AddRange(picks[i]);
+                var slot = batch[i];
+                slot.Picked.AddRange(picks[i]);
+                if (!wholeService) continue;
                 foreach (var id in picks[i])
                 {
-                    if (batch[i].Need.Item == null) whole.Add((batch[i].Need.SkillId, id));
-                    load[id] = load.GetValueOrDefault(id) + 1;
+                    whole.Add(new RosterAssignment { MemberId = id, SkillId = slot.Need.SkillId, Skill = slot.Need.Skill });
+                    load[id] = load.GetValueOrDefault(id) + weight;
                 }
             }
         }

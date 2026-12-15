@@ -3,7 +3,7 @@ namespace Harmonia.Application.Services;
 /// <summary>Unit augmentations can move an earlier pick to another eligible slot via a reverse edge.</summary>
 public sealed class RosterMatchingSolver
 {
-    public sealed record Position(Guid? VocalSongId, int Tier, int Count, IReadOnlyList<Guid> RankedMembers);
+    public sealed record Position(Guid? ExclusiveScopeId, int Tier, int Count, IReadOnlyList<Guid> RankedMembers);
 
     // Lexicographic costs keep a higher priority vacancy more expensive than any amount of rotation.
     private readonly record struct Cost(int First, int Second, int Third, long Load, long Rank) : IComparable<Cost>
@@ -44,11 +44,11 @@ public sealed class RosterMatchingSolver
     }
 
     public static List<Guid>[] Solve(IReadOnlyList<Position> positions, IReadOnlyDictionary<Guid, int> initialLoad,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, int assignmentWeight = 1)
     {
         var network = new RosterMatchingSolver();
         var members = new Dictionary<Guid, int>();
-        var voices = new Dictionary<(Guid, Guid), int>();
+        var scopes = new Dictionary<(Guid, Guid), int>();
         var load = new Dictionary<Guid, int>(initialLoad);
         var choices = new List<(int Slot, Guid Member, Edge Edge)>();
         for (var i = 0; i < positions.Count; i++)
@@ -62,11 +62,11 @@ public sealed class RosterMatchingSolver
             {
                 if (!members.TryGetValue(id, out var member)) members[id] = member = network.Node();
                 var target = member;
-                if (position.VocalSongId is { } song)
+                if (position.ExclusiveScopeId is { } song)
                 {
-                    if (!voices.TryGetValue((song, id), out target))
+                    if (!scopes.TryGetValue((song, id), out target))
                     {
-                        voices[(song, id)] = target = network.Node();
+                        scopes[(song, id)] = target = network.Node();
                         network.Connect(target, member, 1);
                     }
                     else
@@ -78,7 +78,7 @@ public sealed class RosterMatchingSolver
                 // Increasing marginal costs minimize the sum of squared workloads.
                 var prior = load.GetValueOrDefault(id);
                 network.Connect(member, Sink, 1, new Cost(0, 0, 0, prior, 0));
-                load[id] = prior + 1;
+                load[id] = prior + assignmentWeight;
                 choices.Add((i, id, network.Connect(slot, target, 1, new Cost(0, 0, 0, 0, rank++))));
             }
         }
