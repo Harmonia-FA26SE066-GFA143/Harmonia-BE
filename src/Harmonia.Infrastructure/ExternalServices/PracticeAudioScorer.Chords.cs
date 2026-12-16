@@ -1,3 +1,4 @@
+using System.Buffers;
 using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
 using Harmonia.Domain.Common;
@@ -47,12 +48,13 @@ public partial class PracticeAudioScorer
         return v;
     }).ToArray();
 
-    private static Result<PracticeAudioScoreResponse> ScoreChords(float[] samples, List<Note> notes)
+    private static Result<PracticeAudioScoreResponse> ScoreChords(
+        ReadOnlySpan<float> samples, List<Note> notes, FrameCache frames)
     {
         var played = RecordingChroma(samples);
         if (played.Count < MinVoicedFrames) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
 
-        var reference = ReferenceChroma(notes);
+        var reference = frames.Get(null, () => ReferenceChroma(notes));
         if (reference.Count == 0) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
 
         var shift = KeyShift(played, reference);
@@ -60,7 +62,9 @@ public partial class PracticeAudioScorer
         var playedChords = vectors.Select(ChordOf).ToArray();
         var referenceChords = reference.Select(x => ChordOf(x.Chroma)).ToArray();
 
-        var matches = Align(vectors.Length, reference.Count, (i, j) => 1 - Dot(vectors[i], reference[j].Chroma));
+        var changes = reference.Select((x, j) =>
+            j == 0 || !x.Chroma.AsSpan().SequenceEqual(reference[j - 1].Chroma)).ToArray();
+        var matches = Align(vectors.Length, changes, (i, j) => 1 - Dot(vectors[i], reference[j].Chroma));
         var refFrames = reference.Select(x => x.Frame).ToArray();
         var timeline = new Timeline(
             played.Select(x => x.Frame).ToArray(), refFrames,
@@ -115,7 +119,7 @@ public partial class PracticeAudioScorer
     }
 
     /// <summary>Unit chroma per frame, frames every <see cref="Hop"/> samples, silent frames left out.</summary>
-    private static List<(int Frame, double[] Chroma)> RecordingChroma(float[] x)
+    private static List<(int Frame, double[] Chroma)> RecordingChroma(ReadOnlySpan<float> x)
     {
         if (x.Length < FftSize) return [];
         var frameCount = (x.Length - FftSize) / Hop + 1;
@@ -129,8 +133,22 @@ public partial class PracticeAudioScorer
         }
 
         var gate = Gate(rms);
+        var buffer = ArrayPool<Complex>.Shared.Rent(FftSize);
+        try
+        {
+            return AnalyzeFrames(x, rms, gate, buffer);
+        }
+        finally
+        {
+            ArrayPool<Complex>.Shared.Return(buffer, clearArray: true);
+        }
+    }
+
+    private static List<(int Frame, double[] Chroma)> AnalyzeFrames(
+        ReadOnlySpan<float> x, double[] rms, double gate, Complex[] buffer)
+    {
         var frames = new List<(int Frame, double[] Chroma)>();
-        var buffer = new Complex[FftSize];
+        var frameCount = rms.Length;
         for (var f = 0; f < frameCount; f++)
         {
             if (rms[f] < gate) continue;

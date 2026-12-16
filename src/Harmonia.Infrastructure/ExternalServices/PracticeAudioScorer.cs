@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -98,8 +100,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         if (audio is null || notes is null)
             return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.ExternalStorageFailed);
 
-        // Only the original timeline is shared. Passage, voice mapping and scores are per request.
-        var result = Score(audio, fileName, notes, asInstrument, expectedParts, reference, logger);
+        var result = ScoreCore(audio, fileName, notes, asInstrument, expectedParts, reference, logger, notesCache);
         if (!hit && result.IsSuccess && reference?.NotesKey is { } cacheKey)
             notesCache.Set(cacheKey, notes, new MemoryCacheEntryOptions
             {
@@ -110,6 +111,27 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
 
     /// <summary>One reference note of notes.json, times in seconds.</summary>
     private readonly record struct Note(int Track, int Pitch, double Start, double End);
+
+    // Cache reference frames only. Mapping a track to a singer always uses the current request.
+    // A null track represents the instrumental mix across all tracks.
+    private readonly record struct FrameCache(IMemoryCache? Cache, PracticeScoreReferenceOptions? Reference)
+    {
+        public List<T> Get<T>(int? track, Func<List<T>> build)
+        {
+            if (Cache is null || Reference?.NotesKey is not { } source) return build();
+            var key = (source, Reference.FromMeasure, Reference.ToMeasure, track);
+            if (Cache.TryGetValue(key, out List<T>? frames) && frames is not null) return frames;
+            frames = build();
+            // Each frame holds an index and a double or a reference to a 12-double chroma array.
+            var size = 256L + frames.Capacity * 16L + (track is null ? frames.Count * 120L : 0);
+            if (frames.Count > 0)
+                Cache.Set(key, frames, new MemoryCacheEntryOptions
+                {
+                    Size = size, AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+                });
+            return frames;
+        }
+    }
 
     /// <summary>
     /// Where the matched frames sit in time (frame indexes, 100 ms each) and which reference frames start something
@@ -125,6 +147,11 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         Stream audio, string fileName, byte[] notesJson, bool asInstrument = false,
         IReadOnlyCollection<string>? expectedParts = null, PracticeScoreReferenceOptions? reference = null,
         ILogger? timingLogger = null)
+        => ScoreCore(audio, fileName, notesJson, asInstrument, expectedParts, reference, timingLogger, null);
+
+    private static Result<PracticeAudioScoreResponse> ScoreCore(
+        Stream audio, string fileName, byte[] notesJson, bool asInstrument, IReadOnlyCollection<string>? expectedParts,
+        PracticeScoreReferenceOptions? reference, ILogger? timingLogger, IMemoryCache? cache)
     {
         var timer = Stopwatch.StartNew();
         var samples = Decode(audio, fileName);
@@ -163,8 +190,10 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         }
 
         var preparedMs = timer.ElapsedMilliseconds;
-        var result = asInstrument ? ScoreChords(samples, notes)
-            : ScoreVoice(samples, tracks, notes, expectedParts ?? [], reference, measures, startOffset);
+        var mono = CollectionsMarshal.AsSpan(samples);
+        var frames = new FrameCache(cache, reference);
+        var result = asInstrument ? ScoreChords(mono, notes, frames)
+            : ScoreVoice(mono, tracks, notes, expectedParts ?? [], reference, measures, startOffset, frames);
         timingLogger?.LogInformation(
             "Practice scoring: decode {DecodeMs} ms, reference {ReferenceMs} ms, analysis {AnalysisMs} ms, instrument: {Instrument}",
             decodeMs, preparedMs - decodeMs, timer.ElapsedMilliseconds - preparedMs, asInstrument);
@@ -176,15 +205,16 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     /// one of <paramref name="expectedParts"/>). With no such track, the best track overall.
     /// </summary>
     private static Result<PracticeAudioScoreResponse> ScoreVoice(
-        float[] samples, List<(int Id, string Name, string? PartId)> tracks, List<Note> notes,
+        ReadOnlySpan<float> samples, List<(int Id, string Name, string? PartId)> tracks, List<Note> notes,
         IReadOnlyCollection<string> expectedParts, PracticeScoreReferenceOptions? reference,
-        Dictionary<string, ScoreTimelineMetadata> measures, double startOffset)
+        Dictionary<string, ScoreTimelineMetadata> measures, double startOffset, FrameCache frames)
     {
         var sung = Voiced(TrackPitch(samples)).Take(MaxSungFrames).ToList();
         if (sung.Count < MinVoicedFrames) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
 
         var compared = tracks
-            .Select(t => (t.Name, t.PartId, Frames: ReferencePitches(notes.Where(n => n.Track == t.Id).ToList())))
+            .Select(t => (t.Name, t.PartId, Frames: frames.Get(t.Id,
+                () => ReferencePitches(notes.Where(n => n.Track == t.Id).ToList()))))
             .Where(t => t.Frames.Count > 0)
             .Select(t =>
             {
@@ -296,7 +326,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     }
 
     /// <summary>Mono samples at <see cref="SampleRate"/>, at most <see cref="MaxSeconds"/>; null when undecodable.</summary>
-    private static float[]? Decode(Stream audio, string fileName)
+    private static List<float>? Decode(Stream audio, string fileName)
     {
         var isWav = Path.GetExtension(fileName).Equals(".wav", StringComparison.OrdinalIgnoreCase);
         // shortcut: MP3/M4A decode through Windows Media Foundation (App Service is Windows); move to FFmpeg if hosting leaves Windows.
@@ -308,7 +338,9 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
             var channels = reader.WaveFormat.Channels;
             var provider = new WdlResamplingSampleProvider(reader.ToSampleProvider(), SampleRate);
 
-            var mono = new List<float>();
+            // WAV duration is known. Reserve one extra block for resampling at the end.
+            var capacity = isWav ? (int)(Math.Min(MaxSeconds, reader.TotalTime.TotalSeconds + 1) * SampleRate) : 0;
+            var mono = new List<float>(capacity);
             var buffer = new float[SampleRate * channels];
             int read;
             while (mono.Count < MaxSeconds * SampleRate && (read = provider.Read(buffer)) > 0)
@@ -321,7 +353,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
                 }
             }
 
-            return mono.ToArray();
+            return mono;
         }
         catch (Exception ex) when (
             ex is FormatException or COMException or InvalidDataException or EndOfStreamException
@@ -332,7 +364,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     }
 
     /// <summary>YIN pitch per frame in MIDI semitones (69 = A4), NaN where nobody sings.</summary>
-    private static double[] TrackPitch(float[] x)
+    private static double[] TrackPitch(ReadOnlySpan<float> x)
     {
         // Each frame reads Window + MaxLag + 1 samples.
         if (x.Length < Window + MaxLag + 1) return [];
@@ -361,12 +393,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
             var lag = -1;
             for (var tau = 1; tau <= MaxLag + 1; tau++)
             {
-                double sum = 0;
-                for (var j = 0; j < Window; j++)
-                {
-                    var diff = x[start + j] - x[start + j + tau];
-                    sum += diff * diff;
-                }
+                var sum = SquaredDifference(x.Slice(start, Window), x.Slice(start + tau, Window));
 
                 running += sum;
                 cmnd[tau] = running == 0 ? 1 : sum * tau / running;
@@ -390,6 +417,33 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         }
 
         return pitches;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static double SquaredDifference(ReadOnlySpan<float> left, ReadOnlySpan<float> right)
+    {
+        var i = 0;
+        double sum = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            // Keep float products and accumulate in double precision as in the scalar loop.
+            var low = Vector<double>.Zero;
+            var high = Vector<double>.Zero;
+            for (; i <= left.Length - Vector<float>.Count; i += Vector<float>.Count)
+            {
+                var delta = new Vector<float>(left[i..]) - new Vector<float>(right[i..]);
+                Vector.Widen(delta * delta, out var a, out var b);
+                low += a;
+                high += b;
+            }
+            sum = Vector.Sum(low + high);
+        }
+        for (; i < left.Length; i++)
+        {
+            var delta = left[i] - right[i];
+            sum += delta * delta;
+        }
+        return sum;
     }
 
     /// <summary>Loudness below which a frame is silence: relative to the loud part of the recording, so a quiet phone mic
@@ -453,13 +507,14 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     /// reference, so it may start and end anywhere in it. Walks back from the cheapest end; a recording frame matched
     /// to several reference frames keeps its closest distance and its earliest reference frame.
     /// </summary>
-    private static (int I, int J, double Distance)[] Align(int n, int m, Func<int, int, double> cost)
+    private static (int I, int J, double Distance)[] Align(int n, bool[] changes, Func<int, int, double> cost)
     {
+        var m = changes.Length;
         // Backtracking only reads cells written in this call. The first row is never read.
         var direction = ArrayPool<byte>.Shared.Rent(checked(n * m));
         try
         {
-            return AlignCore(n, m, cost, direction);
+            return AlignCore(n, changes, cost, direction);
         }
         finally
         {
@@ -467,22 +522,27 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         }
     }
 
-    private static (int I, int J, double Distance)[] AlignCore(int n, int m, Func<int, int, double> cost, byte[] direction)
+    private static (int I, int J, double Distance)[] AlignCore(int n, bool[] changes, Func<int, int, double> cost, byte[] direction)
     {
+        var m = changes.Length;
         var previous = new double[m];
         var current = new double[m];
         for (var j = 0; j < m; j++) previous[j] = cost(0, j);
 
         for (var i = 1; i < n; i++)
         {
-            current[0] = previous[0] + cost(i, 0);
+            // Held pitches and identical chroma vectors have the same cost within a row.
+            // Keep every DTW cell and the original tie order for coverage and timing.
+            var rowCost = cost(i, 0);
+            current[0] = previous[0] + rowCost;
             direction[i * m] = 1;
             for (var j = 1; j < m; j++)
             {
                 var (best, step) = (previous[j - 1], (byte)0);
                 if (previous[j] < best) (best, step) = (previous[j], (byte)1);
                 if (current[j - 1] < best) (best, step) = (current[j - 1], (byte)2);
-                current[j] = best + cost(i, j);
+                if (changes[j]) rowCost = cost(i, j);
+                current[j] = best + rowCost;
                 direction[i * m + j] = step;
             }
 
@@ -515,8 +575,21 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     private static bool[] OnsetsWhere(int[] refFrames, Func<int, bool> sameAsPrevious) =>
         refFrames.Select((frame, j) => j == 0 || frame != refFrames[j - 1] + 1 || !sameAsPrevious(j)).ToArray();
 
+    private static int CoveredFrames((int I, int J, double Distance)[] matches)
+    {
+        // The DTW path is monotone, so all visits to a column are consecutive.
+        var count = 0;
+        var previous = -1;
+        foreach (var match in matches)
+        {
+            if (match.J != previous) count++;
+            previous = match.J;
+        }
+        return count;
+    }
+
     private static double Coverage(Timeline timeline, (int I, int J, double Distance)[] matches)
-        => (double)matches.Select(x => x.J).Distinct().Count() / timeline.RefFrames.Length;
+        => (double)CoveredFrames(matches) / timeline.RefFrames.Length;
 
     private static double PitchFit((int I, int J, double Distance)[] matches) =>
         matches.Average(x => x.Distance <= 0.5 ? 1 : x.Distance <= 1 ? 0.5 : 0);
@@ -528,10 +601,11 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
 
         var recorded = sung.Where((_, i) => i % VoiceShiftSampleStep == 0).Select(x => x.Pitch).ToArray();
         var written = reference.Where((_, i) => i % VoiceShiftSampleStep == 0).Select(x => x.Pitch).ToArray();
+        var changes = written.Select((p, j) => j == 0 || p != written[j - 1]).ToArray();
         double Fit(int semitones)
         {
-            var matches = Align(recorded.Length, written.Length, (i, j) => PitchDistance(recorded[i] - semitones, written[j]));
-            return PitchFit(matches) * matches.Select(x => x.J).Distinct().Count() / written.Length;
+            var matches = Align(recorded.Length, changes, (i, j) => PitchDistance(recorded[i] - semitones, written[j]));
+            return PitchFit(matches) * CoveredFrames(matches) / written.Length;
         }
 
         var baseline = Fit(0);
@@ -561,7 +635,8 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         List<(int Frame, double Pitch)> sung, List<(int Frame, double Pitch)> reference, string trackName,
         MeasureMap? map, bool allowShift = true)
     {
-        var matches = Align(sung.Count, reference.Count, (i, j) => PitchDistance(sung[i].Pitch, reference[j].Pitch));
+        var changes = reference.Select((p, j) => j == 0 || p.Pitch != reference[j - 1].Pitch).ToArray();
+        var matches = Align(sung.Count, changes, (i, j) => PitchDistance(sung[i].Pitch, reference[j].Pitch));
         var refFrames = reference.Select(x => x.Frame).ToArray();
         var timeline = new Timeline(
             sung.Select(x => x.Frame).ToArray(), refFrames,
@@ -570,7 +645,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         var shift = allowShift ? FindVoiceShift(sung, reference) : 0;
         if (shift != 0)
         {
-            var shifted = Align(sung.Count, reference.Count, (i, j) => PitchDistance(sung[i].Pitch - shift, reference[j].Pitch));
+            var shifted = Align(sung.Count, changes, (i, j) => PitchDistance(sung[i].Pitch - shift, reference[j].Pitch));
             if (Coverage(timeline, shifted) >= VoiceShiftMinimumCoverage
                 && PitchFit(shifted) - PitchFit(matches) >= VoiceShiftMinimumPitchGain
                 && shifted.Count(x => x.Distance <= VoiceShiftSemitoneTolerance) >= shifted.Length * VoiceShiftMinimumAgreement)

@@ -199,18 +199,68 @@ public class PracticeAudioScorerTests
         Assert.Null(result.Value.MatchedTrackName);
     }
 
-    [Fact]
-    public void Score_MusicXmlPassage_ScoresOnlyTheSelectedMeasuresAndUsesMappedPart()
+    private static byte[] PassageNotes()
     {
-        var skillId = Guid.NewGuid();
         var extended = new[] { 65, 68, 71, 74 }.Concat(Melody).Concat(new[] { 65, 68, 71, 74 }).ToArray();
-        var notes = JsonSerializer.SerializeToUtf8Bytes(new
+        return JsonSerializer.SerializeToUtf8Bytes(new
         {
             schemaVersion = 2,
             tracks = new[] { new { id = 0, name = "P1", partId = "P1" } },
             measures = Enumerable.Range(0, 4).Select(i => new { partId = "P1", measureIndex = i, start = 2.0 * i, end = 2.0 * (i + 1) }),
             notes = extended.Select((pitch, i) => new { track = 0, pitch, start = i * NoteSeconds, duration = NoteSeconds }),
         });
+    }
+
+    [Fact]
+    public async Task ScoreAsync_CachedFramesRespectPassageAndCurrentMapping_Async()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var notes = PassageNotes();
+        using var client = new HttpClient(new ScoringHandler((_, _) => Task.FromResult(notes)));
+        using var cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = 1024 * 1024 });
+        var scorer = new PracticeAudioScorer(client, NullLogger<PracticeAudioScorer>.Instance, cache);
+        var materialId = Guid.NewGuid();
+        foreach (var passage in new[] { true, false, true })
+        {
+            var skill = Guid.NewGuid();
+            var reference = new PracticeScoreReferenceOptions(passage ? 2 : null, passage ? 3 : null,
+                new Dictionary<string, Guid> { ["P1"] = skill }, new HashSet<Guid> { skill })
+                { NotesKey = (materialId, 1, "notes", null) };
+            var result = await scorer.ScoreAsync(Sing(Melody), "take.wav", "https://test.invalid/notes",
+                false, [], ct, reference);
+            Assert.True(result.IsSuccess, result.Code);
+            Assert.Equal(skill, result.Value!.Analysis!.SkillId);
+            Assert.InRange(result.Value.CoveragePercent, passage ? 90 : 0, passage ? 100 : 55);
+        }
+    }
+
+    [Fact]
+    public async Task ScoreAsync_CachedChordReferenceMatchesUncachedScore_Async()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var notes = ChordNotes(Progression);
+        using var client = new HttpClient(new ScoringHandler((_, _) => Task.FromResult(notes)));
+        using var cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = 1024 * 1024 });
+        var scorer = new PracticeAudioScorer(client, NullLogger<PracticeAudioScorer>.Instance, cache);
+        var reference = new PracticeScoreReferenceOptions(null, null, new Dictionary<string, Guid>(), new HashSet<Guid>())
+            { NotesKey = (Guid.NewGuid(), 1, "notes", null) };
+        const string url = "https://test.invalid/notes";
+        var first = await scorer.ScoreAsync(Strum(Progression), "take.wav", url, true, [], ct, reference);
+        Assert.True(first.IsSuccess, first.Code);
+        var shifted = Progression.Select(chord => chord.Select(p => p + 2).ToArray()).ToArray();
+        var expected = PracticeAudioScorer.Score(Strum(shifted), "take.wav", notes, asInstrument: true);
+        var result = await scorer.ScoreAsync(Strum(shifted), "take.wav", url, true, [], ct, reference);
+        Assert.True(result.IsSuccess, result.Code);
+        Assert.Equal(expected.Value!.Score, result.Value!.Score);
+        Assert.Equal(expected.Value.ChordScore, result.Value.ChordScore);
+        Assert.Equal(expected.Value.Issues.ToArray(), result.Value.Issues.ToArray());
+    }
+
+    [Fact]
+    public void Score_MusicXmlPassage_ScoresOnlyTheSelectedMeasuresAndUsesMappedPart()
+    {
+        var notes = PassageNotes();
+        var skillId = Guid.NewGuid();
         var reference = new PracticeScoreReferenceOptions(2, 3, new Dictionary<string, Guid> { ["P1"] = skillId },
             new HashSet<Guid> { skillId });
 
