@@ -1,17 +1,17 @@
-﻿/* Harmonia — bước 1/2, chuẩn bị database và bảng trên SQL Server hoặc Azure SQL.
-   Script dùng database của kết nối hiện tại. Kiểm tra bằng SELECT DB_NAME().
-   Nếu dùng tên khác, chỉnh @DemoDatabase trong file này. File seed chỉ yêu cầu tên chứa Demo.
+﻿-- Harmonia — bước 1/2, chuẩn bị database và bảng trên SQL Server hoặc Azure SQL.
+-- Script dùng database của kết nối hiện tại. Kiểm tra bằng SELECT DB_NAME().
+-- Tên database phải chứa HarmoniaDb_Demo, không phân biệt hoa thường.
+-- Chỉ chỉnh @DemoDatabase khi muốn tạo database mới từ master.
 
-   - Chưa có database: kết nối master, chỉ chạy khối đầu đến GO đầu tiên để tạo
-     database. Chờ database sẵn sàng rồi mở kết nối mới trực tiếp tới database đó.
-   - Đã có database: kết nối trực tiếp tới database demo và chạy toàn bộ file bằng
-     công cụ hỗ trợ GO. Các migration đã có sẽ được bỏ qua.
-   - Khởi động API một lần trên cùng database để DataSeeder tạo danh mục và Admin.
-     Sau đó chạy demo-data.sql trên kết nối tới database demo.
-*/
+-- - Chưa có database: kết nối master, chỉ chạy khối đầu đến GO đầu tiên để tạo
+--   database. Chờ database sẵn sàng rồi mở kết nối mới trực tiếp tới database đó.
+-- - Đã có database: kết nối trực tiếp tới database demo và chạy toàn bộ file bằng
+--   công cụ hỗ trợ GO. Các migration đã có sẽ được bỏ qua.
+-- - Khởi động API một lần trên cùng database để DataSeeder tạo danh mục và Admin.
+--   Sau đó chạy demo-data.sql trên kết nối tới database demo.
 DECLARE @DemoDatabase sysname = N'HarmoniaDb_Demo';
 
-IF DB_NAME() = N'master' AND @DemoDatabase LIKE N'%Demo%'
+IF DB_NAME() = N'master' AND CHARINDEX(N'harmoniadb_demo', LOWER(@DemoDatabase)) > 0
 BEGIN
     IF DB_ID(@DemoDatabase) IS NULL
     BEGIN
@@ -21,14 +21,14 @@ BEGIN
     PRINT N'Open a new connection to ' + @DemoDatabase + N' and run demo-schema.sql there.';
     SET NOEXEC ON;
 END
-ELSE IF DB_NAME() <> @DemoDatabase OR DB_NAME() NOT LIKE N'%Demo%'
+ELSE IF CHARINDEX(N'harmoniadb_demo', LOWER(DB_NAME())) = 0
 BEGIN
-    RAISERROR('Connect directly to the configured demo database before creating tables.', 16, 1);
+    RAISERROR('Connect to a database whose name contains HarmoniaDb_Demo before creating tables.', 16, 1);
     SET NOEXEC ON;
 END;
 GO
 
-/* ---------- SCHEMA (dotnet ef migrations script --idempotent), migration mới nhất: 20261213155208_AddChoirMembershipHistory ---------- */
+-- ---------- SCHEMA (dotnet ef migrations script --idempotent), migration mới nhất: 20261213155208_AddChoirMembershipHistory ----------
 IF OBJECT_ID(N'[__EFMigrationsHistory]') IS NULL
 BEGIN
     CREATE TABLE [__EFMigrationsHistory] (

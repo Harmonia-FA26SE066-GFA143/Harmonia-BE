@@ -49,7 +49,7 @@ public partial class PracticeAudioScorer
 
     private static Result<PracticeAudioScoreResponse> ScoreChords(float[] samples, List<Note> notes)
     {
-        var played = RecordingChroma(samples).Take(MaxSungFrames).ToList();
+        var played = RecordingChroma(samples);
         if (played.Count < MinVoicedFrames) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
 
         var reference = ReferenceChroma(notes);
@@ -117,8 +117,8 @@ public partial class PracticeAudioScorer
     /// <summary>Unit chroma per frame, frames every <see cref="Hop"/> samples, silent frames left out.</summary>
     private static List<(int Frame, double[] Chroma)> RecordingChroma(float[] x)
     {
+        if (x.Length < FftSize) return [];
         var frameCount = (x.Length - FftSize) / Hop + 1;
-        if (frameCount <= 0) return [];
 
         var rms = new double[frameCount];
         for (var f = 0; f < frameCount; f++)
@@ -146,6 +146,7 @@ public partial class PracticeAudioScorer
             }
 
             if (Normalize(chroma)) frames.Add((f, chroma));
+            if (frames.Count == MaxSungFrames) break;
         }
 
         return frames;
@@ -160,7 +161,8 @@ public partial class PracticeAudioScorer
         {
             var time = (f + 0.5) * FrameSeconds;
             var chroma = new double[12];
-            foreach (var note in notes.Where(n => n.Start <= time && time < n.End)) chroma[note.Pitch % 12] += 1;
+            foreach (var note in notes)
+                if (note.Start <= time && time < note.End) chroma[note.Pitch % 12] += 1;
             if (Normalize(chroma)) frames.Add((f, chroma));
         }
 
@@ -196,9 +198,16 @@ public partial class PracticeAudioScorer
     /// <summary>Index of the best-fitting triad in <see cref="Triads"/>, or -1 when none fits well enough.</summary>
     private static int ChordOf(double[] chroma)
     {
-        var fits = Triads.Select(t => Dot(t, chroma)).ToArray();
-        var best = Array.IndexOf(fits, fits.Max());
-        return fits[best] >= MinChordFit ? best : -1;
+        var best = -1;
+        var bestFit = double.NegativeInfinity;
+        for (var i = 0; i < Triads.Length; i++)
+        {
+            var fit = Dot(Triads[i], chroma);
+            if (fit <= bestFit) continue;
+            bestFit = fit;
+            best = i;
+        }
+        return bestFit >= MinChordFit ? best : -1;
     }
 
     /// <summary>

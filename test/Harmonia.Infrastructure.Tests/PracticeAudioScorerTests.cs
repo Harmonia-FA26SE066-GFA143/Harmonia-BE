@@ -2,6 +2,8 @@ using System.Text.Json;
 using Harmonia.Application.DTOs;
 using Harmonia.Domain.Common;
 using Harmonia.Infrastructure.ExternalServices;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging.Abstractions;
 using NAudio.Wave;
 
 namespace Harmonia.Infrastructure.Tests;
@@ -9,6 +11,72 @@ namespace Harmonia.Infrastructure.Tests;
 /// <summary>Sings sine-wave melodies into a WAV (the decoder that runs without Media Foundation) and scores them.</summary>
 public class PracticeAudioScorerTests
 {
+    private sealed class ScoringHandler(Func<HttpRequestMessage, CancellationToken, Task<byte[]>> read)
+        : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => new() { Content = new ByteArrayContent(await read(request, cancellationToken)) };
+    }
+
+    [Fact]
+    public async Task ScoreAsync_DownloadsTogetherAndReusesOnlyTheSameReferenceVersion_Async()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var audio = Sing(Melody).ToArray();
+        var notes = Notes(("Soprano", Melody));
+        var audioStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var notesStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var audioCalls = 0;
+        var notesCalls = 0;
+        using var client = new HttpClient(new ScoringHandler(async (request, token) =>
+        {
+            if (request.RequestUri!.AbsolutePath == "/audio")
+            {
+                audioCalls++;
+                audioStarted.TrySetResult();
+                await notesStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+                return audio;
+            }
+            notesCalls++;
+            notesStarted.TrySetResult();
+            await audioStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            return notes;
+        }));
+        using var cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = 1024 * 1024 });
+        var scorer = new PracticeAudioScorer(client, NullLogger<PracticeAudioScorer>.Instance, cache);
+        var materialId = Guid.NewGuid();
+        PracticeScoreReferenceOptions Reference(int revision) => new(null, null,
+            new Dictionary<string, Guid>(), new HashSet<Guid>()) { NotesKey = (materialId, revision, "notes", null) };
+
+        foreach (var revision in new[] { 1, 1, 2 })
+        {
+            var result = await scorer.ScoreAsync("https://test.invalid/audio", "take.wav",
+                $"https://test.invalid/notes?signature={audioCalls}", false, [], ct, Reference(revision));
+            Assert.True(result.IsSuccess, result.Code);
+        }
+        Assert.Equal(3, audioCalls);
+        Assert.Equal(2, notesCalls);
+    }
+
+    [Fact]
+    public async Task ScoreAsync_InvalidTimelineIsNotCached_Async()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var calls = 0;
+        using var client = new HttpClient(new ScoringHandler((_, _) =>
+            Task.FromResult(++calls == 1 ? "{}"u8.ToArray() : Notes(("Soprano", Melody)))));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var scorer = new PracticeAudioScorer(client, NullLogger<PracticeAudioScorer>.Instance, cache);
+        var reference = new PracticeScoreReferenceOptions(null, null, new Dictionary<string, Guid>(), new HashSet<Guid>())
+            { NotesKey = (Guid.NewGuid(), 1, "notes", null) };
+        const string url = "https://test.invalid/notes";
+        var failed = await scorer.ScoreAsync(Sing(Melody), "take.wav", url, false, [], ct, reference);
+        Assert.Equal(ErrorCodes.PracticeReferenceMissing, failed.Code);
+        var retry = await scorer.ScoreAsync(Sing(Melody), "take.wav", url, false, [], ct, reference);
+        Assert.True(retry.IsSuccess, retry.Code);
+        Assert.Equal(2, calls);
+    }
+
     // C major arpeggio, half a second per note: moved two semitones it shares no pitch class with itself.
     private static readonly int[] Melody = [60, 64, 67, 72, 67, 64, 60, 64];
     private const double NoteSeconds = 0.5;

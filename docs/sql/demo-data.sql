@@ -1,42 +1,42 @@
-﻿/* =====================================================================
-   Harmonia — bước 2/2: nạp hoặc reset dữ liệu demo trên SQL Server.
-   ---------------------------------------------------------------------
-   1. Mở kết nối trực tiếp tới database demo đã chạy demo-schema.sql.
-      Kiểm tra bằng SELECT DB_NAME(). Tên chỉ cần chứa Demo, không phân biệt hoa thường.
-   2. Trỏ API tới database đó và khởi động một lần để DataSeeder tạo role, Admin,
-      loại lễ, nghi thức, vị trí trong lễ, mùa phụng vụ và cấu hình hệ thống.
-   3. Chạy toàn bộ demo-data.sql trong SSMS hoặc sqlcmd. Khi cần reset cùng phiên bản
-      schema, chỉ chạy lại file này. Kiểm tra đúng database trước khi chạy.
-      @DefenseDate mặc định là hôm nay theo giờ Việt Nam.
-      @Sun0 là Chúa nhật đầu tiên sau ngày bảo vệ. @Xmas là ngày 25/12 sắp tới.
-   4. Cha xứ đồng bộ lịch phụng vụ trên web trước giờ demo.
+﻿-- =====================================================================
+-- Harmonia — bước 2/2: nạp hoặc reset dữ liệu demo trên SQL Server.
+-- ---------------------------------------------------------------------
+-- 1. Mở kết nối trực tiếp tới database demo đã chạy demo-schema.sql.
+--    Kiểm tra bằng SELECT DB_NAME(). Tên chỉ cần chứa Demo, không phân biệt hoa thường.
+-- 2. Trỏ API tới database đó và khởi động một lần để DataSeeder tạo role, Admin,
+--    loại lễ, nghi thức, vị trí trong lễ, mùa phụng vụ và cấu hình hệ thống.
+-- 3. Chạy toàn bộ demo-data.sql trong SSMS hoặc sqlcmd. Khi cần reset cùng phiên bản
+--    schema, chỉ chạy lại file này. Kiểm tra đúng database trước khi chạy.
+--    @DefenseDate mặc định là hôm nay theo giờ Việt Nam.
+--    @Sun0 là Chúa nhật đầu tiên sau ngày bảo vệ. @Xmas là ngày 25/12 sắp tới.
+-- 4. Cha xứ đồng bộ lịch phụng vụ trên web trước giờ demo.
 
-   Kho nhạc gồm 88 bài và 30 tư liệu chép từ HarmoniaDb_Demo_1 ngày 07/12/2026.
-   Dùng cùng tài khoản Cloudinary. Script chỉ nạp kho nhạc khi bảng Songs trống.
-   * Demo 2: Hà chấm thử và nộp bài "Luyện hát Máng Rơm Lòng Con". Ca trưởng A nghe, chấm và duyệt.
-     Ca viên Cecilia đã duyệt kỹ năng đàn organ có thêm bài đệm "Đấng Lạ Lùng – Đấng Mưu Luận".
-     Giữ bài "Mừng Ngôi Hai Hạ Sinh" quá hạn. Cần hai bản MusicXML có dữ liệu nốt trong kho nhạc.
-     Bản thu và lượt gọi Gemini phát sinh khi thao tác thật. Reset cũng xóa lịch sử sử dụng AI.
-   * CHẠY LẠI ĐỂ RESET: mỗi lần chạy xoá sạch dữ liệu nghiệp vụ (người dùng trừ Admin, ca đoàn, sự kiện,
-     thông báo...) rồi nạp lại từ đầu. Giữ: kho nhạc, role, tài khoản Admin, danh mục DataSeeder tạo (loại lễ, nghi thức, vị trí
-     trong lễ, mùa, chủ đề bài hát, cấu hình hệ thống, lịch phụng vụ đã đồng bộ). Chỉ chạy trên DB có tên chứa "Demo".
-     Riêng Rehearsal.AttendanceStartCheckEnabled bị đặt false để điểm danh được buổi tập vừa tạo.
-     File đã upload lúc demo (ghi âm, bài nộp, minh chứng) vẫn nằm trên Cloudinary, chỉ mất dòng trong DB.
-   * Mật khẩu mọi tài khoản demo: Harmonia@2026  (không bắt đổi). Admin dùng tài khoản Seed__AdminEmail có sẵn.
-   * Cột datetime2 lưu UTC; LiturgicalEvents.EventDate/Time là giờ Việt Nam.
+-- Kho nhạc gồm 88 bài và 30 tư liệu chép từ HarmoniaDb_Demo_1 ngày 07/12/2026.
+-- Dùng cùng tài khoản Cloudinary. Script chỉ nạp kho nhạc khi bảng Songs trống.
+-- * Demo 2: Hà chấm thử và nộp bài "Luyện hát Máng Rơm Lòng Con". Ca trưởng A nghe, chấm và duyệt.
+--   Ca viên Cecilia đã duyệt kỹ năng đàn organ có thêm bài đệm "Đấng Lạ Lùng – Đấng Mưu Luận".
+--   Giữ bài "Mừng Ngôi Hai Hạ Sinh" quá hạn. Cần hai bản MusicXML có dữ liệu nốt trong kho nhạc.
+--   Bản thu và lượt gọi Gemini phát sinh khi thao tác thật. Reset cũng xóa lịch sử sử dụng AI.
+-- * CHẠY LẠI ĐỂ RESET: mỗi lần chạy xoá sạch dữ liệu nghiệp vụ (người dùng trừ Admin, ca đoàn, sự kiện,
+--   thông báo...) rồi nạp lại từ đầu. Giữ: kho nhạc, role, tài khoản Admin, danh mục DataSeeder tạo (loại lễ, nghi thức, vị trí
+--   trong lễ, mùa, chủ đề bài hát, cấu hình hệ thống, lịch phụng vụ đã đồng bộ). Chỉ chạy trên DB có tên chứa "Demo".
+--   Riêng Rehearsal.AttendanceStartCheckEnabled bị đặt false để điểm danh được buổi tập vừa tạo.
+--   File đã upload lúc demo (ghi âm, bài nộp, minh chứng) vẫn nằm trên Cloudinary, chỉ mất dòng trong DB.
+-- * Mật khẩu mọi tài khoản demo: Harmonia@2026  (không bắt đổi). Admin dùng tài khoản Seed__AdminEmail có sẵn.
+-- * Cột datetime2 lưu UTC; LiturgicalEvents.EventDate/Time là giờ Việt Nam.
 
-   Tài khoản:
-     Cha xứ           chaxu@demo.harmonia.vn
-     Ca trưởng A      catruong.a@demo.harmonia.vn    Phạm Đức An   (Cecilia + Phaolô)
-     Ca trưởng B      catruong.b@demo.harmonia.vn    Trần Văn Bình (Giuse)
-     Minh             minh.tq@demo.harmonia.vn       Cecilia, đủ ngưỡng đề cử (bắt nhịp 23 lễ, chuyên cần ~96 %, 6 năm)
-     Hùng             hung.bv@demo.harmonia.vn       Cecilia, CHƯA đủ ngưỡng (10 tháng, 3 lễ, ~60 %)
-     Hà               ha.nn@demo.harmonia.vn         Cecilia, giọng nữ trầm — Demo 2 luyện tập (Lễ Ban ngày Giáng Sinh)
-     Tuấn             tuan.la@demo.harmonia.vn       Giuse, có phân công organ lễ vọng thứ Bảy @Sun0+6 18:00 — Demo 3 xin chuyển sang Cecilia
-     Lan              lan.nt@demo.harmonia.vn        chưa có ca đoàn (giọng nữ trầm)
-     Phát             phat.dv@demo.harmonia.vn       chưa có ca đoàn, xin vào Phaolô 21 ngày chưa ai nhận
-     Ca viên khác: SELECT Email, FullName FROM Users WHERE Email LIKE '%@demo.harmonia.vn'
-   ===================================================================== */
+-- Tài khoản:
+--   Cha xứ           chaxu@demo.harmonia.vn
+--   Ca trưởng A      catruong.a@demo.harmonia.vn    Phạm Đức An   (Cecilia + Phaolô)
+--   Ca trưởng B      catruong.b@demo.harmonia.vn    Trần Văn Bình (Giuse)
+--   Minh             minh.tq@demo.harmonia.vn       Cecilia, đủ ngưỡng đề cử (bắt nhịp 23 lễ, chuyên cần ~96 %, 6 năm)
+--   Hùng             hung.bv@demo.harmonia.vn       Cecilia, CHƯA đủ ngưỡng (10 tháng, 3 lễ, ~60 %)
+--   Hà               ha.nn@demo.harmonia.vn         Cecilia, giọng nữ trầm — Demo 2 luyện tập (Lễ Ban ngày Giáng Sinh)
+--   Tuấn             tuan.la@demo.harmonia.vn       Giuse, có phân công organ lễ vọng thứ Bảy @Sun0+6 18:00 — Demo 3 xin chuyển sang Cecilia
+--   Lan              lan.nt@demo.harmonia.vn        chưa có ca đoàn (giọng nữ trầm)
+--   Phát             phat.dv@demo.harmonia.vn       chưa có ca đoàn, xin vào Phaolô 21 ngày chưa ai nhận
+--   Ca viên khác: SELECT Email, FullName FROM Users WHERE Email LIKE '%@demo.harmonia.vn'
+-- =====================================================================
 
 IF LOWER(DB_NAME()) NOT LIKE N'%demo%'
     THROW 50002, 'Demo reset requires a database name containing Demo.', 1;
@@ -47,7 +47,7 @@ IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory
                WHERE MigrationId = N'20261213155208_AddChoirMembershipHistory')
     THROW 50005, 'Run demo-schema.sql to update the demo database first.', 1;
 
-/* ---------- DỮ LIỆU DEMO ---------- */
+-- ---------- DỮ LIỆU DEMO ----------
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 

@@ -9,6 +9,7 @@ using Harmonia.Infrastructure.Data.Interceptors;
 using Harmonia.Infrastructure.ExternalServices;
 using Harmonia.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -121,6 +122,8 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(180);
         });
         // Downloads a recording up to 100 MB and a notes.json from signed storage URLs.
+        services.AddKeyedSingleton<IMemoryCache>(nameof(PracticeAudioScorer), (_, _) =>
+            new MemoryCache(new MemoryCacheOptions { SizeLimit = 32 * 1024 * 1024 }));
         services.AddHttpClient<IPracticeAudioScorer, PracticeAudioScorer>(client => client.Timeout = TimeSpan.FromSeconds(60));
         services.AddHttpClient<IScoreTimelineReader, ScoreTimelineReader>(client => client.Timeout = TimeSpan.FromSeconds(15));
         services.AddHttpClient<IPracticeScoreCommenter, GeminiPracticeScoreCommenter>(client =>

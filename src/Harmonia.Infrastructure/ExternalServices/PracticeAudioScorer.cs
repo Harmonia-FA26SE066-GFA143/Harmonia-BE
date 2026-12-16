@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -6,6 +8,8 @@ using Harmonia.Application.Common.Models;
 using Harmonia.Application.DTOs;
 using Harmonia.Application.Interfaces.IServices;
 using Harmonia.Domain.Common;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
@@ -25,7 +29,8 @@ namespace Harmonia.Infrastructure.ExternalServices;
 ///    whether another voice part fits clearly better than the member's own (wrong part).
 /// An instrument recording is scored on chords instead (PracticeAudioScorer.Chords.cs).
 /// </summary>
-public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioScorer> logger) : IPracticeAudioScorer
+public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<PracticeAudioScorer> logger,
+    [FromKeyedServices(nameof(PracticeAudioScorer))] IMemoryCache notesCache) : IPracticeAudioScorer
 {
     public const int SampleRate = 16000;
 
@@ -64,25 +69,43 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     // Words that only number or label a part: "Alto 1", "Tenor II", "Bè nữ cao".
     private static readonly HashSet<string> PartNoise = ["be", "i", "ii", "iii", "iv"];
 
-    public async Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
+    public Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
         Stream audio, string fileName, string notesUrl, bool asInstrument, IReadOnlyCollection<string> expectedParts,
         CancellationToken cancellationToken, PracticeScoreReferenceOptions? reference = null)
-    {
-        var notes = await DownloadAsync(notesUrl, cancellationToken);
-        return notes is null
-            ? Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.ExternalStorageFailed)
-            : Score(audio, fileName, notes, asInstrument, expectedParts, reference);
-    }
+        => ScoreRecordingAsync(audio, null, fileName, notesUrl, asInstrument, expectedParts, cancellationToken, reference);
 
-    public async Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
+    public Task<Result<PracticeAudioScoreResponse>> ScoreAsync(
         string audioUrl, string fileName, string notesUrl, bool asInstrument, IReadOnlyCollection<string> expectedParts,
         CancellationToken cancellationToken, PracticeScoreReferenceOptions? reference = null)
-    {
-        var audio = await DownloadAsync(audioUrl, cancellationToken);
-        if (audio is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.ExternalStorageFailed);
+        => ScoreRecordingAsync(null, audioUrl, fileName, notesUrl, asInstrument, expectedParts, cancellationToken, reference);
 
-        using var stream = new MemoryStream(audio);
-        return await ScoreAsync(stream, fileName, notesUrl, asInstrument, expectedParts, cancellationToken, reference);
+    private async Task<Result<PracticeAudioScoreResponse>> ScoreRecordingAsync(
+        Stream? audio, string? audioUrl, string fileName, string notesUrl, bool asInstrument,
+        IReadOnlyCollection<string> expectedParts, CancellationToken cancellationToken, PracticeScoreReferenceOptions? reference)
+    {
+        var timer = Stopwatch.StartNew();
+        byte[]? notes = null;
+        var hit = reference?.NotesKey is { } key && notesCache.TryGetValue(key, out notes);
+        var notesTask = hit ? Task.FromResult(notes) : DownloadAsync(notesUrl, cancellationToken);
+        var audioTask = audioUrl is null ? Task.FromResult<byte[]?>(null) : DownloadAsync(audioUrl, cancellationToken);
+        await Task.WhenAll(notesTask, audioTask);
+        cancellationToken.ThrowIfCancellationRequested();
+        notes = await notesTask;
+        using var downloaded = await audioTask is { } bytes ? new MemoryStream(bytes) : null;
+        audio ??= downloaded;
+        logger.LogInformation("Practice scoring downloads took {ElapsedMs} ms, notes cache hit: {CacheHit}",
+            timer.ElapsedMilliseconds, hit);
+        if (audio is null || notes is null)
+            return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.ExternalStorageFailed);
+
+        // Only the original timeline is shared. Passage, voice mapping and scores are per request.
+        var result = Score(audio, fileName, notes, asInstrument, expectedParts, reference, logger);
+        if (!hit && result.IsSuccess && reference?.NotesKey is { } cacheKey)
+            notesCache.Set(cacheKey, notes, new MemoryCacheEntryOptions
+            {
+                Size = notes.Length, AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+            });
+        return result;
     }
 
     /// <summary>One reference note of notes.json, times in seconds.</summary>
@@ -100,9 +123,12 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     /// </summary>
     public static Result<PracticeAudioScoreResponse> Score(
         Stream audio, string fileName, byte[] notesJson, bool asInstrument = false,
-        IReadOnlyCollection<string>? expectedParts = null, PracticeScoreReferenceOptions? reference = null)
+        IReadOnlyCollection<string>? expectedParts = null, PracticeScoreReferenceOptions? reference = null,
+        ILogger? timingLogger = null)
     {
+        var timer = Stopwatch.StartNew();
         var samples = Decode(audio, fileName);
+        var decodeMs = timer.ElapsedMilliseconds;
         if (samples is null) return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeAudioUnreadable);
 
         List<(int Id, string Name, string? PartId)> tracks;
@@ -136,8 +162,13 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
             return Result<PracticeAudioScoreResponse>.Failure(ErrorCodes.PracticeReferenceMissing);
         }
 
-        return asInstrument ? ScoreChords(samples, notes)
+        var preparedMs = timer.ElapsedMilliseconds;
+        var result = asInstrument ? ScoreChords(samples, notes)
             : ScoreVoice(samples, tracks, notes, expectedParts ?? [], reference, measures, startOffset);
+        timingLogger?.LogInformation(
+            "Practice scoring: decode {DecodeMs} ms, reference {ReferenceMs} ms, analysis {AnalysisMs} ms, instrument: {Instrument}",
+            decodeMs, preparedMs - decodeMs, timer.ElapsedMilliseconds - preparedMs, asInstrument);
+        return result;
     }
 
     /// <summary>
@@ -304,8 +335,8 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     private static double[] TrackPitch(float[] x)
     {
         // Each frame reads Window + MaxLag + 1 samples.
+        if (x.Length < Window + MaxLag + 1) return [];
         var frameCount = (x.Length - Window - MaxLag - 1) / Hop + 1;
-        if (frameCount <= 0) return [];
 
         var rms = new double[frameCount];
         for (var f = 0; f < frameCount; f++)
@@ -318,8 +349,8 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         var gate = Gate(rms);
 
         var pitches = new double[frameCount];
-        var d = new double[MaxLag + 2];
         var cmnd = new double[MaxLag + 2];
+        var voiced = 0;
         for (var f = 0; f < frameCount; f++)
         {
             pitches[f] = double.NaN;
@@ -327,6 +358,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
 
             var start = f * Hop;
             double running = 0;
+            var lag = -1;
             for (var tau = 1; tau <= MaxLag + 1; tau++)
             {
                 double sum = 0;
@@ -336,18 +368,15 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
                     sum += diff * diff;
                 }
 
-                d[tau] = sum;
                 running += sum;
                 cmnd[tau] = running == 0 ? 1 : sum * tau / running;
-            }
-
-            var lag = -1;
-            for (var tau = MinLag; tau <= MaxLag; tau++)
-            {
-                if (cmnd[tau] >= YinThreshold) continue;
-                while (tau + 1 <= MaxLag && cmnd[tau + 1] < cmnd[tau]) tau++;
-                lag = tau;
-                break;
+                // The first minimum below threshold is final once its right neighbour is known.
+                if (tau > MinLag && cmnd[tau - 1] < YinThreshold &&
+                    (tau > MaxLag || cmnd[tau] >= cmnd[tau - 1]))
+                {
+                    lag = tau - 1;
+                    break;
+                }
             }
 
             if (lag < 0) continue;
@@ -357,6 +386,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
             var denominator = a - 2 * b + c;
             var refined = lag + (denominator == 0 ? 0 : 0.5 * (a - c) / denominator);
             pitches[f] = 69 + 12 * Math.Log2(SampleRate / refined / 440);
+            if (++voiced == MaxSungFrames) break;
         }
 
         return pitches;
@@ -394,8 +424,11 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         for (var f = 0; f < pitches.Length; f++)
         {
             var time = (f + 0.5) * FrameSeconds;
-            pitches[f] = notes.Where(n => n.Start <= time && time < n.End)
-                .Select(n => (double)n.Pitch).DefaultIfEmpty(double.NaN).Max();
+            var highest = double.NaN;
+            foreach (var note in notes)
+                if (note.Start <= time && time < note.End && (double.IsNaN(highest) || note.Pitch > highest))
+                    highest = note.Pitch;
+            pitches[f] = highest;
         }
 
         return Voiced(pitches).ToList();
@@ -422,7 +455,20 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
     /// </summary>
     private static (int I, int J, double Distance)[] Align(int n, int m, Func<int, int, double> cost)
     {
-        var direction = new byte[n * m];
+        // Backtracking only reads cells written in this call. The first row is never read.
+        var direction = ArrayPool<byte>.Shared.Rent(checked(n * m));
+        try
+        {
+            return AlignCore(n, m, cost, direction);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(direction);
+        }
+    }
+
+    private static (int I, int J, double Distance)[] AlignCore(int n, int m, Func<int, int, double> cost, byte[] direction)
+    {
         var previous = new double[m];
         var current = new double[m];
         for (var j = 0; j < m; j++) previous[j] = cost(0, j);
@@ -445,14 +491,16 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
 
         var end = Array.IndexOf(previous, previous.Min());
         var matches = new (int I, int J, double Distance)[n];
-        var bestDistance = Enumerable.Repeat(double.MaxValue, n).ToArray();
+        var bestDistance = double.MaxValue;
         for (int i = n - 1, j = end; ;)
         {
             var distance = cost(i, j);
-            if (distance < bestDistance[i]) bestDistance[i] = distance;
-            matches[i] = (i, j, bestDistance[i]);
+            if (distance < bestDistance) bestDistance = distance;
+            matches[i] = (i, j, bestDistance);
             if (i == 0) break;
-            switch (direction[i * m + j])
+            var step = direction[i * m + j];
+            if (step != 2) bestDistance = double.MaxValue;
+            switch (step)
             {
                 case 0: i--; j--; break;
                 case 1: i--; break;

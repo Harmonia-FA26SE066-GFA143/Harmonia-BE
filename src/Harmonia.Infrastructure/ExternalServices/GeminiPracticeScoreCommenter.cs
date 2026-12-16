@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -60,6 +61,7 @@ public class GeminiPracticeScoreCommenter(
         CancellationToken cancellationToken)
     {
         var model = options.Value.Model;
+        var timer = Stopwatch.StartNew();
         AiUsage? usage = null;
         try
         {
@@ -118,6 +120,10 @@ public class GeminiPracticeScoreCommenter(
         {
             logger.LogWarning("Gemini practice comment failed with {ErrorType}", ex.GetType().Name);
             return (Result<string>.Failure(ErrorCodes.ExternalAiFailed), usage);
+        }
+        finally
+        {
+            logger.LogInformation("Practice score comment took {ElapsedMs} ms", timer.ElapsedMilliseconds);
         }
     }
 
