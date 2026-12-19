@@ -92,7 +92,7 @@ public partial class PracticeAudioScorer
                     stretch.Start, stretch.End, PracticeScoreIssue.WrongChord, Math.Round(100 * wrong))));
             }
 
-            if (TempoIssue(stretch) is { } tempo) issues.Add(tempo);
+            if (TempoIssue(timeline, stretch) is { } tempo) issues.Add(tempo);
         }
 
         issues.AddRange(Stops(timeline, matches));
@@ -232,9 +232,9 @@ public partial class PracticeAudioScorer
     /// Silences of <see cref="StopSeconds"/> or more in the recording while the reference, matched on both sides,
     /// has no rest in between: the player stopped where the music goes on.
     /// </summary>
-    private static IEnumerable<(double Severity, PracticeScoreIssue Issue)> Stops(Timeline timeline, (int I, int J, double Distance)[] matches)
+    private static IEnumerable<(double Severity, PracticeScoreIssue Issue)> Stops(Timeline timeline, IReadOnlyList<(int I, int J, double Distance)> matches)
     {
-        for (var k = 0; k + 1 < matches.Length; k++)
+        for (var k = 0; k + 1 < matches.Count; k++)
         {
             var (before, after) = (matches[k], matches[k + 1]);
             var gapFrames = timeline.SungFrames[after.I] - timeline.SungFrames[before.I] - 1;

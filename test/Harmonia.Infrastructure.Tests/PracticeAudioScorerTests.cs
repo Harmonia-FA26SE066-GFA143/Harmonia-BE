@@ -354,7 +354,26 @@ public class PracticeAudioScorerTests
         var result = PracticeAudioScorer.Score(Sing(Melody, noteSeconds: 0.7), "take.wav", Notes(("Soprano", Melody)));
 
         var issue = Assert.Single(result.Value!.Issues, x => x.Kind == "Dragging");
-        Assert.InRange(issue.Amount, 25, 55);
+        Assert.InRange(issue.Amount, 25, 33);
+    }
+
+    [Theory]
+    [InlineData(1.0, "Dragging", 50)]
+    [InlineData(0.3, "Rushing", 67)]
+    public void Score_TempoIssue_UsesRelativeSpeed(double seconds, string kind, int expected)
+    {
+        var result = PracticeAudioScorer.Score(Sing(Melody, noteSeconds: seconds), "take.wav", Notes(("Soprano", Melody)));
+
+        var issue = Assert.Single(result.Value!.Issues, x => x.Kind == kind);
+        Assert.InRange(issue.Amount, expected - 5, expected + 5);
+    }
+
+    [Fact]
+    public void Score_ExtremeTimeStretch_OmitsTempoIssue()
+    {
+        var result = PracticeAudioScorer.Score(Sing(Melody, noteSeconds: 2.5), "take.wav", Notes(("Soprano", Melody)));
+
+        Assert.DoesNotContain(result.Value!.Issues, x => x.Kind is "Dragging" or "Rushing");
     }
 
     [Fact]
@@ -482,6 +501,7 @@ public class PracticeAudioScorerTests
 
         var stop = Assert.Single(result.Value!.Issues, x => x.Kind == "Stopped");
         Assert.InRange(stop.Amount, 1.5, 2.5);
+        Assert.DoesNotContain(result.Value.Issues, x => x.Kind == "Dragging");
     }
 
     [Fact]

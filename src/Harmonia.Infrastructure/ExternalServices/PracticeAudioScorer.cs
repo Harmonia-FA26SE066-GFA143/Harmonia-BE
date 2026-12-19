@@ -673,7 +673,7 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
                     offsets.Average() < 0 ? PracticeScoreIssue.Flat : PracticeScoreIssue.Sharp, Math.Round(offset, 1))));
             }
 
-            if (TempoIssue(stretch) is { } tempo) issues.Add(tempo);
+            if (TempoIssue(timeline, stretch) is { } tempo) issues.Add(tempo);
             if (positions != null && issues.Count > before)
             {
                 var range = stretch.Matches.Select(x => positions[x.J]).Where(m => m > 0).ToArray();
@@ -781,14 +781,19 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
 
     /// <summary>A stretch whose local tempo is well off the reference's.</summary>
     private static (double Severity, PracticeScoreIssue Issue)? TempoIssue(
+        Timeline timeline,
         (double[] RefTimes, double[] SungTimes, List<(int I, int J, double Distance)> Matches, double Start, double End) stretch)
     {
-        var percent = (Fit(stretch.RefTimes, stretch.SungTimes).Slope - 1) * 100;
+        var (slope, residual) = Fit(stretch.RefTimes, stretch.SungTimes);
+        // Extreme time warps, inconsistent onsets or a stop cannot establish a reliable local tempo.
+        if (slope is < 0.25 or > 4 || residual >= 0.38 || Stops(timeline, stretch.Matches).Any()) return null;
+
+        // Tempo is inversely proportional to the time taken for the same music.
+        var percent = (1 / slope - 1) * 100;
         if (Math.Abs(percent) < IssueTempoPercent) return null;
 
-        // Taking less time than the reference means playing or singing faster.
         return (Math.Abs(percent) / IssueTempoPercent, new PracticeScoreIssue(stretch.Start, stretch.End,
-            percent < 0 ? PracticeScoreIssue.Rushing : PracticeScoreIssue.Dragging, Math.Round(Math.Abs(percent))));
+            percent > 0 ? PracticeScoreIssue.Rushing : PracticeScoreIssue.Dragging, Math.Round(Math.Abs(percent))));
     }
 
     /// <summary>The <see cref="MaxIssues"/> most severe, in recording order.</summary>

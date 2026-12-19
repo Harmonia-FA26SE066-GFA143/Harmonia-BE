@@ -5,17 +5,20 @@
 --    Kiểm tra bằng SELECT DB_NAME(). Tên chỉ cần chứa Demo, không phân biệt hoa thường.
 -- 2. Trỏ API tới database đó và khởi động một lần để DataSeeder tạo role, Admin,
 --    loại lễ, nghi thức, vị trí trong lễ, mùa phụng vụ và cấu hình hệ thống.
--- 3. Chạy toàn bộ demo-data.sql trong SSMS hoặc sqlcmd. Khi cần reset cùng phiên bản
+-- 3. Chạy toàn bộ demo-data-easter.sql trong SSMS hoặc sqlcmd. Khi cần reset cùng phiên bản
 --    schema, chỉ chạy lại file này. Kiểm tra đúng database trước khi chạy.
 --    @DefenseDate mặc định là hôm nay theo giờ Việt Nam.
---    @Sun0 là Chúa nhật đầu tiên sau ngày bảo vệ. @Xmas là ngày 25/12 sắp tới.
+--    @Sun0 là Chúa nhật đầu tiên sau ngày bảo vệ. @Easter là Chúa nhật Phục Sinh kế tiếp.
 -- 4. Cha xứ đồng bộ lịch phụng vụ trên web trước giờ demo.
+-- * Demo trước Giáng sinh: ca trưởng A tạo buổi tập cho Cecilia, chọn Thánh lễ Ban ngày Giáng Sinh
+--   lúc 09:00 ngày 25/12 sắp tới và lấy 5 bài đã duyệt. Để trống buổi tập để tạo và điểm danh trực tiếp.
 
 -- Kho nhạc gồm 88 bài và 30 tư liệu chép từ HarmoniaDb_Demo_1 ngày 07/12/2026.
 -- Dùng cùng tài khoản Cloudinary. Script chỉ nạp kho nhạc khi bảng Songs trống.
--- * Demo 2: Hà chấm thử và nộp bài "Luyện hát Máng Rơm Lòng Con". Ca trưởng A nghe, chấm và duyệt.
---   Ca viên Cecilia đã duyệt kỹ năng đàn organ có thêm bài đệm "Đấng Lạ Lùng – Đấng Mưu Luận".
---   Giữ bài "Mừng Ngôi Hai Hạ Sinh" quá hạn. Cần hai bản MusicXML có dữ liệu nốt trong kho nhạc.
+-- * Demo 2: Hà nộp bài "Luyện hát Alleluia Chúa sống lại". Ca trưởng A nghe, chấm và duyệt.
+--   Ca viên Cecilia đã duyệt kỹ năng đàn organ có thêm bài đệm "Của Lễ Con Dâng".
+--   Bài "Hoan Ca Phục Sinh" đã quá hạn. Hai bài đang mở có PDF và MP3 trong kho mẫu.
+--   Muốn chấm tự động, bổ sung MusicXML có dữ liệu nốt cho đúng bài rồi chạy lại script.
 --   Bản thu và lượt gọi Gemini phát sinh khi thao tác thật. Reset cũng xóa lịch sử sử dụng AI.
 -- * CHẠY LẠI ĐỂ RESET: mỗi lần chạy xoá sạch dữ liệu nghiệp vụ (người dùng trừ Admin, ca đoàn, sự kiện,
 --   thông báo...) rồi nạp lại từ đầu. Giữ: kho nhạc, role, tài khoản Admin, danh mục DataSeeder tạo (loại lễ, nghi thức, vị trí
@@ -24,6 +27,7 @@
 --   File đã upload lúc demo (ghi âm, bài nộp, minh chứng) vẫn nằm trên Cloudinary, chỉ mất dòng trong DB.
 -- * Mật khẩu mọi tài khoản demo: Harmonia@2026  (không bắt đổi). Admin dùng tài khoản Seed__AdminEmail có sẵn.
 -- * Cột datetime2 lưu UTC; LiturgicalEvents.EventDate/Time là giờ Việt Nam.
+-- * Lịch sử 26 tuần có thêm 25 lễ vọng và 5 lễ ngày thường của Phaolô, 16 lễ chiều của Giuse.
 
 -- Tài khoản:
 --   Cha xứ           chaxu@demo.harmonia.vn
@@ -31,7 +35,7 @@
 --   Ca trưởng B      catruong.b@demo.harmonia.vn    Trần Văn Bình (Giuse)
 --   Minh             minh.tq@demo.harmonia.vn       Cecilia, đủ ngưỡng đề cử (bắt nhịp 23 lễ, chuyên cần ~96 %, 6 năm)
 --   Hùng             hung.bv@demo.harmonia.vn       Cecilia, CHƯA đủ ngưỡng (10 tháng, 3 lễ, ~60 %)
---   Hà               ha.nn@demo.harmonia.vn         Cecilia, giọng nữ trầm — Demo 2 luyện tập (Lễ Ban ngày Giáng Sinh)
+--   Hà               ha.nn@demo.harmonia.vn         Cecilia, giọng nữ trầm — Demo 2 luyện tập (Lễ Chúa nhật Phục Sinh)
 --   Tuấn             tuan.la@demo.harmonia.vn       Giuse, có phân công organ lễ vọng thứ Bảy @Sun0+6 18:00 — Demo 3 xin chuyển sang Cecilia
 --   Lan              lan.nt@demo.harmonia.vn        chưa có ca đoàn (giọng nữ trầm)
 --   Phát             phat.dv@demo.harmonia.vn       chưa có ca đoàn, xin vào Phaolô 21 ngày chưa ai nhận
@@ -54,8 +58,19 @@ SET XACT_ABORT ON;
 DECLARE @DefenseDate date = CAST(SWITCHOFFSET(SYSDATETIMEOFFSET(), '+07:00') AS date);   -- hôm nay giờ VN; muốn cố định thì ghi ngày, ví dụ '2027-03-15'
 IF @DefenseDate IS NULL THROW 50000, 'Set @DefenseDate at the top of the file first.', 1;
 DECLARE @Sun0 date = DATEADD(day, 7 - DATEDIFF(day, '19000107', @DefenseDate) % 7, @DefenseDate);
-DECLARE @Xmas date = DATEFROMPARTS(YEAR(@DefenseDate) + IIF(@DefenseDate > DATEFROMPARTS(YEAR(@DefenseDate), 12, 24), 1, 0), 12, 25);
-PRINT CONCAT('Defense ', @DefenseDate, ' | Demo 4 Sunday ', @Sun0, ' | Christmas ', @Xmas);
+-- Gregorian Easter (Meeus/Jones/Butcher). Include the prior year for the event history.
+DECLARE @EasterDates TABLE (Yr int PRIMARY KEY, EasterSunday date NOT NULL);
+INSERT INTO @EasterDates (Yr, EasterSunday)
+SELECT y, DATEFROMPARTS(y, n / 31, n % 31 + 1)
+FROM (VALUES (YEAR(@DefenseDate)-1), (YEAR(@DefenseDate)), (YEAR(@DefenseDate)+1)) AS yrs(y)
+CROSS APPLY (SELECT y % 19, y / 100, y % 100) abc(a,b,c)
+CROSS APPLY (SELECT (19*a + b - b/4 - (b - (b+8)/25 + 1)/3 + 15) % 30) epact(h)
+CROSS APPLY (SELECT (32 + 2*(b%4) + 2*(c/4) - h - c%4) % 7) weekdayOffset(l)
+CROSS APPLY (SELECT h + l - 7*((a + 11*h + 22*l)/451) + 114) calc(n);
+
+DECLARE @Easter date = (SELECT MIN(EasterSunday) FROM @EasterDates WHERE EasterSunday > @DefenseDate);
+DECLARE @Xmas date = DATEFROMPARTS(YEAR(@DefenseDate) + IIF(@DefenseDate >= DATEFROMPARTS(YEAR(@DefenseDate), 12, 25), 1, 0), 12, 25);
+PRINT CONCAT('Defense ', @DefenseDate, ' | Demo 4 Sunday ', @Sun0, ' | Christmas ', @Xmas, ' 09:00 | Easter ', @Easter);
 
 -- Rows DataSeeder creates with random ids: resolve them by name
 DECLARE @RoleAdmin uniqueidentifier = (SELECT Id FROM Roles WHERE Name = 'Admin');
@@ -73,6 +88,7 @@ DECLARE @SlotGospel uniqueidentifier = (SELECT Id FROM LiturgicalSlots WHERE Nam
 DECLARE @SlotOffertory uniqueidentifier = (SELECT Id FROM LiturgicalSlots WHERE Name = N'Dâng lễ');
 DECLARE @SlotCommunion uniqueidentifier = (SELECT Id FROM LiturgicalSlots WHERE Name = N'Hiệp lễ');
 DECLARE @SlotRecessional uniqueidentifier = (SELECT Id FROM LiturgicalSlots WHERE Name = N'Kết lễ');
+DECLARE @SeasonEaster uniqueidentifier = (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = 'Easter' AND IsActive = 1);
 DECLARE @SeasonChristmas uniqueidentifier = (SELECT TOP 1 Id FROM LiturgicalSeasons WHERE CalendarKey = 'Christmas' AND IsActive = 1);
 -- Fixed ids (SkillCategoryIds, seeded by migration HasData)
 DECLARE @CatVocal uniqueidentifier = 'c4829abd-bb1d-4c6c-b401-9a177a88e66a';
@@ -86,6 +102,7 @@ DECLARE @missing nvarchar(2000) = CONCAT_WS(', ',
     IIF(@AdminId IS NULL, 'active Admin user', NULL),
     IIF(@MtSunday IS NULL OR @MtWeekday IS NULL OR @MtSolemnity IS NULL OR @MtVigil IS NULL, 'MassTypes', NULL),
     IIF(@SlotEntrance IS NULL OR @SlotPsalm IS NULL OR @SlotGospel IS NULL OR @SlotOffertory IS NULL OR @SlotCommunion IS NULL OR @SlotRecessional IS NULL, 'LiturgicalSlots', NULL),
+    IIF(@SeasonEaster IS NULL, 'LiturgicalSeasons Easter', NULL),
     IIF(@SeasonChristmas IS NULL, 'LiturgicalSeasons Christmas', NULL),
     IIF((SELECT COUNT(*) FROM SkillCategories WHERE Id IN (@CatVocal, @CatInstrument, @CatSolo, @CatPsalm, @CatConducting)) <> 5, 'SkillCategories', NULL));
 IF @missing <> '' BEGIN SET @missing = CONCAT('Run the API once on this database first (DataSeeder). Missing: ', @missing); THROW 50001, @missing, 1; END;
@@ -567,7 +584,10 @@ INSERT INTO @Song (K, Title) VALUES
   (N'XMAS0', N'Mừng Ngôi Hai Hạ Sinh'),
   (N'XMAS1', N'Máng Rơm Lòng Con'),
   (N'XMAS3', N'Đấng Lạ Lùng – Đấng Mưu Luận'),
-  (N'XMAS4', N'Vui lên nào');
+  (N'XMAS4', N'Vui lên nào'),
+  (N'EASTER0', N'Hoan Ca Phục Sinh'),
+  (N'EASTER3', N'Bánh Hằng Sống'),
+  (N'EASTER4', N'Alleluia Chúa sống lại');
 UPDATE x SET Id = (SELECT TOP 1 s.Id FROM Songs s WHERE s.Title = x.Title ORDER BY s.IsActive DESC, s.CreatedAt) FROM @Song x;   -- a hidden song still works
 IF EXISTS (SELECT 1 FROM @Song WHERE Id IS NULL)
 BEGIN
@@ -773,9 +793,9 @@ INSERT INTO [LiturgicalEvents] ([Id], [EventDate], [Time], [MassTypeId], [Ceremo
   (N'de090000-0000-4000-8000-000000000026', DATEADD(day, 0, @Sun0), '08:00:00', @MtSunday, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 0, DATEADD(minute, 120, CAST(DATEADD(day, -9, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, NULL, NULL, NULL),
   (N'de090000-0000-4000-8000-000000000027', DATEADD(day, 6, @Sun0), '18:00:00', @MtVigil, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 1, DATEADD(minute, 120, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2))),
   (N'de090000-0000-4000-8000-000000000028', DATEADD(day, 7, @Sun0), '17:30:00', @MtSunday, NULL, N'de230000-0000-4000-8000-000000000001', N'de220000-0000-4000-8000-000000000001', NULL, NULL, 1, DATEADD(minute, 120, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, DATEADD(minute, 120, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2))),
-  (N'de090000-0000-4000-8000-00000000002a', DATEADD(day, 0, @Xmas), '05:30:00', @MtSolemnity, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Thánh lễ Rạng đông Giáng Sinh', NULL, 0, DATEADD(minute, 180, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, NULL, @SeasonChristmas, NULL),
-  (N'de090000-0000-4000-8000-00000000002b', DATEADD(day, 0, @Xmas), '08:00:00', @MtSolemnity, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Thánh lễ Ban ngày Giáng Sinh', NULL, 1, DATEADD(minute, 185, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 125, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', @SeasonChristmas, DATEADD(minute, 125, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2))),
-  (N'de090000-0000-4000-8000-00000000002c', DATEADD(day, -1, @Xmas), '20:30:00', NULL, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Diễn nguyện Giáng Sinh', NULL, 0, DATEADD(minute, 190, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, NULL, @SeasonChristmas, NULL);
+  (N'de090000-0000-4000-8000-00000000002a', DATEADD(day, 0, @Easter), '05:30:00', @MtSolemnity, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Thánh lễ Phục Sinh sáng sớm', NULL, 0, DATEADD(minute, 180, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, NULL, @SeasonEaster, NULL),
+  (N'de090000-0000-4000-8000-00000000002b', DATEADD(day, 0, @Easter), '08:30:00', @MtSolemnity, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Thánh lễ Chúa nhật Phục Sinh', NULL, 1, DATEADD(minute, 185, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', DATEADD(minute, 125, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', @SeasonEaster, DATEADD(minute, 125, CAST(DATEADD(day, -10, @DefenseDate) AS datetime2))),
+  (N'de090000-0000-4000-8000-00000000002c', DATEADD(day, -1, @Easter), '20:30:00', @MtVigil, NULL, N'de230000-0000-4000-8000-000000000002', N'de220000-0000-4000-8000-000000000001', N'Đêm Vọng Phục Sinh', NULL, 0, DATEADD(minute, 190, CAST(DATEADD(day, -12, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000001', NULL, NULL, @SeasonEaster, NULL);
 
 -- LiturgicalEventChoirs: 42 rows
 INSERT INTO [LiturgicalEventChoirs] ([Id], [EventId], [ChoirId], [IsLead], [Reason], [SubstituteDirectorId]) VALUES
@@ -1144,11 +1164,11 @@ INSERT INTO [SongListItems] ([Id], [SongListId], [SongId], [SlotId], [DisplayOrd
   (N'de0d0000-0000-4000-8000-0000000000c1', N'de0c0000-0000-4000-8000-000000000027', (SELECT Id FROM @Song WHERE K = N'DANG4'), @SlotOffertory, 3, NULL),
   (N'de0d0000-0000-4000-8000-0000000000c2', N'de0c0000-0000-4000-8000-000000000027', (SELECT Id FROM @Song WHERE K = N'HIEP0'), @SlotCommunion, 4, NULL),
   (N'de0d0000-0000-4000-8000-0000000000c3', N'de0c0000-0000-4000-8000-000000000027', (SELECT Id FROM @Song WHERE K = N'KET0'), @SlotRecessional, 5, NULL),
-  (N'de0d0000-0000-4000-8000-0000000000c4', N'de0c0000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'XMAS0'), @SlotEntrance, 1, NULL),
+  (N'de0d0000-0000-4000-8000-0000000000c4', N'de0c0000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'EASTER0'), @SlotEntrance, 1, NULL),
   (N'de0d0000-0000-4000-8000-0000000000c5', N'de0c0000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'DAP0'), @SlotPsalm, 2, NULL),
-  (N'de0d0000-0000-4000-8000-0000000000c6', N'de0c0000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'XMAS1'), @SlotOffertory, 3, NULL),
-  (N'de0d0000-0000-4000-8000-0000000000c7', N'de0c0000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'XMAS3'), @SlotCommunion, 4, NULL),
-  (N'de0d0000-0000-4000-8000-0000000000c8', N'de0c0000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'XMAS4'), @SlotRecessional, 5, NULL);
+  (N'de0d0000-0000-4000-8000-0000000000c6', N'de0c0000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'DANG0'), @SlotOffertory, 3, NULL),
+  (N'de0d0000-0000-4000-8000-0000000000c7', N'de0c0000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'EASTER3'), @SlotCommunion, 4, NULL),
+  (N'de0d0000-0000-4000-8000-0000000000c8', N'de0c0000-0000-4000-8000-000000000028', (SELECT Id FROM @Song WHERE K = N'EASTER4'), @SlotRecessional, 5, NULL);
 
 -- SongListReviews: 40 rows
 INSERT INTO [SongListReviews] ([Id], [SongListId], [ReviewerId], [Decision], [Notes], [ReviewedAt]) VALUES
@@ -2272,14 +2292,165 @@ INSERT INTO [RehearsalAttendances] ([Id], [RehearsalId], [MemberId], [Status], [
   (N'de150000-0000-4000-8000-000000000145', N'de130000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000015', 0, N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 10, DATEADD(minute, 750, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2)))),
   (N'de150000-0000-4000-8000-000000000146', N'de130000-0000-4000-8000-000000000026', N'de020000-0000-4000-8000-000000000016', 0, N'de010000-0000-4000-8000-000000000002', DATEADD(minute, 10, DATEADD(minute, 750, CAST(DATEADD(day, -5, @DefenseDate) AS datetime2))));
 
+-- Lễ đã công bố cho luồng tạo buổi tập. Giờ lễ địa phương, các mốc duyệt lưu UTC.
+DECLARE @ChristmasEventId uniqueidentifier = 'de090000-0000-4000-8000-00000000002d';
+DECLARE @ChristmasListId uniqueidentifier = 'de0c0000-0000-4000-8000-000000000029';
+DECLARE @CeciliaId uniqueidentifier = 'de030000-0000-4000-8000-000000000001';
+DECLARE @DirectorA uniqueidentifier = 'de010000-0000-4000-8000-000000000002';
+DECLARE @HistoryPriest uniqueidentifier = 'de010000-0000-4000-8000-000000000001';
+DECLARE @PublishedAt datetime2 = DATEADD(day, -10, @DefenseDate);
+DECLARE @SubmittedAt datetime2 = DATEADD(day, -9, @DefenseDate);
+DECLARE @ApprovedAt datetime2 = DATEADD(day, -8, @DefenseDate);
+
+INSERT INTO LiturgicalEvents (Id, EventDate, [Time], MassTypeId, CategoryId, LocationId, Title, Status,
+                              CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, LiturgicalSeasonId, PublishedAt)
+VALUES (@ChristmasEventId, @Xmas, '09:00', @MtSolemnity, 'de230000-0000-4000-8000-000000000002',
+        'de220000-0000-4000-8000-000000000001', N'Thánh lễ Ban ngày Giáng Sinh', 1,
+        DATEADD(day, -12, @DefenseDate), @HistoryPriest, @PublishedAt, @HistoryPriest, @SeasonChristmas, @PublishedAt);
+
+INSERT INTO LiturgicalEventChoirs (Id, EventId, ChoirId, IsLead)
+VALUES (NEWID(), @ChristmasEventId, @CeciliaId, 1);
+
+INSERT INTO SongLists (Id, EventId, Version, Status, ProposedBy, SubmittedAt, DecidedAt,
+                       CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, ChoirId)
+VALUES (@ChristmasListId, @ChristmasEventId, 1, 2, @DirectorA, @SubmittedAt, @ApprovedAt,
+        @SubmittedAt, @DirectorA, @ApprovedAt, @HistoryPriest, @CeciliaId);
+
+INSERT INTO SongListItems (Id, SongListId, SongId, SlotId, DisplayOrder)
+SELECT NEWID(), @ChristmasListId, s.Id, i.SlotId, i.DisplayOrder
+FROM (VALUES (N'XMAS0', @SlotEntrance, 1), (N'DAP0', @SlotPsalm, 2),
+             (N'XMAS1', @SlotOffertory, 3), (N'XMAS3', @SlotCommunion, 4),
+             (N'XMAS4', @SlotRecessional, 5)) i(K, SlotId, DisplayOrder)
+JOIN @Song s ON s.K = i.K;
+
+INSERT INTO SongListReviews (Id, SongListId, ReviewerId, Decision, Notes, ReviewedAt)
+VALUES (NEWID(), @ChristmasListId, @HistoryPriest, 0, N'Đồng ý.', @ApprovedAt);
+
+-- Bổ sung lịch sử từ 26 Chúa nhật sáng của Cecilia. Mỗi lễ có bộ ID riêng.
+DECLARE @History TABLE (
+    EventId uniqueidentifier PRIMARY KEY DEFAULT NEWID(),
+    ListId uniqueidentifier DEFAULT NEWID(),
+    RosterId uniqueidentifier DEFAULT NEWID(),
+    RehearsalId uniqueidentifier DEFAULT NEWID(),
+    TemplateListId uniqueidentifier, ChoirId uniqueidentifier, DirectorId uniqueidentifier,
+    ScheduleId uniqueidentifier, WeekNo int, MassDay datetime2, PracticeAt datetime2
+);
+
+INSERT INTO @History (TemplateListId, ChoirId, DirectorId, ScheduleId, WeekNo, MassDay, PracticeAt)
+SELECT songs.Id, c.Id, c.DirectorId, ms.Id, w.WeekNo,
+       DATEADD(day, IIF(ms.DayOfWeek = 6, -1, 0), e.EventDate),
+       -- Phaolô tập thứ Năm 18:00, trước buổi Cecilia của cùng ca trưởng. Giuse tập thứ Tư 19:30.
+       DATEADD(minute, IIF(ms.DayOfWeek = 6, 660, 750),
+           CAST(DATEADD(day, IIF(ms.DayOfWeek = 6, -3, -4), e.EventDate) AS datetime2))
+FROM LiturgicalEvents e
+JOIN SongLists songs ON songs.EventId = e.Id
+CROSS APPLY (SELECT DATEDIFF(day, e.EventDate, @Sun0) / 7 AS WeekNo) w
+JOIN MassSchedules ms ON
+    -- Tuần 4 đã có lễ Bổn mạng tối thứ Bảy. Giuse đã có 10 lễ chiều gần nhất.
+    (ms.Id = 'de080000-0000-4000-8000-000000000003' AND w.WeekNo <> 4)
+    OR (ms.Id = 'de080000-0000-4000-8000-000000000002' AND w.WeekNo > 10)
+JOIN Choirs c ON c.Id = IIF(ms.DayOfWeek = 6, 'de030000-0000-4000-8000-000000000002',
+                                               'de030000-0000-4000-8000-000000000003')
+WHERE e.MassTypeId = @MtSunday AND e.[Time] = '08:00' AND w.WeekNo BETWEEN 1 AND 26;
+
+-- Phaolô phục vụ 5 lễ ngày thường lúc 18:00 thứ Tư, tập lúc 19:30 thứ Hai (12:30 UTC).
+-- Tính từ lễ vọng thứ Bảy cùng tuần để dùng lại danh sách bài và ca trưởng.
+INSERT INTO @History (TemplateListId, ChoirId, DirectorId, ScheduleId, WeekNo, MassDay, PracticeAt)
+SELECT h.TemplateListId, h.ChoirId, h.DirectorId, ms.Id, h.WeekNo,
+       DATEADD(day, -3, h.MassDay), DATEADD(minute, 750, DATEADD(day, -5, h.MassDay))
+FROM @History h
+JOIN MassSchedules ms ON ms.Id = 'de080000-0000-4000-8000-000000000004' AND ms.MassTypeId = @MtWeekday
+WHERE h.ScheduleId = 'de080000-0000-4000-8000-000000000003' AND h.WeekNo IN (1, 3, 6, 9, 12);
+
+INSERT INTO LiturgicalEvents (Id, EventDate, [Time], MassTypeId, CategoryId, LocationId, Status,
+                              CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, PublishedAt)
+SELECT h.EventId, h.MassDay, ms.[Time], ms.MassTypeId, 'de230000-0000-4000-8000-000000000001',
+       ms.LocationId, 1, DATEADD(day, -20, h.MassDay), @HistoryPriest,
+       DATEADD(day, -14, h.MassDay), @HistoryPriest, DATEADD(day, -14, h.MassDay)
+FROM @History h JOIN MassSchedules ms ON ms.Id = h.ScheduleId;
+
+INSERT INTO LiturgicalEventChoirs (Id, EventId, ChoirId, IsLead)
+SELECT NEWID(), EventId, ChoirId, 1 FROM @History;
+
+INSERT INTO SongLists (Id, EventId, Version, Status, ProposedBy, SubmittedAt, DecidedAt,
+                       CreatedAt, CreatedBy, UpdatedAt, UpdatedBy, ChoirId)
+SELECT ListId, EventId, 1, 2, DirectorId, DATEADD(day, -7, MassDay), DATEADD(day, -6, MassDay),
+       DATEADD(day, -8, MassDay), DirectorId, DATEADD(day, -6, MassDay), @HistoryPriest, ChoirId
+FROM @History;
+
+INSERT INTO SongListItems (Id, SongListId, SongId, SlotId, DisplayOrder, Note)
+SELECT NEWID(), h.ListId, i.SongId, i.SlotId, i.DisplayOrder, i.Note
+FROM @History h JOIN SongListItems i ON i.SongListId = h.TemplateListId;
+
+INSERT INTO SongListReviews (Id, SongListId, ReviewerId, Decision, Notes, ReviewedAt)
+SELECT NEWID(), ListId, @HistoryPriest, 0, N'Đồng ý.', DATEADD(day, -6, MassDay) FROM @History;
+
+INSERT INTO Rehearsals (Id, EventId, LocationId, StartTime, EndTime, CreatedAt, CreatedBy, ChoirId, IsJoint)
+SELECT h.RehearsalId, h.EventId,
+       IIF(ms.DayOfWeek IN (3, 6), 'de220000-0000-4000-8000-000000000003', 'de220000-0000-4000-8000-000000000001'),
+       h.PracticeAt, DATEADD(minute, 90, h.PracticeAt), DATEADD(day, -6, h.MassDay), h.DirectorId, h.ChoirId, 0
+FROM @History h JOIN MassSchedules ms ON ms.Id = h.ScheduleId;
+
+INSERT INTO RehearsalSongs (Id, RehearsalId, SongId, DisplayOrder)
+SELECT NEWID(), h.RehearsalId, i.SongId, i.DisplayOrder
+FROM @History h JOIN SongListItems i ON i.SongListId = h.ListId;
+
+-- Mỗi ca đoàn có một người đã duyệt cho từng vai trò organ, bắt nhịp và xướng Đáp ca.
+DECLARE @OrganSkill uniqueidentifier = 'de210000-0000-4000-8000-000000000005';
+DECLARE @ConductSkill uniqueidentifier = 'de210000-0000-4000-8000-00000000000a';
+DECLARE @PsalmSkill uniqueidentifier = 'de210000-0000-4000-8000-000000000009';
+
+INSERT INTO EventPersonnelRequirements (Id, EventId, SkillId, RequiredCount)
+SELECT NEWID(), h.EventId, r.SkillId, 1
+FROM @History h CROSS JOIN (VALUES (@OrganSkill), (@ConductSkill)) r(SkillId);
+
+INSERT INTO ServiceRosters (Id, EventId, Status, FinalizedAt, FinalizedBy, CreatedAt, CreatedBy,
+                            UpdatedAt, UpdatedBy, WholeServiceFinalizedAt)
+SELECT RosterId, EventId, 2, DATEADD(day, -1, MassDay), DirectorId, DATEADD(day, -5, MassDay),
+       DirectorId, DATEADD(day, -1, MassDay), DirectorId, DATEADD(day, -1, MassDay)
+FROM @History;
+
+-- Luân phiên ca viên bận hoặc đi trễ. Người có phân công luôn xác nhận tham gia.
+DECLARE @HistoryMembers TABLE (
+    EventId uniqueidentifier, MemberId uniqueidentifier, SkillId uniqueidentifier, Rotation int,
+    PRIMARY KEY (EventId, MemberId)
+);
+INSERT INTO @HistoryMembers (EventId, MemberId, SkillId, Rotation)
+SELECT h.EventId, m.MemberId, sk.SkillId,
+       (h.WeekNo + 3 * ROW_NUMBER() OVER (PARTITION BY h.EventId ORDER BY m.MemberId)) % 11
+FROM @History h
+JOIN ChoirMemberships m ON m.ChoirId = h.ChoirId AND m.IsActive = 1 AND m.JoinedDate <= h.PracticeAt
+LEFT JOIN MemberSkills sk ON sk.MemberId = m.MemberId AND sk.Status = 1
+    AND sk.SkillId IN (@OrganSkill, @ConductSkill, @PsalmSkill);
+
+INSERT INTO EventParticipations (Id, EventId, MemberId, Status, RequestedAt, RespondedAt, Note)
+SELECT NEWID(), h.EventId, m.MemberId, IIF(m.SkillId IS NULL AND m.Rotation = 0, 2, 1),
+       DATEADD(day, -14, h.MassDay), DATEADD(day, -12, h.MassDay),
+       IIF(m.SkillId IS NULL AND m.Rotation = 0, N'Bận việc gia đình.', NULL)
+FROM @History h JOIN @HistoryMembers m ON m.EventId = h.EventId;
+
+INSERT INTO RosterAssignments (Id, RosterId, MemberId, SkillId, SongListItemId, Source, NotifiedAt, Status)
+SELECT NEWID(), h.RosterId, m.MemberId, m.SkillId, i.Id, 1, DATEADD(day, -1, h.MassDay), 0
+FROM @History h JOIN @HistoryMembers m ON m.EventId = h.EventId
+LEFT JOIN SongListItems i ON i.SongListId = h.ListId AND i.SlotId = @SlotPsalm AND m.SkillId = @PsalmSkill
+WHERE m.SkillId IS NOT NULL;
+
+INSERT INTO RehearsalAttendances (Id, RehearsalId, MemberId, Status, CheckedBy, CheckedAt)
+SELECT NEWID(), h.RehearsalId, m.MemberId,
+       CASE WHEN m.Rotation = 0 AND m.SkillId IS NULL THEN 3
+            WHEN m.Rotation = 1 AND m.SkillId IS NULL THEN 1
+            WHEN m.Rotation = 2 THEN 2 ELSE 0 END,
+       h.DirectorId, DATEADD(minute, IIF(m.Rotation = 2, 20, 10), h.PracticeAt)
+FROM @History h JOIN @HistoryMembers m ON m.EventId = h.EventId;
+
 -- PracticeAssignments: keep the overdue assignment for Demo 2, then add two open assignments.
 INSERT INTO [PracticeAssignments] ([Id], [EventId], [SongId], [MaterialId], [Title], [Instruction], [Scope], [DueDate], [CreatedAt], [CreatedBy], [UpdatedAt], [UpdatedBy], [ChoirId]) VALUES
-  (N'de160000-0000-4000-8000-000000000002', N'de090000-0000-4000-8000-00000000002b', (SELECT Id FROM @Song WHERE K = N'XMAS0'), NULL, N'Học thuộc Mừng Ngôi Hai Hạ Sinh', N'Thu âm cả bài theo bè của mình.', 0, DATEADD(minute, 840, CAST(DATEADD(day, -2, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000001');
+  (N'de160000-0000-4000-8000-000000000002', N'de090000-0000-4000-8000-00000000002b', (SELECT Id FROM @Song WHERE K = N'EASTER0'), NULL, N'Học thuộc Hoan Ca Phục Sinh', N'Thu âm cả bài theo bè của mình.', 0, DATEADD(minute, 840, CAST(DATEADD(day, -2, @DefenseDate) AS datetime2)), DATEADD(minute, 780, CAST(DATEADD(day, -8, @DefenseDate) AS datetime2)), N'de010000-0000-4000-8000-000000000002', NULL, NULL, N'de030000-0000-4000-8000-000000000001');
 
--- Demo 2: full-song practice, due at 21:00 Vietnam time in three days or 07:00 on Christmas, whichever comes first.
+-- Demo 2: full-song practice, due at 21:00 Vietnam time in three days or 07:00 on Easter, whichever comes first.
 -- Resolve by song because resets preserve an existing library with its own material IDs.
 DECLARE @PracticeDue datetime2 = DATEADD(hour, 14, CAST(DATEADD(day, 3, @DefenseDate) AS datetime2));
-IF @PracticeDue > CAST(@Xmas AS datetime2) SET @PracticeDue = CAST(@Xmas AS datetime2);
+IF @PracticeDue > CAST(@Easter AS datetime2) SET @PracticeDue = CAST(@Easter AS datetime2);
 
 DECLARE @VocalId uniqueidentifier = 'de160000-0000-4000-8000-000000000003';
 DECLARE @OrganId uniqueidentifier = 'de160000-0000-4000-8000-000000000004';
@@ -2290,20 +2461,21 @@ DECLARE @PracticeDemo TABLE (
 INSERT INTO @PracticeDemo (AssignmentId, SongId, MaterialId, Kind, Scope, Title, Instruction)
 SELECT d.AssignmentId, s.Id, m.Id, d.Kind, d.Scope, d.Title, d.Instruction
 FROM (VALUES
-    (@VocalId, N'XMAS1', 1, 0, N'Luyện hát Máng Rơm Lòng Con', N'Nghe bản mẫu rồi thu riêng giọng hát cả bài. Chú ý cao độ và giữ nhịp đều.'),
-    (@OrganId, N'XMAS3', 2, 1, N'Đệm organ Đấng Lạ Lùng – Đấng Mưu Luận', N'Thu phần đệm organ cả bài. Giữ nhịp đều khi chuyển hợp âm.')
+    (@VocalId, N'EASTER4', 1, 0, N'Luyện hát Alleluia Chúa sống lại', N'Nghe bản mẫu rồi thu riêng giọng hát cả bài. Chú ý cao độ và giữ nhịp đều.'),
+    (@OrganId, N'DANG0', 2, 1, N'Đệm organ Của Lễ Con Dâng', N'Thu phần đệm organ cả bài. Giữ nhịp đều khi chuyển hợp âm.')
 ) d(AssignmentId, SongKey, Kind, Scope, Title, Instruction)
 JOIN @Song s ON s.K = d.SongKey
 OUTER APPLY (
     SELECT TOP (1) mm.Id FROM MusicMaterials mm
-    WHERE mm.SongId = s.Id AND mm.IsActive = 1 AND mm.MaterialType = 4
-      AND NULLIF(mm.PlaybackNotesPublicId, N'') IS NOT NULL
-    ORDER BY mm.CreatedAt, mm.Id
+    WHERE mm.SongId = s.Id AND mm.IsActive = 1
+      AND ((mm.MaterialType = 4 AND NULLIF(mm.PlaybackNotesPublicId, N'') IS NOT NULL)
+           OR mm.MaterialType IN (0, 2))
+    ORDER BY mm.MaterialType DESC, mm.CreatedAt, mm.Id
 ) m;
 
 IF EXISTS (SELECT 1 FROM @PracticeDemo WHERE MaterialId IS NULL)
 BEGIN
-    SET @missing = (SELECT CONCAT(N'Missing active MusicXML playback notes for: ', STRING_AGG(s.Title, N' | '))
+    SET @missing = (SELECT CONCAT(N'Missing active sheet music, audio or interactive score for: ', STRING_AGG(s.Title, N' | '))
         FROM @PracticeDemo d JOIN @Song s ON s.Id = d.SongId WHERE d.MaterialId IS NULL);
     THROW 50004, @missing, 1;
 END;
@@ -2315,20 +2487,27 @@ SELECT AssignmentId, 'de090000-0000-4000-8000-00000000002b', SongId, MaterialId,
 FROM @PracticeDemo;
 
 INSERT INTO PracticeAssignmentMaterials (Id, PracticeAssignmentId, MaterialId, DisplayOrder)
-SELECT NEWID(), AssignmentId, MaterialId, 0 FROM @PracticeDemo;
+SELECT NEWID(), d.AssignmentId, m.Id,
+       ROW_NUMBER() OVER (PARTITION BY d.AssignmentId ORDER BY CASE WHEN m.Id = d.MaterialId THEN 0 ELSE 1 END, m.Id) - 1
+FROM @PracticeDemo d
+JOIN MusicMaterials m ON m.SongId = d.SongId AND m.IsActive = 1
+    AND (m.Id = d.MaterialId OR m.MaterialType IN (0, 2));
 
 -- SkillGroup: approved organ players in Cecilia. The vocal assignment is open to the whole choir.
 INSERT INTO PracticeAssignmentTargets (Id, PracticeAssignmentId, TargetType, SkillId)
 VALUES (NEWID(), @OrganId, 1, 'de210000-0000-4000-8000-000000000005');
 
 -- Season of every event without one: the synced calendar when present, else a date rule.
--- shortcut: the rule ignores Lent and Easter; sync the calendar, then re-run, when the history reaches them.
+-- Easter season includes Pentecost.
 UPDATE e SET LiturgicalSeasonId = s.Id
 FROM LiturgicalEvents e
+JOIN @EasterDates ed ON ed.Yr = YEAR(e.EventDate)
 CROSS APPLY (SELECT DATEFROMPARTS(YEAR(e.EventDate), 12, 24) AS Eve) d
 CROSS APPLY (SELECT DATEADD(day, -21 - DATEDIFF(day, '19000107', d.Eve) % 7, d.Eve) AS AdventStart) a
 LEFT JOIN LiturgicalDays ld ON ld.[Date] = e.EventDate
 JOIN LiturgicalSeasons s ON s.IsActive = 1 AND s.CalendarKey = COALESCE(ld.SeasonName, CASE
+    WHEN e.EventDate BETWEEN ed.EasterSunday AND DATEADD(day, 49, ed.EasterSunday) THEN 'Easter'
+    WHEN e.EventDate BETWEEN DATEADD(day, -46, ed.EasterSunday) AND DATEADD(day, -1, ed.EasterSunday) THEN 'Lent'
     WHEN e.EventDate > d.Eve OR e.EventDate < DATEFROMPARTS(YEAR(e.EventDate), 1, 10) THEN 'Christmas'
     WHEN e.EventDate >= a.AdventStart THEN 'Advent' ELSE 'OrdinaryTime' END)
 WHERE e.LiturgicalSeasonId IS NULL;

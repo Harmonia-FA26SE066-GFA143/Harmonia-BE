@@ -1,10 +1,10 @@
 # Chấm tự động bản thu bài tập trong Harmonia
 
-Bản tổng hợp ngày 16/12/2026 · Backend `97f92dd` · Dành cho ca trưởng, nhóm Web/Mobile, QA và người vận hành.
+Ca viên dùng điểm tự động để chọn đoạn cần tập lại trước khi nộp bài. Ca trưởng nghe bản nộp, xem các mốc cần chú ý và quyết định **Đạt** hoặc **Cần sửa**. Hệ thống không tự duyệt theo ngưỡng điểm.
 
-[1. Giao bài](#giao) · [2. Chấm thử và nộp](#nop) · [3. Đọc điểm](#diem) · [4. Duyệt và thống kê](#duyet) · [5. Xử lý lỗi](#loi) · [6. Thuật toán](#tinh) · [7. Vận hành và kiểm thử](#test)
+Harmonia so sánh bản thu với các nốt trong MIDI hoặc MusicXML để tính điểm. Gemini nhận số đo và yêu cầu bài tập để viết nhận xét. Nếu Gemini không trả được nhận xét, người dùng vẫn xem được điểm và các mốc lỗi.
 
-**Ca viên chấm thử để tự luyện. Ca trưởng nghe lại và quyết định kết quả.** Backend tính điểm bằng cách so tín hiệu âm thanh với nốt nhạc mẫu. Gemini chỉ viết nhận xét từ các số đo và yêu cầu bài tập. Hệ thống không đặt ngưỡng điểm tự động đạt.
+[1. Giao bài](#giao) · [2. Chấm thử và nộp](#nop) · [3. Đọc điểm](#diem) · [4. Duyệt và thống kê](#duyet) · [5. Xử lý lỗi](#loi) · [6. Thuật toán](#tinh) · [7. Hiệu năng và vận hành](#test)
 
 | Thao tác | Dữ liệu sau thao tác | Bước tiếp theo |
 |---|---|---|
@@ -13,7 +13,7 @@ Bản tổng hợp ngày 16/12/2026 · Backend `97f92dd` · Dành cho ca trưở
 | Ca trưởng gọi chấm tự động | Trả điểm, có thể lưu phân tích ô nhịp. Trạng thái duyệt vẫn giữ nguyên | Nghe lại và gửi đánh giá |
 | Ca trưởng gửi đánh giá | Lưu `PracticeFeedback`, chuyển sang `Passed` hoặc `NeedsRevision`, thông báo ca viên | Ca viên đọc phản hồi và luyện lại nếu cần |
 
-Hai lần gọi chấm có thể phát sinh hai lượt sử dụng Gemini. Điểm và lời AI của lần thử không đi kèm bản nộp. Tài liệu này chỉ áp dụng cho bài tập về nhà, không áp dụng cho bản thu cả buổi tập.
+Mỗi lượt chấm thử hoặc chấm bản nộp có thể phát sinh một lượt gọi Gemini. Điểm và lời nhận xét khi chấm thử không đi kèm bản nộp. Phạm vi chấm chỉ gồm bài tập về nhà của ca viên, không bao gồm bản thu cả buổi tập của ca trưởng.
 
 <a id="giao"></a>
 
@@ -204,15 +204,33 @@ Mỗi người chỉ được tính một lần cho mỗi loại lỗi trên m�
 
 ## 6. Thuật toán chấm tự động
 
-### Căn bản thu với bản mẫu
+### Chuẩn bị bản thu và bản mẫu
+
+Khi ca viên chấm thử, bộ chấm đọc luồng âm thanh gửi trong yêu cầu. Khi ca trưởng chấm bản nộp, backend tải bản thu riêng tư từ kho lưu trữ. Nếu cần tải cả bản thu và `notes.json`, hai lượt tải chạy song song.
+
+Mỗi tiến trình dành tối đa 32 MiB cho bộ nhớ đệm (cache) của bản mẫu. Mỗi mục hết hạn sau tối đa 10 phút.
+
+| Dữ liệu dùng lại | Cách xác định đúng bản mẫu |
+|---|---|
+| Nốt gốc trong `notes.json` | ID tư liệu, phiên bản file, ID dữ liệu nốt và mã băm khi có |
+| Cao độ của từng bè | Khóa nốt gốc, hai mốc ô nhịp và ID track |
+| Hợp âm đệm | Khóa nốt gốc và hai mốc ô nhịp. Hệ thống gộp mọi track để tính chroma |
+
+Bộ chấm xác định lại bè của ca viên ở mỗi yêu cầu. Khi ca trưởng sửa ánh xạ bè, hệ thống vẫn dùng được các khung cao độ đã tính cho track đó. Cache không chứa bản thu, điểm cá nhân hay lời Gemini.
+
+### Ghép các khung âm thanh
 
 1. Khi giao một đoạn, backend giữ phần nốt giao với cửa sổ thời gian của đoạn, cắt các nốt ở hai biên và đưa đầu đoạn về giây 0. Mốc lỗi trả về vẫn theo thời gian bản thu.
 2. Sau khi giải mã về mono 16 kHz, bộ chấm lấy một khung mỗi 100 ms và bỏ khung im lặng. Cả hai chế độ cần ít nhất 20 khung hợp lệ (khoảng 2 giây) và giữ tối đa 3.000 khung.
 3. DTW (Dynamic Time Warping) ghép các khung dù tốc độ trình diễn thay đổi. Bản thu có thể bắt đầu và kết thúc ở giữa mẫu. Độ phủ bằng số khung mẫu **khác nhau** được ghép chia cho tổng số khung mẫu có tiếng trong phạm vi chấm. Hát lặp một câu không bù được phần còn thiếu.
 
+Với WAV, bộ chấm dự trù dung lượng theo thời lượng file và đọc trực tiếp vùng nhớ chứa các mẫu mono. DTW dùng lại bộ đệm truy vết qua `ArrayPool`. Khi nhiều khung mẫu liên tiếp có cùng cao độ hoặc cùng vector chroma, bộ chấm chỉ tính khoảng cách một lần cho mỗi hàng. DTW vẫn xét từng ô để giữ đúng mốc thời gian và độ phủ.
+
 ### Giọng hát, chuyển tông và sai bè
 
-- YIN ước tính cao độ giọng đơn. Mỗi track mẫu lấy nốt cao nhất đang vang ở giữa khung. Nên tách từng bè thành track riêng. Nếu có nhiều track khớp kỹ năng của ca viên, lấy track có điểm tổng cao nhất trong nhóm đó.
+YIN ước tính cao độ giọng đơn. Thuật toán dừng tìm khi xác định được cực tiểu đầu tiên dưới ngưỡng và có đủ điểm lân cận để nội suy. Nếu CPU hỗ trợ SIMD, bộ chấm tính đồng thời nhiều hiệu bình phương. Trên máy khác, bộ chấm tính lần lượt từng giá trị.
+
+- **Chọn bè.** Bộ chấm xét tuần tự từng track. Mỗi track mẫu lấy nốt cao nhất đang vang ở giữa khung. Nên tách từng bè thành track riêng. Nếu có nhiều track khớp kỹ năng của ca viên, lấy track có điểm tổng cao nhất trong nhóm đó.
 - Từ 30 khung hát và 3 lớp cao độ khác nhau, hệ thống thử dịch từ −5 đến +6 nửa cung trên mẫu lấy mỗi 4 khung. Ứng viên cần đạt tích điểm cao độ và độ phủ từ 0,55 và cải thiện ít nhất 0,20 so với tông gốc.
 - Khi căn lại toàn bộ, chỉ giữ chuyển tông nếu phủ ít nhất 55%, điểm cao độ tăng ít nhất 20 điểm phần trăm và ít nhất 65% khung lệch tối đa 0,3 nửa cung. Điểm tính sau bù tông nên điểm cao vẫn có thể kèm `KeyShift`.
 - Nếu bè dự kiến khớp sau chuyển tông nhưng một bè khác đã nhận diện khớp tông gốc với tổng từ 80, cao độ từ 85 và hơn bè dự kiến ở tông gốc ít nhất 15 điểm, ưu tiên cảnh báo sai bè. Khi có `WrongPart`, điểm trả về vẫn là điểm bè dự kiến. Track chưa xác định bè không được dùng làm bằng chứng hát nhầm.
@@ -220,7 +238,7 @@ Mỗi người chỉ được tính một lần cho mỗi loại lỗi trên m�
 
 ### Nhạc cụ
 
-FFT trên 4.096 mẫu gom năng lượng từ 80 đến 2.000 Hz thành 12 lớp cao độ (chroma). Bộ chấm gộp các track mẫu, thử 12 tông và bù chuyển tông khi độ tương đồng cải thiện ít nhất 0,05. DTW dùng khoảng cách cosine. Mỗi khung được so với 24 hợp âm ba trưởng/thứ, cần độ tương đồng ít nhất 0,6.
+Bộ chấm dùng lại bộ đệm FFT cho các khung âm thanh. Phép biến đổi FFT trên 4.096 mẫu gom năng lượng từ 80 đến 2.000 Hz thành 12 lớp cao độ (chroma). Bộ chấm gộp các track mẫu, thử 12 tông và bù chuyển tông khi độ tương đồng cải thiện ít nhất 0,05. DTW dùng khoảng cách cosine. Mỗi khung được so với 24 hợp âm ba trưởng/thứ, cần độ tương đồng ít nhất 0,6.
 
 Điểm hợp âm là tỷ lệ khớp trong các cặp có hợp âm mẫu nhận diện được. Nếu không có cặp đủ điều kiện, điểm hợp âm bằng 0. Cảnh báo `WrongChord` cần ít nhất 5 cặp đủ điều kiện trong đoạn. Với bản độc tấu từng nốt hoặc mẫu chỉ có giai điệu, ca trưởng nên nghe lại trước khi kết luận.
 
@@ -238,15 +256,55 @@ Ví dụ hát đều nhưng cần 6,5 giây cho mỗi 5 giây mẫu có thể nh
 
 <a id="test"></a>
 
-## 7. Vận hành và bàn giao kỹ thuật
+## 7. Hiệu năng, vận hành và kiểm thử
 
-- **Giải mã** — WAV được đọc trực tiếp. Các định dạng khác phụ thuộc Windows Media Foundation. Trên máy chủ ngoài Windows, dùng WAV để kiểm thử. Bộ chấm giải mã khoảng 10 phút đầu, xử lý tối đa 3.000 khung hợp lệ ở cả hai chế độ, mỗi khung cách nhau 0,1 giây. Nên chia bài dài thành đoạn ngắn.
-- **Phân tích** — Âm thanh được chuyển thành mono 16 kHz. Luồng hát dùng YIN để tìm cao độ và DTW để căn chuỗi khung với bản mẫu. Luồng nhạc cụ so hợp âm. Nếu bước chấm thất bại, hệ thống trả lỗi trước khi gọi AI.
+### Thời gian từ lúc gửi bản thu đến khi thấy điểm
+
+Cả hai API chấm đều đợi bước tạo nhận xét kết thúc trước khi trả điểm. Nếu phân tích âm thanh thất bại, backend trả lỗi ngay và bỏ qua Gemini. Khi người dùng phải chờ lâu, hãy đối chiếu thời gian trên thiết bị với các dòng log của cùng yêu cầu.
+
+| Dòng log | Thời gian được đo | Cách đọc |
+|---|---|---|
+| `Practice scoring downloads` | Tải dữ liệu phía server | Xem `CacheHit` để biết có dùng lại dữ liệu nốt hay không. Hai lượt tải song song có thể trùng thời gian |
+| `Practice scoring: decode` | Giải mã, đọc bản mẫu và phân tích | So sánh `DecodeMs`, `ReferenceMs` và `AnalysisMs` theo định dạng, độ dài bản thu và số bè |
+| `Practice score comment took` | Tạo nhận xét Gemini | Nếu phần này chiếm nhiều thời gian, tối ưu DTW chỉ rút ngắn được phần phân tích |
+
+Đo riêng chấm thử trên Mobile và chấm bản nộp trên Web. Thời gian tải file lên từ thiết bị, truy vấn dữ liệu và trả phản hồi có thể nằm ngoài các mốc trên. So sánh trung vị và phân vị 95% khi một người chấm và khi nhiều người chấm đồng thời. Tách lượt có cache và lượt phải tải mẫu.
+
+<a id="hieu-nang"></a>
+
+### Hiệu năng của bộ chấm
+
+Bảng so sánh hai phiên bản trên ba mẫu WAV giả lập. Mỗi ô có mũi tên trình bày **bản đối chiếu → bản hiện hành**. Phép đo dùng dữ liệu mẫu trong bộ nhớ, chưa tính thời gian truyền file qua mạng và gọi Gemini.
+
+| Mẫu thu | Thời gian trung vị (ms) | Giảm | Cấp phát mỗi lượt (MB) | Kết quả cả hai bản |
+|---|---:|---:|---:|---|
+| Hát 60 giây, 4 bè | 268,3 → 174,6 | 34,9% | 14,37 → 5,58 | 99/100, phủ 99% |
+| Hát 180 giây, 4 bè, tăng 2 nửa cung | 1.249,95 → 674,45 | 46,0% | 50,45 → 15,42 | 100/100, phủ 100%, `KeyShift` +2 |
+| Đệm đàn 60 giây | 228,6 → 161,6 | 29,3% | 13,44 → 4,95 | 87/100, phủ 87% |
+
+**Điều kiện đo.** Bản đối chiếu `075a8e0` và bản `5d1abae` chạy xen kẽ qua `ScoreAsync` trong cùng tiến trình Release, mỗi bản có cache riêng. Với mỗi mẫu, mỗi bản chạy hai đợt, mỗi đợt 10 lượt và bỏ 3 lượt đầu. Bảng dùng trung vị 14 lượt còn lại. Cấu hình `DOTNET_PROCESSOR_COUNT=1` để .NET nhận một CPU logic. Kết quả có thể khác trên Azure hoặc khi chấm file nén.
+
+Hai bản trả cùng điểm, độ phủ, bè và cảnh báo trên cả ba mẫu. Lượng cấp phát đo bằng `GC.GetAllocatedBytesForCurrentThread` giảm 61–69%. Chỉ số này không đo mức RAM tối đa của máy chủ.
+
+### Đánh giá phương án giảm thời gian chờ
+
+Nếu thời gian chờ tăng, xác định bước chiếm nhiều thời gian nhất trước khi chọn cách xử lý. Các phương án dưới đây cần được thử nghiệm trước khi triển khai.
+
+| Dấu hiệu | Phương án cần đánh giá | Điều kiện cần kiểm tra |
+|---|---|---|
+| Gemini phản hồi chậm | Trả điểm trước, tạo nhận xét nền và gửi qua SignalR | FE ghép đúng lượt chấm, xác thực người nhận, xử lý mất kết nối và mất hàng đợi khi khởi động lại |
+| Cùng bản thu được chấm nhiều lần | Gộp yêu cầu trùng đang chạy | Kiểm tra quyền, bản thu, phiên bản mẫu, đoạn, bè, loại bài và nội dung yêu cầu |
+| CPU quá tải | Giới hạn lượt đồng thời và đo tác động của việc chấm nhiều bè song song | Theo dõi cả thời gian chờ và số lượt hoàn thành mỗi phút |
+| DTW chiếm phần lớn thời gian | Thử thu hẹp vùng tìm kiếm hoặc căn từ thô đến chi tiết | So sánh độ phủ, mốc lỗi, thống kê ô nhịp và khả năng nhận ra sai bè, chuyển tông hoặc hát từ giữa bài |
+
+### Cấu hình và theo dõi dịch vụ
+
+- **Giải mã** — WAV được đọc trực tiếp. Các định dạng khác phụ thuộc Windows Media Foundation. Trên máy chủ ngoài Windows, dùng WAV để kiểm thử. Bộ chấm giải mã tối đa khoảng 10 phút đầu. Nên chia bài dài thành đoạn ngắn.
 - **Gemini** — Kiểm tra sự hiện diện của `Gemini__ApiKey` và `Gemini__Model` ở cấu hình môi trường. Cả hai bắt buộc khi khởi động. Dịch vụ gửi số đo, tên track, lỗi, tiêu đề và hướng dẫn qua một lần gọi văn bản, không đính kèm âm thanh hay trường định danh ca viên. Thời gian chờ HTTP cho Gemini là 20 giây, không phải giới hạn của toàn bộ yêu cầu. Model dự phòng trích lời không áp dụng cho chấm bài.
 - **Theo dõi** — Admin xem từng lượt qua `GET /api/reports/ai-usage-logs?fromDate=2026-12-01&toDate=2026-12-14&feature=PracticeScoreComment`. Dùng `GET /api/reports/ai-usage` với cùng bộ lọc và `groupBy=Month` để tổng hợp. Ngày theo giờ Việt Nam. Chi phí chỉ là ước tính. Lỗi trước khi nhận phản hồi HTTP có thể không tạo dòng log. Không suy ra số bài nộp từ số lượt AI.
 - **Báo lỗi** — Ghi thời điểm kèm múi giờ, môi trường, vai trò, endpoint, ID bài và lần nộp nếu có, phiên bản tư liệu, loại bài, đuôi file, dung lượng, HTTP, mã lỗi và bước tái hiện. Không đính kèm token, API key, URL ký hay bản thu riêng tư vào phiếu lỗi.
 
-### Checklist nghiệm thu
+### Kiểm tra nghiệm thu
 
 | Thao tác thử | Kết quả cần thấy |
 |---|---|
@@ -258,11 +316,13 @@ Ví dụ hát đều nhưng cần 6,5 giây cho mỗi 5 giây mẫu có thể nh
 | Yêu cầu sửa, nộp lại trong hạn rồi duyệt đạt | `attemptNo` tăng, ca viên nhận phản hồi, không thể nộp thêm sau khi đạt |
 | Chấm 3 ca viên cùng bè, cùng phiên bản MusicXML và cùng hát qua một ô | Ô đủ dữ liệu xuất hiện trong thống kê. Chấm lại một bản không làm tăng số người |
 
-### Chạy kiểm thử từ thư mục gốc khi đã có các gói phụ thuộc
+### Kiểm thử tự động
+
+Chạy từ thư mục gốc khi đã có các gói phụ thuộc. Bộ kiểm thử xác minh chức năng, bao gồm đổi đoạn, đổi ánh xạ bè và chấm bản đệm chuyển tông khi có cache. Các lệnh này không chạy phép đo hiệu năng.
 
 ```powershell
-dotnet build Harmonia.Solution.slnx --no-restore
-dotnet test Harmonia.Solution.slnx --no-build --filter "FullyQualifiedName~Practice"
+dotnet build Harmonia.Solution.slnx -c Release --no-restore
+dotnet test Harmonia.Solution.slnx -c Release --no-build --filter "FullyQualifiedName~Practice"
 ```
 
 ### Nơi tra cứu khi bảo trì

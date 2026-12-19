@@ -2279,7 +2279,9 @@ Bản thu nhạc cụ (`recordingKind` = `Instrument`):
   (tempo trong file thường không phải tempo ca đoàn hát); đoạn nhanh/chậm hẳn so với mẫu vẫn hiện ở `issues`.
 - `issues`: tối đa 5 đoạn lệch nhiều nhất, xếp theo thời gian, **giây tính trong bản thu** (để ca viên nghe lại). Mỗi đoạn
   ứng với ~5 giây của bài mẫu. `kind`: `Flat` (thấp) / `Sharp` (cao) — `amount` là số nửa cung lệch trung bình (≥ 0,4);
-  `Rushing` (nhanh) / `Dragging` (chậm) — `amount` là % nhanh/chậm so với tempo mẫu (≥ 20). Riêng `Instrument`:
+  `Rushing` (nhanh) / `Dragging` (chậm) — `amount` là % chênh lệch tốc độ so với tempo mẫu (≥ 20).
+  Ví dụ, hát cùng đoạn trong thời gian gấp đôi mẫu thì chậm 50%. Bỏ qua cảnh báo tốc độ nếu phát hiện
+  khoảng dừng ngoài bản mẫu, sai số khớp thời điểm vào nốt RMS ≥ 0,38 giây hoặc tốc độ ngoài khoảng 0,25–4 lần mẫu. Riêng `Instrument`:
   `WrongChord` — `amount` là % hợp âm sai trong đoạn (≥ 40); `Stopped` — dừng ≥ 1 giây khi bản mẫu vẫn đang vang,
   `amount` là số giây; `KeyShift` — cả bản thu lệch tông, `amount` là số nửa cung có dấu (dương = cao hơn), luôn hiện nếu
   có. Bản hát cũng có thể trả `KeyShift` khi nhận diện đủ chắc chắn. `WrongPart` báo hát theo bè khác đã xác định.

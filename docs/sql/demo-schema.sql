@@ -8,7 +8,7 @@
 -- - Đã có database: kết nối trực tiếp tới database demo và chạy toàn bộ file bằng
 --   công cụ hỗ trợ GO. Các migration đã có sẽ được bỏ qua.
 -- - Khởi động API một lần trên cùng database để DataSeeder tạo danh mục và Admin.
---   Sau đó chạy demo-data.sql trên kết nối tới database demo.
+--   Sau đó chọn chạy demo-data-christmas.sql hoặc demo-data-easter.sql trên kết nối tới database demo.
 DECLARE @DemoDatabase sysname = N'HarmoniaDb_Demo';
 
 IF DB_NAME() = N'master' AND CHARINDEX(N'harmoniadb_demo', LOWER(@DemoDatabase)) > 0
