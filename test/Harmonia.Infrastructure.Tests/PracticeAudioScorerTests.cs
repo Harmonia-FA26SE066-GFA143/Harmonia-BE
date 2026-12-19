@@ -87,6 +87,11 @@ public class PracticeAudioScorerTests
         var samples = new List<float>();
         foreach (var pitch in pitches)
         {
+            if (pitch == -1)
+            {
+                samples.AddRange(new float[(int)(rate * noteSeconds)]);
+                continue;
+            }
             var frequency = 440 * Math.Pow(2, (pitch + transpose - 69) / 12.0);
             for (var i = 0; i < rate * noteSeconds; i++) samples.Add((float)(0.5 * Math.Sin(2 * Math.PI * frequency * i / rate)));
         }
@@ -377,6 +382,29 @@ public class PracticeAudioScorerTests
     }
 
     [Fact]
+    public void Score_TwoSustainedPitches_ExcludesUnavailableRhythmFromTotal()
+    {
+        int[] song = [60, 60, 60, 60, 67, 67, 67, 67];
+        var score = PracticeAudioScorer.Score(Sing(song), "take.wav", Notes(("Soprano", song))).Value!;
+
+        Assert.False(score.IsRhythmAvailable);
+        Assert.True(score.CoveragePercent >= 40);
+        var expected = score.PitchScore!.Value * score.CoveragePercent / 100.0;
+        Assert.InRange(Math.Abs(score.Score - expected), 0, 1.5);
+    }
+
+    [Fact]
+    public void Score_LongPause_StillScoresOtherSteadyStretches()
+    {
+        var song = Enumerable.Repeat(Melody, 4).SelectMany(x => x).ToArray();
+        int[] take = [.. song.Take(14), .. Enumerable.Repeat(-1, 16), .. song.Skip(14)];
+        var score = PracticeAudioScorer.Score(Sing(take), "take.wav", Notes(("Soprano", song))).Value!;
+
+        Assert.True(score.IsRhythmAvailable);
+        Assert.InRange(score.RhythmScore, 80, 100);
+    }
+
+    [Fact]
     public void Score_ExactMelody_ScoresFullRhythm()
     {
         var result = PracticeAudioScorer.Score(Sing(Melody), "take.wav", Notes(("Soprano", Melody)));
@@ -411,7 +439,8 @@ public class PracticeAudioScorerTests
 
         var result = PracticeAudioScorer.Score(Wav(samples.ToArray(), rate), "take.wav", Notes(("Soprano", song)));
 
-        Assert.True(result.Value!.RhythmScore <= 50, $"rhythm {result.Value.RhythmScore}");
+        Assert.True(result.Value!.IsRhythmAvailable);
+        Assert.InRange(result.Value.RhythmScore, 1, 50);
     }
 
     // C – G – Am – F three times, bass note first.

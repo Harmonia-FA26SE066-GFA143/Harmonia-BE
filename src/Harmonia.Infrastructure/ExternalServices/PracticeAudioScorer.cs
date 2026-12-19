@@ -655,13 +655,14 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         }
 
         var pitch = PitchFit(matches);
-        var rhythm = Rhythm(timeline, matches);
+        var stretches = Stretches(timeline, matches).ToList();
+        var rhythm = VocalRhythm(stretches.Select(w => ReliableTiming(timeline, w)));
         var coverage = Coverage(timeline, matches);
 
         var issues = new List<(double Severity, PracticeScoreIssue Issue)>();
         var positions = map?.Positions(refFrames);
         var allIssues = new List<PracticeMeasureIssue>();
-        foreach (var stretch in Stretches(timeline, matches))
+        foreach (var stretch in stretches)
         {
             var before = issues.Count;
             // Wrong notes (over two semitones off) are mistakes, not tuning, and are left out of the offset.
@@ -692,12 +693,13 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         }
 
         return new PracticeAudioScoreResponse(
-            Score: (int)Math.Round(100 * (0.7 * pitch + 0.3 * rhythm) * coverage),
+            Score: (int)Math.Round(100 * (rhythm.HasValue ? 0.7 * pitch + 0.3 * rhythm.Value : pitch) * coverage),
             PitchScore: (int)Math.Round(100 * pitch),
-            RhythmScore: (int)Math.Round(100 * rhythm),
+            RhythmScore: (int)Math.Round(100 * rhythm.GetValueOrDefault()),
             CoveragePercent: (int)Math.Round(100 * coverage),
             TrackName: trackName)
         {
+            IsRhythmAvailable = rhythm.HasValue,
             Issues = Worst(issues),
             Analysis = positions != null && map != null
                 ? new PracticeScoreAnalysis(map.SkillId,
@@ -779,17 +781,42 @@ public partial class PracticeAudioScorer(HttpClient httpClient, ILogger<Practice
         return steadiness * stability;
     }
 
-    /// <summary>A stretch whose local tempo is well off the reference's.</summary>
-    private static (double Severity, PracticeScoreIssue Issue)? TempoIssue(
+    // Score each usable stretch independently so one bad alignment cannot zero the entire recording.
+    private static double? VocalRhythm(IEnumerable<(double Slope, double Residual)?> timings)
+    {
+        var fits = timings.Where(t => t.HasValue).Select(t => t.GetValueOrDefault()).OrderBy(t => t.Slope).ToList();
+        if (fits.Count == 0) return null;
+
+        var median = (fits[(fits.Count - 1) / 2].Slope + fits[fits.Count / 2].Slope) / 2;
+        return fits.Average(f =>
+        {
+            var steadiness = Math.Clamp((0.38 - f.Residual) / 0.30, 0, 1);
+            if (fits.Count == 1) return steadiness;
+            var deviation = Math.Abs(f.Slope / median - 1);
+            var stability = Math.Clamp((0.50 - deviation) / 0.40, 0, 1);
+            return 0.6 * steadiness + 0.4 * stability;
+        });
+    }
+
+    private static (double Slope, double Residual)? ReliableTiming(
         Timeline timeline,
         (double[] RefTimes, double[] SungTimes, List<(int I, int J, double Distance)> Matches, double Start, double End) stretch)
     {
         var (slope, residual) = Fit(stretch.RefTimes, stretch.SungTimes);
         // Extreme time warps, inconsistent onsets or a stop cannot establish a reliable local tempo.
         if (slope is < 0.25 or > 4 || residual >= 0.38 || Stops(timeline, stretch.Matches).Any()) return null;
+        return (slope, residual);
+    }
+
+    /// <summary>A stretch whose local tempo is well off the reference's.</summary>
+    private static (double Severity, PracticeScoreIssue Issue)? TempoIssue(
+        Timeline timeline,
+        (double[] RefTimes, double[] SungTimes, List<(int I, int J, double Distance)> Matches, double Start, double End) stretch)
+    {
+        if (ReliableTiming(timeline, stretch) is not { } timing) return null;
 
         // Tempo is inversely proportional to the time taken for the same music.
-        var percent = (1 / slope - 1) * 100;
+        var percent = (1 / timing.Slope - 1) * 100;
         if (Math.Abs(percent) < IssueTempoPercent) return null;
 
         return (Math.Abs(percent) / IssueTempoPercent, new PracticeScoreIssue(stretch.Start, stretch.End,

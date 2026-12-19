@@ -13,6 +13,8 @@ Những thay đổi Web và Mobile cần biết, mới nhất ở trên. Chi ti�
 
 ## 2026-12-19
 
+- Không phá vỡ — Thêm `isRhythmAvailable` cho kết quả chấm thử và chấm bản nộp. Khi bằng `false`, hiển thị “Chưa đủ dữ liệu” thay cho điểm nhịp. Giọng hát được chấm nhịp theo từng đoạn đủ tin cậy.
+
 - Không phá vỡ — Chấm bản thu giọng hát và nhạc cụ tính `Rushing`/`Dragging` theo tốc độ so với mẫu, bỏ cảnh báo tốc độ cho đoạn dừng hoặc khớp thiếu tin cậy. Giữ nguyên cấu trúc phản hồi.
 
 ## 2026-12-15

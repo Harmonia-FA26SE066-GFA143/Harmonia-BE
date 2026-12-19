@@ -2274,6 +2274,11 @@ Bản thu nhạc cụ (`recordingKind` = `Instrument`):
 - `chordScore`: tỉ lệ khung đúng hợp âm — so **gốc hợp âm và trưởng/thứ** (24 hợp âm ba), không phân biệt hợp âm 7, sus,
   thế bấm hay đảo. Khung bản mẫu không thành hợp âm (một nốt đơn) không tính. Nếu cả bản thu ở tông khác hẳn bản mẫu
   thì báo `KeyShift` và chấm hợp âm theo tông đó (không trừ điểm — có thể ca trưởng cố ý đổi tông).
+- `isRhythmAvailable` mặc định là `true` nếu API cũ không trả trường này. Khi bằng `false`, bỏ qua `rhythmScore`
+  (giá trị giữ chỗ 0), hiển thị “Chưa đủ dữ liệu”. Khi đó tổng điểm giọng hát chỉ tính cao độ nhân với độ phủ.
+- Với giọng hát, lấy trung bình điểm các đoạn đủ tin cậy (ít nhất 3 mốc vào nốt trải trên ít nhất 2 giây,
+  loại các đoạn theo tiêu chí của cảnh báo tốc độ bên dưới). Mỗi đoạn tính 60% độ đều và 40% độ ổn định
+  so với trung vị. Nếu chỉ có một đoạn, chỉ tính độ đều.
 - `rhythmScore`: độ đều của nhịp, đo ở các điểm vào nốt theo từng đoạn ~5 giây — trong đoạn có giữ nhịp đều không, và
   tempo giữa các đoạn có nhảy thất thường không. **Hát cả bài nhanh hay chậm đều hơn tempo của file mẫu không bị trừ**
   (tempo trong file thường không phải tempo ca đoàn hát); đoạn nhanh/chậm hẳn so với mẫu vẫn hiện ở `issues`.

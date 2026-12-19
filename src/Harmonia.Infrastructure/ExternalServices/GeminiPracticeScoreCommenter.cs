@@ -27,6 +27,7 @@ public class GeminiPracticeScoreCommenter(
         algorithm measured it against the reference. The JSON below holds the measurements:
         - recordingKind: "Vocal" = they sang their voice part; "Instrument" = they accompanied on guitar or organ.
         - score: 0-100. Vocal: pitch 70% + rhythm 30%. Instrument: chords 60% + rhythm 40%.
+          When isRhythmAvailable is false, only pitch contributes before coverage. Ignore rhythmScore and do not judge timing.
         - pitchScore (Vocal only), chordScore (Instrument only: chords right by root and major/minor), rhythmScore
           (how steady the tempo is; playing the whole song faster or slower than the reference is not a fault).
         - coveragePercent: how much of the song the recording reached.
@@ -68,7 +69,7 @@ public class GeminiPracticeScoreCommenter(
             var measurements = JsonSerializer.Serialize(new
             {
                 score.RecordingKind, score.Score, score.PitchScore, score.ChordScore, score.RhythmScore,
-                score.CoveragePercent, score.TrackName, score.MatchedTrackName, score.Issues,
+                score.IsRhythmAvailable, score.CoveragePercent, score.TrackName, score.MatchedTrackName, score.Issues,
                 Assignment = new { Title = title, Instruction = instruction },
             }, Json);
             var body = new

@@ -22,6 +22,9 @@ public record PracticeAudioScoreResponse(
     /// <summary><see cref="Vocal"/> or <see cref="Instrument"/>: which way the recording was scored.</summary>
     public string RecordingKind { get; init; } = Vocal;
 
+    /// <summary>When false, ignore RhythmScore. Only pitch contributes to the coverage-weighted vocal score.</summary>
+    public bool IsRhythmAvailable { get; init; } = true;
+
     /// <summary>
     /// The track the member seems to sing instead of their own part (<see cref="PracticeScoreIssue.WrongPart"/>);
     /// null when they hold their part or their part is not known.
